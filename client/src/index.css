@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-serif: 'Georgia', 'Times New Roman', serif;
+  --color-paper: #f5efe0;
+  --color-paper-dark: #e8dfc8;
+  --color-ink: #2b2118;
+  --color-sepia: #8a6a44;
+  --color-stamp-red: #b3283b;
+  --color-common: #8b8578;
+  --color-uncommon: #3f8a5a;
+  --color-rare: #2f6fb5;
+  --color-epic: #8a3fb5;
+  --color-legendary: #d4a017;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-paper);
+  background-image: radial-gradient(rgba(138, 106, 68, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px;
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.glow-LEGENDARY {
+  box-shadow: 0 0 0 2px var(--color-legendary), 0 0 22px 4px rgba(212, 160, 23, 0.55);
+}
+.glow-EPIC {
+  box-shadow: 0 0 0 2px var(--color-epic), 0 0 16px 2px rgba(138, 63, 181, 0.45);
+}
+.glow-RARE {
+  box-shadow: 0 0 0 2px var(--color-rare), 0 0 10px rgba(47, 111, 181, 0.35);
+}
+.glow-UNCOMMON {
+  box-shadow: 0 0 0 2px var(--color-uncommon);
+}
+.glow-COMMON {
+  box-shadow: 0 0 0 1px rgba(43, 33, 24, 0.15);
+}
+
+.shine {
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 45%, transparent 60%);
+  background-size: 250% 100%;
+  animation: shine 2.6s linear infinite;
+}
+@keyframes shine {
+  from { background-position: 150% 0; }
+  to { background-position: -100% 0; }
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}

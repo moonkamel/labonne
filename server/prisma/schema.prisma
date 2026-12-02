@@ -1,0 +1,128 @@
+// Timbres Masters — schéma de données.
+// SQLite en dev ; pour PostgreSQL en prod, changer `provider` en "postgresql"
+// (les champs JSON sérialisés en String restent compatibles).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Stamp {
+  id         String      @id @default(uuid())
+  slug       String      @unique
+  name       String
+  country    String
+  year       Int
+  designer   String?
+  printing   String?
+  tirage     Int?
+  coteEur    Float       @map("cote_eur")
+  /// COMMON | UNCOMMON | RARE | EPIC | LEGENDARY
+  rarity     String
+  imageUrl   String      @map("image_url")
+  faceValue  String      @map("face_value")
+  /// Couleur dominante (hex) de la vignette générée
+  color      String
+  history    String
+  source     String
+  funFact    String?     @map("fun_fact")
+  /// JSON array de chaînes, ex. ["Art","Fleurs"]
+  themes     String
+  albumId    String
+  album      Album       @relation(fields: [albumId], references: [id])
+  owners     UserStamp[]
+
+  @@index([rarity])
+  @@index([country])
+}
+
+model User {
+  id               String      @id @default(uuid())
+  email            String      @unique
+  passwordHash     String      @map("password_hash")
+  username         String      @unique
+  coins            Int         @default(500)
+  freeBoosters     Int         @default(3) @map("free_boosters")
+  isBot            Boolean     @default(false) @map("is_bot")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  stamps           UserStamp[]
+  claimedAlbums    AlbumClaim[]
+  duels            Duel[]
+  offers           TradeOffer[]
+}
+
+model UserStamp {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  stampId     String   @map("stamp_id")
+  obtainedAt  DateTime @default(now()) @map("obtained_at")
+  isDuplicate Boolean  @default(false) @map("is_duplicate")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stamp       Stamp    @relation(fields: [stampId], references: [id])
+
+  @@index([userId, stampId])
+}
+
+model Booster {
+  id              String @id @default(uuid())
+  slug            String @unique
+  name            String
+  description     String
+  priceCoins      Int    @map("price_coins")
+  /// JSON : { countries?: string[], themes?: string[], albums?: string[], yearMin?: number, yearMax?: number }
+  pool            String
+  cardsPerBooster Int    @default(5) @map("cards_per_booster")
+}
+
+model Album {
+  id          String       @id @default(uuid())
+  slug        String       @unique
+  name        String
+  description String
+  rewardCoins Int          @map("reward_coins")
+  position    Int          @default(0)
+  stamps      Stamp[]
+  claims      AlbumClaim[]
+}
+
+model AlbumClaim {
+  id        String   @id @default(uuid())
+  userId    String
+  albumId   String
+  claimedAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  album     Album    @relation(fields: [albumId], references: [id])
+
+  @@unique([userId, albumId])
+}
+
+model Duel {
+  id              String   @id @default(uuid())
+  userId          String
+  playerStampId   String
+  opponentStampId String
+  opponentName    String
+  /// WIN | LOSS | DRAW
+  result          String
+  reason          String
+  reward          Int
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TradeOffer {
+  id             String   @id @default(uuid())
+  ownerId        String
+  /// UserStamp proposé (doublon)
+  offeredUserStampId String @unique
+  /// Stamp demandé en échange
+  wantedStampId  String
+  /// OPEN | DONE | CANCELLED
+  status         String   @default("OPEN")
+  createdAt      DateTime @default(now())
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+}

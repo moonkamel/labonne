@@ -1,0 +1,111 @@
+# 📮 Timbres Masters
+
+Jeu de collection de cartes basé sur des **timbres réels**, sur le principe de WikiMasters : un catalogue philatélique (cote, tirage, année) est transformé en cartes à collectionner dont la **rareté est calculée à partir de ces données objectives**. Chaque carte possède une **fiche historique** documentée (80 à 200 mots, source, anecdote).
+
+Application web mobile-first : React + Vite + TypeScript + Tailwind + Framer Motion côté client, Express + Prisma + SQLite côté serveur.
+
+## Démarrage rapide
+
+```bash
+npm run setup   # installe les dépendances, crée la base SQLite et la remplit (70 timbres)
+npm run dev     # API sur http://localhost:4000, front sur http://localhost:5173
+```
+
+Ouvrez http://localhost:5173 et créez un compte : 500 pièces et 3 boosters gratuits sont offerts.
+
+Autres commandes :
+
+| Commande | Effet |
+| --- | --- |
+| `npm test` | Tests Vitest du serveur (22) et du client (7) |
+| `npm run build` | Vérification TypeScript du serveur et build de production du client |
+| `npm --prefix server run db:seed` | Relance le seed (idempotent, upsert par slug) |
+| `npm --prefix server run db:reset` | Supprime **toutes** les données et reseede |
+
+Configuration du serveur : `server/.env` (copié depuis `server/.env.example`) : `DATABASE_URL`, `JWT_SECRET`, `PORT`.
+
+## Structure
+
+```
+.
+├── package.json              # scripts racine (setup, dev, test, build)
+├── server/
+│   ├── prisma/
+│   │   ├── schema.prisma     # Stamp, User, UserStamp, Booster, Album, AlbumClaim, Duel, TradeOffer
+│   │   ├── seed.ts           # seed : timbres, albums, boosters, bots du marché
+│   │   └── data/             # données philatéliques (france, colonies, monaco, international, themes)
+│   ├── src/
+│   │   ├── app.ts / index.ts # application Express
+│   │   ├── lib/rarity.ts     # calcul objectif de la rareté + probabilités de tirage
+│   │   ├── services/         # tirage pondéré, duels, marché simulé, transferts, vignettes SVG
+│   │   ├── routes/           # auth, stamps, boosters, collection/albums, duels, market
+│   │   └── middleware/auth.ts# JWT
+│   └── tests/                # Vitest + Supertest (base SQLite de test dédiée)
+└── client/
+    └── src/
+        ├── pages/            # Login, Shop, Collection, Albums, Duel, Market
+        ├── components/       # StampCard, StampModal (fiche historique), BoosterOpening…
+        └── lib/              # client API, filtres, types
+```
+
+## Données (seed)
+
+**70 timbres réels** répartis dans 6 albums :
+
+| Album | Timbres | Exemples |
+| --- | --- | --- |
+| Classiques français | 20 | Cérès 1849 (20 c noir, 1 F vermillon), Semeuse, Pasteur, Pont du Gard, Marianne de Cocteau |
+| Colonies | 15 | Réunion 1852, Aigle impérial 1859, Nouvelle-Calédonie 1860, « Noël 1941 France Libre » |
+| Monaco | 10 | Charles III 1885, mariage Rainier III–Grace Kelly 1956, Jules Verne 1955 |
+| Europe | 8 | Penny Black, Colombe de Bâle, Sachsen-Dreier, Tre Skilling Banco jaune |
+| Amériques | 7 | Olho-de-boi, Franklin 1847, Hawaï « Missionaries », 1 c magenta, Inverted Jenny |
+| Thèmes (Arts, Sports, Nature) | 10 | JO d'Athènes 1896, Goya 1930, Braque/Matisse/Cézanne 1961, Singe chinois 1980 |
+
+Chaque timbre a : pays, année, dessinateur, procédé d'impression, tirage, cote en euros, valeur faciale, thèmes, `history` (obligatoire, vérifiée par un test : 80 à 200 mots), `source` et `funFact`.
+
+> ⚠️ Les cotes et tirages sont des **ordres de grandeur plausibles** inspirés des catalogues (Yvert & Tellier, Stanley Gibbons, Scott, Michel…), pas des valeurs de référence. Les fiches historiques résument des faits établis ; faites-les relire par un philatéliste avant une mise en production.
+
+Les visuels ne dépendent d'aucune API externe : chaque timbre a une vignette dentelée générée en SVG par le serveur (`GET /api/art/:slug.svg`) à partir de sa couleur, de son pays, de sa valeur faciale et de son thème. On peut remplacer `image_url` par de vraies numérisations plus tard.
+
+### Rareté calculée
+
+`server/src/lib/rarity.ts` :
+
+```
+score = log10(cote €)
+      + 1    si tirage < 10 000   (+0,5 si < 100 000)
+      + 0,25 si émis avant 1870
+COMMON < 1 ≤ UNCOMMON < 2 ≤ RARE < 3 ≤ EPIC < 4 ≤ LEGENDARY
+```
+
+Répartition obtenue : 30 Communs, 15 Peu communs, 7 Rares, 8 Épiques, 10 Légendaires.
+
+## Règles du jeu
+
+- **Inscription** : 500 pièces + 3 boosters gratuits.
+- **Boosters** (5 cartes, 150 à 250 pièces) : France Classiques, Outre-mer & Monaco, Monde, Pionniers (avant 1860), Thématique Arts, Thématique Nature & Fleurs. Chaque carte tire une rareté avec les probabilités **60 / 25 / 10 / 4 / 1 %**, puis un timbre de cette rareté dans le pool du booster. Si le pool ne contient aucun timbre de cette rareté, on prend la rareté disponible la plus proche. Les doublons sont marqués.
+- **Collection** : grille filtrable (pays, thème, rareté, album, recherche), affichage optionnel des manquants, modal avec onglets *Histoire* (texte, encadré « Le saviez-vous ? », source) et *Fiche technique*.
+- **Albums** : progression par album ; un album complet rapporte 900 à 1 500 pièces.
+- **Duels** : contre l'IA (timbre de rareté proche, à ±1 niveau) ou contre un autre joueur (matchmaking aléatoire sur sa collection). La cote la plus élevée gagne, puis la rareté, puis l'année la plus ancienne. Gains : victoire 60, nul 20, défaite 5.
+- **Marché** : on propose un **doublon** contre un timbre manquant. Un bot accepte tout de suite si l'échange est équitable (rareté demandée ≤ rareté offerte et cote demandée ≤ 1,5 × cote offerte + 5 €). Sinon l'offre reste visible pour les autres joueurs. Des bots publient aussi des offres en continu (marché simulé).
+
+## API (préfixe `/api`)
+
+| Méthode | Route | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/auth/register`, `/auth/login` | | Renvoie `{ token, user }` |
+| GET | `/auth/me` | ✔ | Joueur courant |
+| GET | `/stamps`, `/stamps/:id` | | Catalogue (filtres `country`, `rarity`, `album`, `theme`) |
+| GET | `/art/:slug.svg` | | Vignette générée |
+| GET | `/boosters` | | Boutique |
+| POST | `/boosters/:id/open` | ✔ | `{ useFree?: boolean }` → 5 cartes |
+| GET | `/collection` | ✔ | Timbres possédés, exemplaires, doublons |
+| GET | `/albums` · POST `/albums/:id/claim` | ✔ | Progression et récompense |
+| POST | `/duels` · GET `/duels` | ✔ | `{ stampId, mode: 'AI' \| 'PVP' }` · historique |
+| GET | `/market` | ✔ | Offres ouvertes (+ génération des offres de bots) |
+| POST | `/market/offers` | ✔ | `{ userStampId, wantedStampId }` |
+| POST | `/market/offers/:id/accept` · DELETE `/market/offers/:id` | ✔ | Accepter / annuler |
+
+## Passer à PostgreSQL
+
+Dans `server/prisma/schema.prisma`, remplacez `provider = "sqlite"` par `"postgresql"` et mettez une URL Postgres dans `DATABASE_URL`, puis lancez `npx prisma db push && npx prisma db seed`. Les champs `themes` et `pool` sont stockés en JSON sérialisé et fonctionnent tels quels sur les deux bases. Sur Postgres, on peut les passer en `String[]` / `Json`.

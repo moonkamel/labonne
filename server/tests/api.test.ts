@@ -1,0 +1,114 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app';
+import { prisma } from '../src/lib/prisma';
+
+const app = createApp();
+let token = '';
+const auth = () => ({ Authorization: `Bearer ${token}` });
+
+beforeAll(async () => {
+  const res = await request(app)
+    .post('/api/auth/register')
+    .send({ email: `joueur${Date.now()}@test.fr`, password: 'secret123', username: `joueur${Date.now()}` });
+  expect(res.status).toBe(201);
+  token = res.body.token;
+});
+afterAll(() => prisma.$disconnect());
+
+describe('API Timbres Masters', () => {
+  it('offre 500 pièces et 3 boosters à l’inscription', async () => {
+    const res = await request(app).get('/api/auth/me').set(auth());
+    expect(res.body.user.coins).toBe(500);
+    expect(res.body.user.freeBoosters).toBe(3);
+  });
+
+  it('refuse les routes protégées sans jeton', async () => {
+    expect((await request(app).get('/api/collection')).status).toBe(401);
+  });
+
+  it('expose le catalogue avec fiche historique', async () => {
+    const res = await request(app).get('/api/stamps');
+    expect(res.body.stamps.length).toBeGreaterThanOrEqual(60);
+    const s = res.body.stamps[0];
+    expect(s.history.length).toBeGreaterThan(100);
+    expect(Array.isArray(s.themes)).toBe(true);
+    const art = await request(app).get(s.imageUrl);
+    expect(art.status).toBe(200);
+    expect(art.headers['content-type']).toContain('image/svg+xml');
+  });
+
+  it('ouvre des boosters gratuits puis payants', async () => {
+    const { body } = await request(app).get('/api/boosters');
+    const monde = body.boosters.find((b: { slug: string }) => b.slug === 'monde');
+    for (let i = 0; i < 3; i++) {
+      const res = await request(app).post(`/api/boosters/${monde.id}/open`).set(auth()).send({ useFree: true });
+      expect(res.status).toBe(200);
+      expect(res.body.cards).toHaveLength(5);
+      expect(res.body.freeBoosters).toBe(2 - i);
+    }
+    const noFree = await request(app).post(`/api/boosters/${monde.id}/open`).set(auth()).send({ useFree: true });
+    expect(noFree.status).toBe(400);
+    const paid = await request(app).post(`/api/boosters/${monde.id}/open`).set(auth()).send({});
+    expect(paid.status).toBe(200);
+    expect(paid.body.coins).toBe(500 - monde.priceCoins);
+  });
+
+  it('respecte le pool d’un booster thématique', async () => {
+    const res = await request(app).post('/api/boosters/france-classiques/open').set(auth()).send({});
+    expect(res.body.cards.every((c: { stamp: { country: string } }) => c.stamp.country === 'France')).toBe(true);
+  });
+
+  it('regroupe la collection et marque les doublons', async () => {
+    const res = await request(app).get('/api/collection').set(auth());
+    expect(res.body.totalCopies).toBe(25);
+    for (const item of res.body.items) {
+      expect(item.copies.filter((c: { isDuplicate: boolean }) => !c.isDuplicate)).toHaveLength(1);
+      expect(item.duplicates).toBe(item.count - 1);
+    }
+    const albums = await request(app).get('/api/albums').set(auth());
+    expect(albums.body.albums).toHaveLength(6);
+    const owned = albums.body.albums.reduce((n: number, a: { owned: number }) => n + a.owned, 0);
+    expect(owned).toBe(res.body.distinct);
+  });
+
+  it('joue un duel et crédite des pièces', async () => {
+    const col = await request(app).get('/api/collection').set(auth());
+    const before = (await request(app).get('/api/auth/me').set(auth())).body.user.coins;
+    const res = await request(app).post('/api/duels').set(auth()).send({ stampId: col.body.items[0].stamp.id, mode: 'AI' });
+    expect(res.status).toBe(200);
+    expect(['WIN', 'LOSS', 'DRAW']).toContain(res.body.duel.result);
+    expect(res.body.coins).toBe(before + res.body.duel.reward);
+    const bad = await request(app).post('/api/duels').set(auth()).send({ stampId: 'inexistant' });
+    expect(bad.status).toBe(400);
+  });
+
+  it('fait fonctionner le marché simulé', async () => {
+    const market = await request(app).get('/api/market').set(auth());
+    expect(market.body.offers.length).toBeGreaterThanOrEqual(6);
+
+    // Accepter une offre de bot dont on possède le timbre demandé.
+    const acceptable = market.body.offers.find((o: { canAccept: boolean }) => o.canAccept);
+    if (acceptable) {
+      const res = await request(app).post(`/api/market/offers/${acceptable.id}/accept`).set(auth());
+      expect(res.status).toBe(200);
+      expect(res.body.received.id).toBe(acceptable.offeredStamp.id);
+    }
+
+    // Proposer un doublon : un original ne peut pas être proposé.
+    const col = await request(app).get('/api/collection').set(auth());
+    const original = col.body.items[0].copies.find((c: { isDuplicate: boolean }) => !c.isDuplicate);
+    const all = (await request(app).get('/api/stamps')).body.stamps;
+    const missing = all.find((s: { id: string }) => !col.body.items.some((i: { stamp: { id: string } }) => i.stamp.id === s.id));
+    const refused = await request(app).post('/api/market/offers').set(auth()).send({ userStampId: original.id, wantedStampId: missing.id });
+    expect(refused.status).toBe(400);
+
+    const dupItem = col.body.items.find((i: { duplicates: number }) => i.duplicates > 0);
+    if (dupItem) {
+      const dup = dupItem.copies.find((c: { isDuplicate: boolean }) => c.isDuplicate);
+      const res = await request(app).post('/api/market/offers').set(auth()).send({ userStampId: dup.id, wantedStampId: missing.id });
+      expect(res.status).toBe(200);
+      expect(['ACCEPTED', 'OPEN']).toContain(res.body.status);
+    }
+  });
+});
