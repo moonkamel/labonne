@@ -63,3 +63,14 @@ def test_store_survives_truncated_lines(tmp_path):
     with store.pool.open("a") as f:
         f.write('{"title": "File:b')       # coupure pendant l'écriture
     assert store.jsonl(store.pool) == [{"title": "File:a.jpg"}]
+
+
+def test_filters_descriptions_and_non_postage():
+    from timbres_catalog.build import _BAD_DESC, NOT_POSTAGE
+
+    assert _BAD_DESC.search("This is a digital image I made of a stamp I owned")
+    assert _BAD_DESC.search("Country: Belize Series: Native Wildlife Catalog codes: Mi:BZ 1")
+    assert not _BAD_DESC.search("First issue of Empire of Brazil in 1843, 30 reis")
+    assert NOT_POSTAGE.search("Russia Azerbaijan BAKU District Court fee revenue fiscal")
+    assert NOT_POSTAGE.search("Egypt, Interpostal Seal, POSTA EUROPEA")
+    assert not NOT_POSTAGE.search("Stamp of Bulgaria, coat of arms, 1879, 1 franc")

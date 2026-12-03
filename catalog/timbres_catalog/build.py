@@ -116,6 +116,14 @@ def _clean_name(name: str) -> str:
 
 
 _GENERIC_DESC = re.compile(r"^(stamp|postage stamp|stamp of [\w ]+|[\w ]+ stamp|\d{4})\.?$", re.I)
+# Descriptions qui parlent de la photo ou du déposant, ou qui recopient un modèle : pas un nom de timbre.
+_BAD_DESC = re.compile(r"\b(I|my|me|mine)\b|digital image|scann?(ed)?\b|uploaded|own work|photograph|^country\s*:|^\s*(series|title)\s*:", re.I)
+# Pas des timbres-poste : fiscaux, sceaux, vignettes, entiers postaux…
+NOT_POSTAGE = re.compile(
+    r"\b(revenue|fiscal|court fee|tax stamp|cinderella|interpostal seal|savings stamp|telegraph stamp|postal stationery|"
+    r"poster stamp|charity label|stamp duty|tobacco|consular)\b",
+    re.I,
+)
 
 
 def build_stamp(cand: Candidate, page: FilePage, country: Country | None = None) -> CatalogStamp | None:
@@ -124,11 +132,13 @@ def build_stamp(cand: Candidate, page: FilePage, country: Country | None = None)
     img = thumb_url(page)
     if not lic or not img:
         return None
+    if NOT_POSTAGE.search(" ".join([cand.title, page.description_en or "", *page.categories])):
+        return None
     country = country or BY_KEY[cand.country]
     ti = parse_title(cand.title)
 
     name = ti.name
-    if not name and page.description_en and not _GENERIC_DESC.match(page.description_en.strip()):
+    if not name and page.description_en and not _GENERIC_DESC.match(page.description_en.strip()) and not _BAD_DESC.search(page.description_en):
         name = page.description_en.split(". ")[0] if len(page.description_en) > 88 else page.description_en
     ref = ti.catalog_ref
     if not name:

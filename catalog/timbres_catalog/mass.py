@@ -267,7 +267,7 @@ def enrich(client: PoliteClient, store: MassStore, target: int = 100_000, max_re
                 cand = Candidate(title=row["title"], country=mc.key, year=row["year"], category=row["category"])
                 stamp = build_stamp(cand, page, to_country(mc))
                 if stamp is None:
-                    reason = f"licence/image : {page.licenses or '—'}"
+                    reason = f"licence/image/non postal : {page.licenses or '—'}"
             except Exception as e:      # fiche invalide
                 reason = f"invalide : {e.__class__.__name__}: {str(e)[:160]}"
         if stamp:
