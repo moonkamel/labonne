@@ -16,7 +16,7 @@ THEME_RULES: list[tuple[str, str]] = [
     (r"\b(bird|fauna|animal|mammal|insect|butterfl|fish(?:es)?\b|reptile|dogs?\b|cats?\b|horses?\b|wildlife|zoos?\b|marine life)", "Faune"),
     (r"\b(flower|flora|plant|tree|orchid|roses?\b|fruit)", "Fleurs"),
     (r"\b(fung|mushroom|nature|landscape|mountain|lake|river|national park|forest)", "Nature"),
-    (r"\b(sport|olympic|football|soccer|athlet|chess|gymnast|skis?\b|boxing|cycling|swimming|weightlifting|wrestling)", "Sports"),
+    (r"\b(sport|olympic|football|soccer|athlet|chess|gymnast|skis?\b|boxing|cycling|swimming|weightlifting|wrestling|canoe|kayak|rowing|fencing|judo|tennis|hockey|basketball|volleyball|handball|marathon|equestrian)", "Sports"),
     (r"\b(space|cosmo|astronaut|rocket|satellite|sputnik|gagarin|moons?\b)", "Espace"),
     (r"\b(aircraft|aviation|airplane|aeroplane|airline|helicopter|airmail|air mail)", "Aviation"),
     (r"\b(ships?\b|boats?\b|sail|navy|naval|maritime|ports?\b|lighthouse)", "Marine"),

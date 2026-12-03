@@ -42,13 +42,13 @@ COUNTRIES: list[Country] = [
 ]
 
 # Licences acceptées (texte court du modèle de licence Commons, comparé en minuscules).
-FREE_LICENSE = re.compile(r"public domain|^pd\b|pdm|cc0|cc[ -]by(?:-sa)?[ -]\d", re.I)
+FREE_LICENSE = re.compile(r"public domain|^pd\b|pdm|cc0|cc[ -]by(?:-sa)?[ -]\d|godl", re.I)
 
 # Fichiers écartés : enveloppes, blocs, feuilles, versos, documents…
 EXCLUDE_TITLE = re.compile(
     r"\b(fdc|first day|cover|envelope|enveloppe|block|bloc|sheet|feuille|souvenir|minisheet|booklet|carnet|postcard|"
     r"ganzsache|umschlag|briefumschlag|back|verso|reverse|specimen|proof|essay|essai|stationery|label|maximum card|"
-    r"strip|pair|kleinbogen|zusammendruck|plate)\b"
+    r"strip|pair|kleinbogen|zusammendruck|plate|carte postale|cartes postales|dessin|fac-similé|reproduction|photo|photograph|avenue|survolant)\b"
     # séries entières dans un seul fichier : « Stamp of Belarus 0260-0264 », « Stamp of Ukraine s1546–1549 »
     r"|(?:Belarus|Ukraine) s?\d+[a-z]?\s*[-–]"
     r"|\.(pdf|djvu|tiff?|webm|ogv)$",

@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .build import build_stamp
-from .config import COUNTRIES, EXCLUDE_TITLE, Country
+from .config import COUNTRIES, EXCLUDE_TITLE, FREE_LICENSE, Country
 from .http import PoliteClient, wiki_url
 from .models import Candidate, CatalogStamp
 from .parse import parse_category, parse_file_page, parse_title
@@ -79,6 +79,8 @@ def select(store: Store, countries: list[Country], seed: int = 1849) -> list[Can
     seen: set[tuple[str, str]] = set()
     for row in store.read_jsonl(store.pool):
         c = Candidate(**row)
+        if EXCLUDE_TITLE.search(c.title):
+            continue
         key = (c.country, parse_title(c.title).catalog_ref or c.title)
         if key in seen:
             continue
@@ -106,11 +108,22 @@ def select(store: Store, countries: list[Country], seed: int = 1849) -> list[Can
     return out
 
 
+def still_valid(row: dict) -> bool:
+    """Une fiche déjà acceptée reste-t-elle valable avec les règles actuelles ?"""
+    return not EXCLUDE_TITLE.search(row["commons_title"])
+
+
+def still_rejected(row: dict) -> bool:
+    """Un rejet pour licence est réexaminé si la licence est désormais acceptée."""
+    return not (row["reason"] or "").startswith("licence/image") or not FREE_LICENSE.search(row["reason"])
+
+
 def enrich(client: PoliteClient, store: Store, countries: list[Country], max_requests: int | None = None) -> None:
     quotas = {c.key: c.quota for c in countries}
-    accepted = Counter(row["country_key"] for row in store.read_jsonl(store.enriched))
-    done = {row["commons_title"] for row in store.read_jsonl(store.enriched)}
-    done |= {row["title"] for row in store.read_jsonl(store.rejects)}
+    rows = store.read_jsonl(store.enriched)
+    accepted = Counter(row["country_key"] for row in rows if still_valid(row))
+    done = {row["commons_title"] for row in rows}
+    done |= {row["title"] for row in store.read_jsonl(store.rejects) if still_rejected(row)}
     start = client.requests_made
     for cand in select(store, countries):
         if cand.title in done or accepted[cand.country] >= quotas[cand.country]:
@@ -143,7 +156,9 @@ def enrich(client: PoliteClient, store: Store, countries: list[Country], max_req
 
 def export(store: Store, out_dir: Path, server_json: Path | None, countries: list[Country]) -> list[dict]:
     order = {c.key: i for i, c in enumerate(countries)}
-    rows = [CatalogStamp(**r).model_dump(mode="json") for r in store.read_jsonl(store.enriched)]
+    rows = [CatalogStamp(**r).model_dump(mode="json") for r in store.read_jsonl(store.enriched) if still_valid(r)]
+    seen: set[str] = set()
+    rows = [r for r in rows if not (r["commons_title"] in seen or seen.add(r["commons_title"]))]
     rows = [r for r in rows if r["country_key"] in order]
     rows.sort(key=lambda r: (order[r["country_key"]], r["year"], r["slug"]))
     out_dir.mkdir(parents=True, exist_ok=True)
