@@ -9,6 +9,7 @@
     "build": "tsc --noEmit",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
+    "images:fetch": "python3 scripts/fetch_images.py",
     "db:reset": "prisma db push --force-reset && prisma db seed",
     "test": "vitest run"
   },

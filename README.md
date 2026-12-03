@@ -69,7 +69,8 @@ Chaque timbre a : pays, année, dessinateur, procédé d'impression, tirage, cot
 
 - **Vraies images** : la plupart des timbres utilisent une numérisation issue de **Wikimedia Commons**, stockée dans `server/public/stamps/` et servie par `GET /api/images/:fichier`. L'auteur, la licence et le lien vers la page source de chaque image sont dans `server/prisma/data/images.json` et s'affichent dans la fiche du timbre (onglet « Fiche technique »). Quand la numérisation exacte n'existe pas, on utilise un timbre de la même série (même dessin, autre valeur faciale).
 - **Repli SVG** : un timbre sans image Commons garde une vignette dentelée générée par le serveur (`GET /api/art/:slug.svg`).
-- ⚠️ Certains timbres récents (Gandon, Muller…) sont encore protégés par le droit d'auteur de leurs graveurs. Leur usage ici est éducatif ; pour une diffusion publique, vérifiez les droits ou retirez-les de `images.json`.
+- **Compléter les images** : `scripts/image-choices.json` liste le fichier Commons retenu pour chaque timbre. `cd server && npm run images:fetch` télécharge les images manquantes et met à jour `images.json` ; relancez ensuite le seed. Wikimedia limite fortement le débit (HTTP 429) : le script espace ses requêtes et peut être relancé autant de fois que nécessaire.
+- Aucune image libre n'a été trouvée pour les timbres encore protégés (Monaco après 1939, tableaux de 1961, Japon 1948, Chine 1980…), qui gardent leur vignette SVG.
 
 ### Interface « jeu de cartes »
 

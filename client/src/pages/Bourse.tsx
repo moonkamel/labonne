@@ -23,7 +23,7 @@ export function PriceDelta({ price, market }: { price: number; market: number })
   );
 }
 
-export const Coins = ({ n, className = '' }: { n: number; className?: string }) => <span className={`font-bold text-gold ${className}`}>🪙 {formatInt(n)}</span>;
+export const Coins = ({ n, className = '' }: { n: number; className?: string }) => <span className={`whitespace-nowrap font-bold text-gold ${className}`}>🪙 {formatInt(n)}</span>;
 
 export function BoursePage() {
   const { user, refresh } = useAuth();
@@ -121,7 +121,7 @@ export function BoursePage() {
               <div key={l.id} className={`panel flex flex-col gap-2 p-2 ${l.wished ? 'ring-2 ring-gold/70' : ''}`}>
                 <TradingCard stamp={l.stamp} tilt={false} onClick={() => setInspect(l.stamp)} badge={!l.owned ? { label: l.wished ? '★ Souhaité' : 'Nouveau', tone: 'new' } : undefined} />
                 <div className="px-1">
-                  <div className="flex items-baseline justify-between gap-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                     <Coins n={l.price} />
                     <PriceDelta price={l.price} market={l.marketPrice} />
                   </div>
@@ -147,7 +147,7 @@ export function BoursePage() {
                 {bourse.data.myListings.map((l) => (
                   <div key={l.id} className="panel flex flex-col gap-2 p-2">
                     <TradingCard stamp={l.stamp} tilt={false} onClick={() => setInspect(l.stamp)} />
-                    <div className="flex items-baseline justify-between gap-1 px-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-1">
                       <Coins n={l.price} />
                       <PriceDelta price={l.price} market={l.marketPrice} />
                     </div>
