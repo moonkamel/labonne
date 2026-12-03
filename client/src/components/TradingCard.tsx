@@ -3,7 +3,8 @@ import type { PointerEvent } from 'react';
 import type { Stamp } from '../lib/types';
 import { RARITY_META, formatEur, formatInt } from '../lib/rarity';
 
-export const TOTAL_CARDS = 70;
+/** Numéro de collection sur 4 chiffres (70 timbres édités + catalogue étendu). */
+export const cardNumber = (n: number) => String(n).padStart(4, '0');
 
 interface Props {
   stamp: Stamp;
@@ -89,7 +90,7 @@ export function TradingCard({ stamp, count, locked, badge, selected, onClick, si
           {!locked ? (
             <img src={stamp.imageUrl} alt="" loading="lazy" draggable={false} className="relative z-[1] max-h-[88%] max-w-[86%] object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,.45)]" />
           ) : (
-            <span className="font-serif text-3xl text-white/25">#{String(stamp.number).padStart(3, '0')}</span>
+            <span className="font-serif text-3xl text-white/25">#{cardNumber(stamp.number)}</span>
           )}
           {count && count > 1 ? <span className="tcard-count">×{count}</span> : null}
           {badge ? <span className={`tcard-badge ${badge.tone === 'new' ? 'bg-[#e0453a]' : 'bg-[#2b2f3a]'}`}>{badge.label}</span> : null}
@@ -104,7 +105,7 @@ export function TradingCard({ stamp, count, locked, badge, selected, onClick, si
         {/* Statistiques */}
         <div className={`grid grid-cols-3 gap-1 px-1.5 ${small ? 'pb-1' : 'pb-1.5'}`}>
           {([
-            ['cote', 'Cote', locked ? '?' : compactEur(stamp.coteEur)],
+            ['cote', stamp.coteEstimated ? 'Cote ~' : 'Cote', locked ? '?' : compactEur(stamp.coteEur)],
             ['tirage', 'Tirage', locked ? '?' : compactInt(stamp.tirage)],
             ['year', 'Année', locked ? '?' : String(stamp.year)],
           ] as const).map(([key, label, value]) => (
@@ -117,7 +118,7 @@ export function TradingCard({ stamp, count, locked, badge, selected, onClick, si
 
         {/* Pied : numéro de collection */}
         <div className={`tcard-foot flex justify-between gap-1 whitespace-nowrap ${small ? 'text-[7px]' : 'text-[9px]'}`}>
-          <span>№ {String(stamp.number).padStart(3, '0')}/{String(TOTAL_CARDS).padStart(3, '0')}</span>
+          <span>№ {cardNumber(stamp.number)}</span>
           <span className="truncate">{locked ? '' : stamp.faceValue}</span>
         </div>
       </div>

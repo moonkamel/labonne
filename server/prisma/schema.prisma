@@ -14,7 +14,7 @@ datasource db {
 model Stamp {
   id         String      @id @default(uuid())
   slug       String      @unique
-  /// Numéro de collection (#001 à #070)
+  /// Numéro de collection (1-70 : sélection éditoriale, 71+ : catalogue Commons)
   number     Int         @default(0)
   name       String
   country    String
@@ -23,6 +23,10 @@ model Stamp {
   printing   String?
   tirage     Int?
   coteEur    Float       @map("cote_eur")
+  /// true : ordre de grandeur estimé (catalogue Commons), pas une cote de catalogue
+  coteEstimated Boolean  @default(false) @map("cote_estimated")
+  /// Référence catalogue (Michel, Yvert, CPA, Colnect…)
+  catalogRef String?     @map("catalog_ref")
   /// COMMON | UNCOMMON | RARE | EPIC | LEGENDARY
   rarity     String
   imageUrl   String      @map("image_url")

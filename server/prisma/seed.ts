@@ -1,12 +1,13 @@
 /**
- * Seed Timbres Masters : 70 timbres réels, 6 albums, 6 boosters, quelques bots
- * pour le marché simulé. Idempotent (upsert par slug).
+ * Seed Timbres Masters : 70 timbres édités + le catalogue étendu Commons (≈ 1 000),
+ * leurs albums et boosters, quelques bots pour le marché simulé. Idempotent (upsert par slug).
  *
  *   npx prisma db seed
  */
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { allStamps, albums, boosters } from './data';
+import { catalog, catalogBoosters, COUNTRY_COLORS } from './data/catalog';
 import { computeRarity } from '../src/lib/rarity';
 import { seededRng, pick } from '../src/lib/random';
 import { existsSync, readFileSync } from 'node:fs';
@@ -64,7 +65,51 @@ export async function seed(prisma: PrismaClient, { log = true } = {}) {
     await prisma.stamp.upsert({ where: { slug: s.slug }, update: data, create: { slug: s.slug, ...data } });
   }
 
-  for (const b of boosters) {
+  // Catalogue étendu (Wikimedia Commons) : un album par pays, numéros 71 et suivants.
+  for (const [i, a] of catalog.albums.entries()) {
+    const data = {
+      name: a.name,
+      description: `${a.count} timbres de ${a.country} issus de Wikimedia Commons (fiches courtes, cote estimée).`,
+      rewardCoins: Math.round(a.count * 8 / 50) * 50,
+      position: albums.length + i,
+    };
+    const row = await prisma.album.upsert({ where: { slug: a.slug }, update: data, create: { slug: a.slug, ...data } });
+    albumIds.set(a.slug, row.id);
+  }
+  const catalogData = catalog.stamps.map((s, i) => ({
+    slug: s.slug,
+    number: allStamps.length + i + 1,
+    name: s.name,
+    country: s.country,
+    year: s.year,
+    designer: null,
+    printing: null,
+    tirage: null,
+    coteEur: s.cote_eur,
+    coteEstimated: s.cote_estimated,
+    catalogRef: s.catalog_ref,
+    rarity: computeRarity({ coteEur: s.cote_eur, year: s.year }),
+    imageUrl: s.image_url,
+    imageAuthor: s.image_author,
+    imageLicense: s.image_license,
+    imageSource: s.source_url,
+    faceValue: s.face_value,
+    color: COUNTRY_COLORS[s.album] ?? '#5d4037',
+    history: s.history,
+    source: s.source,
+    funFact: null,
+    themes: JSON.stringify(s.themes),
+    albumId: albumIds.get(s.album)!,
+  }));
+  const existing = new Set((await prisma.stamp.findMany({ select: { slug: true } })).map((r) => r.slug));
+  const fresh = catalogData.filter((d) => !existing.has(d.slug));
+  if (fresh.length) await prisma.stamp.createMany({ data: fresh });
+  for (const d of catalogData.filter((d) => existing.has(d.slug))) {
+    const { slug, ...update } = d;
+    await prisma.stamp.update({ where: { slug }, data: update });
+  }
+
+  for (const b of [...boosters, ...(catalog.stamps.length ? catalogBoosters : [])]) {
     const data = { name: b.name, description: b.description, priceCoins: b.priceCoins, pool: JSON.stringify(b.pool), cardsPerBooster: 5 };
     await prisma.booster.upsert({ where: { slug: b.slug }, update: data, create: { slug: b.slug, ...data } });
   }

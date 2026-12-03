@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import authRoutes from './routes/auth';
 import stampRoutes from './routes/stamps';
@@ -14,6 +15,7 @@ const IMAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public',
 
 export function createApp() {
   const app = express();
+  app.use(compression());
   app.use(cors());
   app.use(express.json());
   app.use('/api/images', express.static(IMAGES_DIR, { maxAge: '7d', fallthrough: false }));

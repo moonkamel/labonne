@@ -95,12 +95,13 @@ export function StampModal({ stamp, count, locked, actions, onClose }: Props) {
                     </div>
                   ) : (
                     <dl className="grid grid-cols-2 gap-2 text-sm">
-                      <Info label="Cote indicative" value={formatEur(stamp.coteEur)} />
+                      <Info label={stamp.coteEstimated ? 'Cote estimée (âge)' : 'Cote indicative'} value={`${stamp.coteEstimated ? '≈ ' : ''}${formatEur(stamp.coteEur)}`} />
                       <Info label="Tirage" value={stamp.tirage ? `${formatInt(stamp.tirage)} ex.` : 'Inconnu'} />
                       <Info label="Année" value={String(stamp.year)} />
                       <Info label="Valeur faciale" value={stamp.faceValue} />
                       <Info label="Dessinateur / graveur" value={stamp.designer ?? 'Non attribué'} wide />
                       <Info label="Impression" value={stamp.printing ?? '—'} wide />
+                      {stamp.catalogRef && <Info label="Référence catalogue" value={stamp.catalogRef} wide />}
                       <Info label="Thèmes" value={stamp.themes.join(' · ')} wide />
                     </dl>
                   )}

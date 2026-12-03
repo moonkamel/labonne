@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
@@ -12,6 +12,9 @@ import { ErrorBox, Loading, PageTitle, Select } from '../components/ui';
 type Sort = 'number' | 'rarity' | 'year' | 'cote';
 type Show = 'all' | 'owned' | 'missing' | 'duplicates' | 'wished';
 
+/** Cartes affichées par tranche (le catalogue compte plus de 1 000 timbres). */
+const PAGE = 60;
+
 export function CollectionPage() {
   const col = useApi<CollectionResponse>('/collection');
   const cat = useApi<{ stamps: Stamp[] }>('/stamps');
@@ -20,6 +23,7 @@ export function CollectionPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<Sort>('number');
   const [open, setOpen] = useState<Stamp | null>(null);
+  const [limit, setLimit] = useState(PAGE);
 
   const counts = useMemo(() => new Map(col.data?.items.map((i) => [i.stamp.id, i.count]) ?? []), [col.data]);
   const wished = useMemo(() => new Set(col.data?.wishlist ?? []), [col.data]);
@@ -45,6 +49,8 @@ export function CollectionPage() {
     };
     return [...filterStamps(universe, filters)].sort((a, b) => key[sort](a) - key[sort](b));
   }, [universe, filters, sort]);
+
+  useEffect(() => setLimit(PAGE), [filters, show, sort]);
 
   const set = (k: keyof StampFilters) => (v: string) => setFilters((p) => ({ ...p, [k]: v }));
   const total = cat.data?.stamps.length ?? 0;
@@ -143,7 +149,7 @@ export function CollectionPage() {
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-        {visible.map((s) => {
+        {visible.slice(0, limit).map((s) => {
           const count = counts.get(s.id);
           return (
             <TradingCard
@@ -157,6 +163,13 @@ export function CollectionPage() {
           );
         })}
       </div>
+      {visible.length > limit && (
+        <div className="mt-5 text-center">
+          <button onClick={() => setLimit((l) => l + PAGE * 2)} className="btn-dark rounded-xl px-5 py-2 text-sm">
+            Voir plus ({formatInt(visible.length - limit)} restantes)
+          </button>
+        </div>
+      )}
       <StampModal
         stamp={open}
         count={openCount}

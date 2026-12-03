@@ -11,6 +11,9 @@ export interface Stamp {
   printing: string | null;
   tirage: number | null;
   coteEur: number;
+  /** Cote estimée d'après l'âge (catalogue Commons), pas une cote de catalogue. */
+  coteEstimated?: boolean;
+  catalogRef?: string | null;
   rarity: Rarity;
   imageUrl: string;
   faceValue: string;

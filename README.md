@@ -7,7 +7,7 @@ Application web mobile-first : React + Vite + TypeScript + Tailwind + Framer Mot
 ## Démarrage rapide
 
 ```bash
-npm run setup   # installe les dépendances, crée la base SQLite et la remplit (70 timbres)
+npm run setup   # installe les dépendances, crée la base SQLite et la remplit (70 timbres édités + catalogue étendu)
 npm run dev     # API sur http://localhost:4000, front sur http://localhost:5173
 ```
 
@@ -41,6 +41,7 @@ Configuration du serveur : `server/.env` (copié depuis `server/.env.example`) :
 │   │   ├── routes/           # auth, stamps, boosters, collection/albums/souhaits, market (échanges), exchange (Bourse)
 │   │   └── middleware/auth.ts# JWT
 │   └── tests/                # Vitest + Supertest (base SQLite de test dédiée)
+├── catalog/                  # pipeline Python : catalogue étendu depuis Wikimedia Commons (voir catalog/README.md)
 └── client/
     └── src/
         ├── pages/            # Login, Shop, Collection, Albums, Bourse, Trades (échanges)
@@ -50,7 +51,12 @@ Configuration du serveur : `server/.env` (copié depuis `server/.env.example`) :
 
 ## Données (seed)
 
-**70 timbres réels** répartis dans 6 albums :
+Deux niveaux de contenu :
+
+1. **70 timbres édités** (numéros 1 à 70), avec fiche historique rédigée, tirage et cote indicative ;
+2. un **catalogue étendu d'environ 1 000 timbres** (numéros 71 et suivants), produit automatiquement depuis Wikimedia Commons par le pipeline [`catalog/`](catalog/README.md) et chargé depuis `server/prisma/data/catalog.json`. Ces timbres ont une **fiche courte** (date, série, sujet, valeur faciale, référence catalogue, thèmes) et une **cote estimée d'après l'âge** (affichée « Cote ~ » sur la carte, « Cote estimée » dans la fiche) : ce n'est pas une cote de catalogue. Ils sont rangés dans un album par pays et alimentent trois boosters régionaux.
+
+Les 70 timbres édités sont répartis dans 6 albums :
 
 | Album | Timbres | Exemples |
 | --- | --- | --- |
