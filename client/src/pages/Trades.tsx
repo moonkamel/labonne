@@ -10,6 +10,7 @@ import { TradingCard } from '../components/TradingCard';
 import { StampModal } from '../components/StampModal';
 import { Burst } from '../components/Fx';
 import { Avatar, ErrorBox, Loading, PageTitle, PillTabs, Toast, useToast } from '../components/ui';
+import { stampImgFallback } from '../lib/images';
 
 /** Même règle que les collectionneurs simulés côté serveur (services/market.ts). */
 function looksFair(give: Stamp, want: Stamp) {
@@ -249,7 +250,7 @@ export function TradesPage() {
 function Thumb({ stamp, onClick }: { stamp: Stamp; onClick: () => void }) {
   return (
     <button onClick={onClick} className="h-14 w-10 shrink-0 overflow-hidden rounded-md border-2 bg-[#120c2c] p-0.5" style={{ borderColor: RARITY_GLOW[stamp.rarity], boxShadow: `0 0 8px ${RARITY_GLOW[stamp.rarity]}66` }}>
-      <img src={stamp.imageUrl} alt={stamp.name} className="h-full w-full object-contain" />
+      <img src={stamp.imageUrl} onError={stampImgFallback(stamp.slug)} alt={stamp.name} className="h-full w-full object-contain" />
     </button>
   );
 }
@@ -354,7 +355,7 @@ function PickerSheet({ title, items, wished, onPick, onClose }: { title: string;
             >
               {wished.has(p.stamp.id) && <span className="absolute right-1 top-1 text-xs text-gold">★</span>}
               {p.extra ? <span className="absolute left-1 top-1 rounded-full bg-black/70 px-1.5 text-[9px] font-bold text-white">×{p.extra}</span> : null}
-              <img src={p.stamp.imageUrl} alt="" loading="lazy" className="h-16 w-full object-contain" />
+              <img src={p.stamp.imageUrl} onError={stampImgFallback(p.stamp.slug)} alt="" loading="lazy" className="h-16 w-full object-contain" />
               <span className="line-clamp-2 w-full text-center text-[10px] font-bold leading-tight text-white">{p.stamp.name}</span>
               <span className="text-[9px] font-bold" style={{ color: RARITY_GLOW[p.stamp.rarity] }}>
                 {RARITY_META[p.stamp.rarity].label} · {formatEur(p.stamp.coteEur)}

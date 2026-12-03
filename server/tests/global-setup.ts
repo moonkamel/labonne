@@ -14,6 +14,7 @@ export default async function setup() {
   const { PrismaClient } = await import('@prisma/client');
   const { seed } = await import('../prisma/seed');
   const prisma = new PrismaClient({ datasources: { db: { url: 'file:./test.db' } } });
-  await seed(prisma, { log: false });
+  // Le catalogue étendu (≈ 1 000 timbres) est validé à part : les scénarios restent sur les 70 timbres édités.
+  await seed(prisma, { log: false, withCatalog: false });
   await prisma.$disconnect();
 }

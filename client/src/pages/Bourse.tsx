@@ -9,6 +9,7 @@ import { sfx } from '../lib/sfx';
 import { TradingCard } from '../components/TradingCard';
 import { StampModal } from '../components/StampModal';
 import { Avatar, ErrorBox, Loading, PageTitle, PillTabs, Segmented, Toast, useToast, type ToastTone } from '../components/ui';
+import { stampImgFallback } from '../lib/images';
 
 type Tab = 'acheter' | 'vendre' | 'journal';
 type BuyFilter = 'all' | 'missing' | 'wished' | 'deals';
@@ -377,7 +378,7 @@ function Journal({ onInspect }: { onInspect: (s: Stamp) => void }) {
             <div className="panel flex items-center gap-3 rounded-2xl p-3">
               {a.stamp && (
                 <button onClick={() => onInspect(a.stamp!)} className="h-12 w-9 shrink-0 overflow-hidden rounded-md border-2 bg-[#120c2c]" style={{ borderColor: RARITY_GLOW[a.stamp.rarity] }}>
-                  <img src={a.stamp.imageUrl} alt="" className="h-full w-full object-contain" />
+                  <img src={a.stamp.imageUrl} onError={stampImgFallback(a.stamp.slug)} alt="" className="h-full w-full object-contain" />
                 </button>
               )}
               <div className="min-w-0 flex-1 text-sm">

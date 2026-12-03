@@ -2,6 +2,7 @@ import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } fr
 import type { PointerEvent } from 'react';
 import type { Stamp } from '../lib/types';
 import { RARITY_META, formatEur, formatInt } from '../lib/rarity';
+import { stampImgFallback } from '../lib/images';
 
 /** Numéro de collection sur 4 chiffres (70 timbres édités + catalogue étendu). */
 export const cardNumber = (n: number) => String(n).padStart(4, '0');
@@ -90,7 +91,7 @@ export function TradingCard({ stamp, count, locked, badge, selected, onClick, si
         {/* Illustration */}
         <div className="tcard-art relative mx-1.5 flex flex-1 items-center justify-center overflow-hidden">
           {!locked ? (
-            <img src={stamp.imageUrl} alt="" loading="lazy" draggable={false} className="relative z-[1] max-h-[88%] max-w-[86%] object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,.45)]" />
+            <img src={stamp.imageUrl} onError={stampImgFallback(stamp.slug)} alt="" loading="lazy" draggable={false} className="relative z-[1] max-h-[88%] max-w-[86%] object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,.45)]" />
           ) : (
             <span className="font-serif text-3xl text-white/25">#{cardNumber(stamp.number)}</span>
           )}

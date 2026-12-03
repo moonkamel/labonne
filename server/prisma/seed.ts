@@ -7,7 +7,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { allStamps, albums, boosters } from './data';
-import { catalog, catalogBoosters, COUNTRY_COLORS } from './data/catalog';
+import { catalog as fullCatalog, catalogBoosters, COUNTRY_COLORS } from './data/catalog';
 import { computeRarity } from '../src/lib/rarity';
 import { seededRng, pick } from '../src/lib/random';
 import { existsSync, readFileSync } from 'node:fs';
@@ -23,7 +23,8 @@ function loadCredits(): Record<string, ImageCredit> {
   return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
 }
 
-export async function seed(prisma: PrismaClient, { log = true } = {}) {
+export async function seed(prisma: PrismaClient, { log = true, withCatalog = true } = {}) {
+  const catalog = withCatalog ? fullCatalog : { albums: [], stamps: [] };
   const albumIds = new Map<string, string>();
   for (const [position, a] of albums.entries()) {
     const row = await prisma.album.upsert({

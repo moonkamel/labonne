@@ -10,6 +10,7 @@ import { CountUp, ErrorBox, Loading, PageTitle, ProgressRing } from '../componen
 import { StampModal } from '../components/StampModal';
 import { TradingCard, cardNumber } from '../components/TradingCard';
 import { Burst, Confetti } from '../components/Fx';
+import { stampImgFallback } from '../lib/images';
 
 /** Deux teintes stables par album (dérivées du slug) pour sa couverture. */
 function albumHues(slug: string): [string, string] {
@@ -118,6 +119,7 @@ export function AlbumsPage() {
                         <motion.img
                           key={s.id}
                           src={s.imageUrl}
+                          onError={stampImgFallback(s.slug)}
                           alt=""
                           className="-mr-4 h-[72px] w-[54px] rounded-md border-2 bg-[#120c2c] object-contain p-0.5 shadow-lg"
                           style={{ borderColor: RARITY_GLOW[s.rarity], rotate: `${(i - 1) * 9}deg`, y: i === 1 ? -6 : 4 }}
