@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 export const IMAGES_DIR = join(here, '..', 'public', 'stamps');
 
-interface ImageCredit { file: string; author: string; license: string; source: string }
+interface ImageCredit { file?: string; url?: string; author: string; license: string; source: string }
 function loadCredits(): Record<string, ImageCredit> {
   const f = join(here, 'data', 'images.json');
   return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
@@ -38,7 +38,10 @@ export async function seed(prisma: PrismaClient, { log = true, withCatalog = tru
   const credits = loadCredits();
   for (const [index, s] of allStamps.entries()) {
     const img = credits[s.slug];
-    const hasImage = img && existsSync(join(IMAGES_DIR, img.file));
+    // Fichier local en priorité, sinon vignette Commons affichée à distance.
+    const local = img?.file && existsSync(join(IMAGES_DIR, img.file)) ? `/api/images/${img.file}` : null;
+    const imgUrl = local ?? img?.url ?? null;
+    const hasImage = !!imgUrl;
     if (!s.history || !s.source) throw new Error(`Fiche historique manquante pour ${s.slug}`);
     const data = {
       number: index + 1,
@@ -51,10 +54,10 @@ export async function seed(prisma: PrismaClient, { log = true, withCatalog = tru
       coteEur: s.coteEur,
       rarity: computeRarity(s),
       // Image réelle (Wikimedia Commons) si disponible, sinon vignette SVG générée.
-      imageUrl: hasImage ? `/api/images/${img.file}` : `/api/art/${s.slug}.svg`,
-      imageAuthor: hasImage ? img.author : null,
-      imageLicense: hasImage ? img.license : null,
-      imageSource: hasImage ? img.source : null,
+      imageUrl: imgUrl ?? `/api/art/${s.slug}.svg`,
+      imageAuthor: hasImage ? img!.author : null,
+      imageLicense: hasImage ? img!.license : null,
+      imageSource: hasImage ? img!.source : null,
       faceValue: s.faceValue,
       color: s.color,
       history: s.history,
