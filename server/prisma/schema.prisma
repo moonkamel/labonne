@@ -57,7 +57,9 @@ model User {
   createdAt        DateTime    @default(now()) @map("created_at")
   stamps           UserStamp[]
   claimedAlbums    AlbumClaim[]
-  duels            Duel[]
+  listings         Listing[]   @relation("seller")
+  wishes           Wish[]
+  activities       Activity[]
   offers           TradeOffer[]
 }
 
@@ -106,29 +108,63 @@ model AlbumClaim {
   @@unique([userId, albumId])
 }
 
-model Duel {
-  id              String   @id @default(uuid())
-  userId          String
-  playerStampId   String
-  opponentStampId String
-  opponentName    String
-  /// WIN | LOSS | DRAW
-  result          String
-  reason          String
-  reward          Int
-  createdAt       DateTime @default(now())
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
 model TradeOffer {
   id             String   @id @default(uuid())
   ownerId        String
   /// UserStamp proposé (doublon)
-  offeredUserStampId String @unique
+  offeredUserStampId String
   /// Stamp demandé en échange
   wantedStampId  String
   /// OPEN | DONE | CANCELLED
   status         String   @default("OPEN")
   createdAt      DateTime @default(now())
   owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([offeredUserStampId])
+}
+
+/// Annonce de vente à la Bourse : un doublon mis en vente contre des pièces.
+model Listing {
+  id           String    @id @default(uuid())
+  sellerId     String
+  /// Exemplaire (doublon) mis en vente
+  userStampId  String
+  price        Int
+  /// OPEN | SOLD | CANCELLED
+  status       String    @default("OPEN")
+  buyerId      String?
+  createdAt    DateTime  @default(now())
+  soldAt       DateTime?
+  seller       User      @relation("seller", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([userStampId])
+}
+
+/// Liste de souhaits : timbres recherchés par un joueur.
+model Wish {
+  userId    String
+  stampId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, stampId])
+}
+
+/// Journal des transactions d'un joueur (achats, ventes, échanges).
+model Activity {
+  id           String   @id @default(uuid())
+  userId       String
+  /// BUY | SELL | COUNTER | TRADE
+  kind         String
+  stampId      String
+  /// Pour un échange : le timbre cédé
+  otherStampId String?
+  /// Pièces gagnées (+) ou dépensées (-)
+  coins        Int      @default(0)
+  counterparty String?
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

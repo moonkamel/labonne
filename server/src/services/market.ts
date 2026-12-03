@@ -17,7 +17,7 @@ const MIN_BOT_OFFERS = 6;
 /**
  * Marché simulé : garantit qu'il y a toujours quelques offres de bots ouvertes,
  * pensées pour être intéressantes pour le joueur (on demande de préférence un
- * timbre qu'il a en double, on propose un timbre qu'il n'a pas).
+ * timbre qu'il a en double, on propose un timbre qu'il n'a pas ou qu'il souhaite).
  */
 export async function ensureBotOffers(userId: string, rng: Rng = Math.random) {
   const open = await prisma.tradeOffer.count({ where: { status: 'OPEN', owner: { isBot: true } } });
@@ -28,11 +28,14 @@ export async function ensureBotOffers(userId: string, rng: Rng = Math.random) {
   const myCopies = await prisma.userStamp.findMany({ where: { userId }, include: { stamp: true } });
   const ownedIds = new Set(myCopies.map((c) => c.stampId));
   const myDuplicates = myCopies.filter((c) => c.isDuplicate).map((c) => c.stamp);
+  const wishIds = new Set((await prisma.wish.findMany({ where: { userId } })).map((w) => w.stampId));
 
   for (let i = open; i < MIN_BOT_OFFERS; i++) {
     const bot = pick(bots, rng);
     const missing = stamps.filter((s) => !ownedIds.has(s.id));
-    const offered = pick(missing.length ? missing : stamps, rng);
+    const wished = stamps.filter((s) => wishIds.has(s.id));
+    // Une offre sur deux porte sur un timbre de la liste de souhaits du joueur.
+    const offered = pick(wished.length && rng() < 0.5 ? wished : missing.length ? missing : stamps, rng);
     const candidates = (myDuplicates.length ? myDuplicates : stamps).filter(
       (s) => s.id !== offered.id && Math.abs(rarityRank(s.rarity) - rarityRank(offered.rarity)) <= 1,
     );

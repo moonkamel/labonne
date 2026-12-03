@@ -1,25 +1,39 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
-import type { CollectionItem, Stamp } from '../lib/types';
+import type { CollectionResponse, Stamp } from '../lib/types';
 import { facets, filterStamps, type StampFilters } from '../lib/filters';
-import { RARITIES, RARITY_META } from '../lib/rarity';
+import { RARITIES, RARITY_META, formatEur, formatInt } from '../lib/rarity';
 import { TradingCard } from '../components/TradingCard';
 import { StampModal } from '../components/StampModal';
 import { ErrorBox, Loading, PageTitle, Select } from '../components/ui';
 
 type Sort = 'number' | 'rarity' | 'year' | 'cote';
+type Show = 'all' | 'owned' | 'missing' | 'duplicates' | 'wished';
 
 export function CollectionPage() {
-  const col = useApi<{ items: CollectionItem[]; totalCopies: number; distinct: number }>('/collection');
+  const col = useApi<CollectionResponse>('/collection');
   const cat = useApi<{ stamps: Stamp[] }>('/stamps');
   const [filters, setFilters] = useState<StampFilters>({});
-  const [showMissing, setShowMissing] = useState(true);
+  const [show, setShow] = useState<Show>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<Sort>('number');
-  const [open, setOpen] = useState<{ stamp: Stamp; count?: number } | null>(null);
+  const [open, setOpen] = useState<Stamp | null>(null);
 
   const counts = useMemo(() => new Map(col.data?.items.map((i) => [i.stamp.id, i.count]) ?? []), [col.data]);
-  const universe = useMemo(() => (showMissing ? cat.data?.stamps ?? [] : col.data?.items.map((i) => i.stamp) ?? []), [showMissing, cat.data, col.data]);
+  const wished = useMemo(() => new Set(col.data?.wishlist ?? []), [col.data]);
+  const universe = useMemo(() => {
+    const all = cat.data?.stamps ?? [];
+    const pred: Record<Show, (s: Stamp) => boolean> = {
+      all: () => true,
+      owned: (s) => counts.has(s.id),
+      missing: (s) => !counts.has(s.id),
+      duplicates: (s) => (counts.get(s.id) ?? 0) > 1,
+      wished: (s) => wished.has(s.id),
+    };
+    return all.filter(pred[show]);
+  }, [show, cat.data, counts, wished]);
   const f = useMemo(() => facets(cat.data?.stamps ?? []), [cat.data]);
   const activeFilters = (['country', 'theme', 'rarity', 'album'] as const).filter((k) => filters[k]).length;
   const visible = useMemo(() => {
@@ -35,6 +49,13 @@ export function CollectionPage() {
   const set = (k: keyof StampFilters) => (v: string) => setFilters((p) => ({ ...p, [k]: v }));
   const total = cat.data?.stamps.length ?? 0;
   const owned = col.data?.distinct ?? 0;
+  const openCount = open ? counts.get(open.id) : undefined;
+
+  async function toggleWish(s: Stamp) {
+    const on = wished.has(s.id);
+    await api(`/wishlist/${s.id}`, { method: on ? 'DELETE' : 'PUT' });
+    col.setData((d) => (d ? { ...d, wishlist: on ? d.wishlist.filter((id) => id !== s.id) : [...d.wishlist, s.id] } : d));
+  }
 
   return (
     <div>
@@ -62,6 +83,29 @@ export function CollectionPage() {
             );
           })}
         </div>
+        {col.data && (
+          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <Stat label="Cote cumulée" value={formatEur(col.data.coteTotal)} />
+            <Stat label="Valeur Bourse" value={`🪙 ${formatInt(col.data.coinValue)}`} />
+            <Stat label="Doublons" value={formatInt(col.data.duplicates)} />
+          </dl>
+        )}
+      </div>
+
+      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+        {(
+          [
+            ['all', 'Toutes'],
+            ['owned', `Possédées (${owned})`],
+            ['missing', `Manquantes (${Math.max(0, total - owned)})`],
+            ['duplicates', `Doublons (${col.data?.duplicates ?? 0})`],
+            ['wished', `★ Souhaitées (${wished.size})`],
+          ] as const
+        ).map(([v, label]) => (
+          <button key={v} onClick={() => setShow(v)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${show === v ? 'bg-gold text-ink' : 'chip text-muted'}`}>
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="panel mb-5 space-y-3 p-3">
@@ -72,15 +116,9 @@ export function CollectionPage() {
           onChange={(e) => set('search')(e.target.value)}
           className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white placeholder:text-muted"
         />
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => setShowFilters((v) => !v)} className="text-sm font-semibold text-gold sm:hidden">
-            {showFilters ? '▾' : '▸'} Filtres et tri{activeFilters ? ` (${activeFilters})` : ''}
-          </button>
-          <label className="ml-auto flex items-center gap-2 text-sm text-muted">
-            <input type="checkbox" checked={showMissing} onChange={(e) => setShowMissing(e.target.checked)} className="accent-[#e2b43b]" />
-            Afficher les cartes manquantes
-          </label>
-        </div>
+        <button type="button" onClick={() => setShowFilters((v) => !v)} className="text-sm font-semibold text-gold sm:hidden">
+          {showFilters ? '▾' : '▸'} Filtres et tri{activeFilters ? ` (${activeFilters})` : ''}
+        </button>
         <div className={`${showFilters ? 'grid' : 'hidden'} grid-cols-2 gap-2 sm:grid sm:grid-cols-5`}>
           <Select label="Pays" value={filters.country ?? ''} onChange={set('country')} options={f.countries.map((c) => ({ value: c, label: c }))} />
           <Select label="Thème" value={filters.theme ?? ''} onChange={set('theme')} options={f.themes.map((t) => ({ value: t, label: t }))} />
@@ -99,14 +137,65 @@ export function CollectionPage() {
       </div>
 
       {(col.loading || cat.loading) && <Loading />}
-      {!col.loading && col.data?.items.length === 0 && !showMissing && <p className="py-10 text-center text-muted">Votre classeur est vide : ouvrez un booster dans la boutique !</p>}
+      {!col.loading && !cat.loading && visible.length === 0 && (
+        <p className="py-10 text-center text-muted">
+          {show === 'wished' ? 'Votre liste de souhaits est vide : touchez une carte manquante pour l’ajouter.' : show === 'owned' ? 'Votre classeur est vide : ouvrez un booster dans la boutique !' : 'Aucune carte ici.'}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
         {visible.map((s) => {
           const count = counts.get(s.id);
-          return <TradingCard key={s.id} stamp={s} count={count} locked={!count} onClick={() => (count ? setOpen({ stamp: s, count }) : undefined)} />;
+          return (
+            <TradingCard
+              key={s.id}
+              stamp={s}
+              count={count}
+              locked={!count}
+              badge={!count && wished.has(s.id) ? { label: '★', tone: 'new' } : undefined}
+              onClick={() => setOpen(s)}
+            />
+          );
         })}
       </div>
-      <StampModal stamp={open?.stamp ?? null} count={open?.count} onClose={() => setOpen(null)} />
+      <StampModal
+        stamp={open}
+        count={openCount}
+        locked={!!open && !openCount}
+        onClose={() => setOpen(null)}
+        actions={
+          open &&
+          (openCount ? (
+            openCount > 1 && (
+              <>
+                <Link to="/bourse" className="btn-gold rounded-xl px-3 py-1.5 text-sm">
+                  Vendre mes {openCount - 1} doublon{openCount > 2 ? 's' : ''}
+                </Link>
+                <Link to="/echanges" className="btn-dark rounded-xl px-3 py-1.5 text-sm">
+                  Échanger
+                </Link>
+              </>
+            )
+          ) : (
+            <>
+              <button onClick={() => toggleWish(open)} className={`${wished.has(open.id) ? 'btn-dark' : 'btn-gold'} rounded-xl px-3 py-1.5 text-sm`}>
+                {wished.has(open.id) ? '★ Retirer de mes souhaits' : '☆ Ajouter à mes souhaits'}
+              </button>
+              <Link to="/bourse" className="btn-dark rounded-xl px-3 py-1.5 text-sm">
+                Chercher à la Bourse
+              </Link>
+            </>
+          ))
+        }
+      />
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-black/25 px-2 py-2">
+      <dt className="text-[9px] font-bold uppercase tracking-wider text-muted">{label}</dt>
+      <dd className="truncate font-serif text-sm font-bold text-white">{value}</dd>
     </div>
   );
 }

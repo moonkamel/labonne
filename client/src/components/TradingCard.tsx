@@ -13,7 +13,7 @@ interface Props {
   selected?: boolean;
   onClick?: () => void;
   size?: 'xs' | 'sm' | 'md' | 'lg';
-  /** Met en avant une statistique (ex. la cote pendant un duel). */
+  /** Met en avant une statistique (ex. la cote). */
   highlight?: 'cote' | 'tirage' | 'year';
   tilt?: boolean;
 }

@@ -6,8 +6,8 @@ const NAV = [
   { to: '/', label: 'Boutique', icon: '🎴' },
   { to: '/collection', label: 'Collection', icon: '🗂️' },
   { to: '/albums', label: 'Albums', icon: '🏆' },
-  { to: '/duel', label: 'Duels', icon: '⚔️' },
-  { to: '/marche', label: 'Marché', icon: '🔁' },
+  { to: '/bourse', label: 'Bourse', icon: '🪙' },
+  { to: '/echanges', label: 'Échanges', icon: '🔁' },
 ];
 
 export function Layout() {

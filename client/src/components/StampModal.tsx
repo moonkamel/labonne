@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Stamp } from '../lib/types';
 import { RarityBadge } from './RarityBadge';
 import { TradingCard } from './TradingCard';
@@ -9,11 +9,15 @@ import { formatEur, formatInt } from '../lib/rarity';
 interface Props {
   stamp: Stamp | null;
   count?: number;
+  /** Carte pas encore possédée : affichée désaturée. */
+  locked?: boolean;
+  /** Actions contextuelles (liste de souhaits, vente…) affichées sous le titre. */
+  actions?: ReactNode;
   onClose: () => void;
 }
 
 /** Vue détaillée : la carte en grand + onglets « Histoire » et « Fiche technique ». */
-export function StampModal({ stamp, count, onClose }: Props) {
+export function StampModal({ stamp, count, locked, actions, onClose }: Props) {
   const [tab, setTab] = useState<'histoire' | 'fiche'>('histoire');
   return (
     <AnimatePresence>
@@ -42,13 +46,16 @@ export function StampModal({ stamp, count, onClose }: Props) {
               </button>
               <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
                 <motion.div initial={{ rotateY: -90 }} animate={{ rotateY: 0 }} transition={{ type: 'spring', damping: 16 }}>
-                  <TradingCard stamp={stamp} size="lg" count={count} />
+                  <div className={locked ? "grayscale-[.7]" : ""}>
+                    <TradingCard stamp={stamp} size="lg" count={count} />
+                  </div>
                 </motion.div>
                 <div className="w-full min-w-0 flex-1 space-y-4">
                   <div className="pr-10">
                     <div className="mb-1 flex items-center gap-2">
                       <RarityBadge rarity={stamp.rarity} />
                       {count ? <span className="text-xs text-muted">{count} exemplaire{count > 1 ? 's' : ''}</span> : null}
+                      {locked ? <span className="text-xs font-bold text-stamp-red">Pas encore dans votre collection</span> : null}
                     </div>
                     <h2 className="font-serif text-2xl leading-tight text-white">{stamp.name}</h2>
                     <p className="text-sm text-muted">
@@ -56,6 +63,7 @@ export function StampModal({ stamp, count, onClose }: Props) {
                       {stamp.album ? ` · ${stamp.album.name}` : ''}
                     </p>
                   </div>
+                  {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
                   <Segmented
                     value={tab}
                     onChange={setTab}

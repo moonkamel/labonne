@@ -71,4 +71,49 @@ export interface Offer {
   wantedStamp: Stamp;
   canAccept?: boolean;
   wouldBeNew?: boolean;
+  wished?: boolean;
+}
+
+export interface CollectionResponse {
+  items: (CollectionItem & { marketPrice: number })[];
+  totalCopies: number;
+  distinct: number;
+  duplicates: number;
+  coteTotal: number;
+  coinValue: number;
+  wishlist: string[];
+}
+
+export interface Listing {
+  id: string;
+  price: number;
+  marketPrice: number;
+  createdAt: string;
+  seller?: { username: string; isBot: boolean };
+  stamp: Stamp;
+  owned?: boolean;
+  wished?: boolean;
+}
+
+export interface Sellable {
+  userStampId: string;
+  stamp: Stamp;
+  marketPrice: number;
+  counterPrice: number;
+}
+
+export interface BourseResponse {
+  listings: Listing[];
+  myListings: Listing[];
+  sellable: Sellable[];
+}
+
+export interface ActivityItem {
+  id: string;
+  kind: 'BUY' | 'SELL' | 'COUNTER' | 'TRADE';
+  coins: number;
+  counterparty: string | null;
+  createdAt: string;
+  stamp: Stamp | null;
+  otherStamp: Stamp | null;
 }

@@ -31,19 +31,19 @@ Configuration du serveur : `server/.env` (copié depuis `server/.env.example`) :
 ├── package.json              # scripts racine (setup, dev, test, build)
 ├── server/
 │   ├── prisma/
-│   │   ├── schema.prisma     # Stamp, User, UserStamp, Booster, Album, AlbumClaim, Duel, TradeOffer
+│   │   ├── schema.prisma     # Stamp, User, UserStamp, Booster, Album, AlbumClaim, TradeOffer, Listing, Wish, Activity
 │   │   ├── seed.ts           # seed : timbres, albums, boosters, bots du marché
 │   │   └── data/             # données philatéliques (france, colonies, monaco, international, themes)
 │   ├── src/
 │   │   ├── app.ts / index.ts # application Express
 │   │   ├── lib/rarity.ts     # calcul objectif de la rareté + probabilités de tirage
-│   │   ├── services/         # tirage pondéré, duels, marché simulé, transferts, vignettes SVG
-│   │   ├── routes/           # auth, stamps, boosters, collection/albums, duels, market
+│   │   ├── services/         # tirage pondéré, échanges et Bourse simulés, transferts, vignettes SVG
+│   │   ├── routes/           # auth, stamps, boosters, collection/albums/souhaits, market (échanges), exchange (Bourse)
 │   │   └── middleware/auth.ts# JWT
 │   └── tests/                # Vitest + Supertest (base SQLite de test dédiée)
 └── client/
     └── src/
-        ├── pages/            # Login, Shop, Collection, Albums, Duel, Market
+        ├── pages/            # Login, Shop, Collection, Albums, Bourse, Trades (échanges)
         ├── components/       # StampCard, StampModal (fiche historique), BoosterOpening…
         └── lib/              # client API, filtres, types
 ```
@@ -100,7 +100,22 @@ Répartition obtenue : 30 Communs, 15 Peu communs, 7 Rares, 8 Épiques, 10 Lége
 - **Boosters** (5 cartes, 150 à 250 pièces) : France Classiques, Outre-mer & Monaco, Monde, Pionniers (avant 1860), Thématique Arts, Thématique Nature & Fleurs. Chaque carte tire une rareté avec les probabilités **60 / 25 / 10 / 4 / 1 %**, puis un timbre de cette rareté dans le pool du booster. Si le pool ne contient aucun timbre de cette rareté, on prend la rareté disponible la plus proche. Les doublons sont marqués.
 - **Collection** : grille filtrable (pays, thème, rareté, album, recherche), affichage optionnel des manquants, modal avec onglets *Histoire* (texte, encadré « Le saviez-vous ? », source) et *Fiche technique*.
 - **Albums** : progression par album ; un album complet rapporte 900 à 1 500 pièces.
-- **Duels** : contre l'IA (timbre de rareté proche, à ±1 niveau) ou contre un autre joueur (matchmaking aléatoire sur sa collection). La cote la plus élevée gagne, puis la rareté, puis l'année la plus ancienne. Gains : victoire 60, nul 20, défaite 5.
+- **Bourse** (achat / vente contre des pièces) :
+  - Le prix de marché d'un timbre dépend de sa rareté (base 40 / 90 / 200 / 450 / 1 100 pièces), modulé par sa cote réelle (+12 % par facteur 10). Voir `server/src/lib/pricing.ts`.
+  - Des bots publient en permanence une dizaine d'annonces, entre −5 % et +25 % du prix de marché, en ciblant en priorité votre liste de souhaits et vos timbres manquants.
+  - Vous mettez vos doublons en vente au prix de votre choix :
+    - jusqu'à −10 % du prix de marché, un bot achète immédiatement ;
+    - entre −10 % et +30 %, les acheteurs finissent par passer ;
+    - au-delà de +30 %, personne n'achète.
+  - Le comptoir rachète tout de suite un doublon à 40 % du prix de marché.
+  - Un autre joueur peut aussi acheter vos annonces.
+- **Échanges** (troc carte contre carte) : vous proposez un doublon contre un timbre manquant. Un bot accepte si l'échange est équitable : rareté au plus égale, cote ≤ 1,5× + 5 €. Sinon l'offre reste visible pour les autres joueurs.
+- **Collection** :
+  - Filtres Toutes / Possédées / Manquantes / Doublons / Souhaitées.
+  - Valeur de la collection : cote cumulée et valeur à la Bourse.
+  - Liste de souhaits, depuis la fiche d'une carte manquante.
+  - Seuls les doublons se vendent ou s'échangent : l'exemplaire original reste toujours dans le classeur.
+- **Journal** : chaque achat, vente, rachat au comptoir ou échange est historisé (onglet Journal de la Bourse).
 - **Marché** : on propose un **doublon** contre un timbre manquant. Un bot accepte tout de suite si l'échange est équitable (rareté demandée ≤ rareté offerte et cote demandée ≤ 1,5 × cote offerte + 5 €). Sinon l'offre reste visible pour les autres joueurs. Des bots publient aussi des offres en continu (marché simulé).
 
 ## API (préfixe `/api`)
@@ -116,7 +131,12 @@ Répartition obtenue : 30 Communs, 15 Peu communs, 7 Rares, 8 Épiques, 10 Lége
 | POST | `/boosters/:id/open` | ✔ | `{ useFree?: boolean }` → 5 cartes |
 | GET | `/collection` | ✔ | Timbres possédés, exemplaires, doublons |
 | GET | `/albums` · POST `/albums/:id/claim` | ✔ | Progression et récompense |
-| POST | `/duels` · GET `/duels` | ✔ | `{ stampId, mode: 'AI' \| 'PVP' }` · historique |
+| GET | `/bourse` | ✔ | Annonces, mes annonces, doublons vendables (prix de marché et prix du comptoir) |
+| POST | `/bourse/listings` | ✔ | `{ userStampId, price }` : mise en vente d'un doublon |
+| POST | `/bourse/listings/:id/buy` · DELETE `/bourse/listings/:id` | ✔ | Acheter / retirer une annonce |
+| POST | `/bourse/comptoir` | ✔ | `{ userStampId }` : rachat immédiat d'un doublon |
+| GET | `/activity` | ✔ | Journal des transactions |
+| GET · PUT · DELETE | `/wishlist[/:stampId]` | ✔ | Liste de souhaits |
 | GET | `/market` | ✔ | Offres ouvertes (+ génération des offres de bots) |
 | POST | `/market/offers` | ✔ | `{ userStampId, wantedStampId }` |
 | POST | `/market/offers/:id/accept` · DELETE `/market/offers/:id` | ✔ | Accepter / annuler |

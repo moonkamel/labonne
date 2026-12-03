@@ -6,8 +6,8 @@ import { LoginPage } from './pages/Login';
 import { ShopPage } from './pages/Shop';
 import { CollectionPage } from './pages/Collection';
 import { AlbumsPage } from './pages/Albums';
-import { DuelPage } from './pages/Duel';
-import { MarketPage } from './pages/Market';
+import { TradesPage } from './pages/Trades';
+import { BoursePage } from './pages/Bourse';
 
 function Routed() {
   const { user, loading } = useAuth();
@@ -19,8 +19,8 @@ function Routed() {
         <Route index element={<ShopPage />} />
         <Route path="collection" element={<CollectionPage />} />
         <Route path="albums" element={<AlbumsPage />} />
-        <Route path="duel" element={<DuelPage />} />
-        <Route path="marche" element={<MarketPage />} />
+        <Route path="bourse" element={<BoursePage />} />
+        <Route path="echanges" element={<TradesPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

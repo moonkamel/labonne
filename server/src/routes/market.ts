@@ -5,7 +5,7 @@ import { ah, HttpError } from '../lib/http';
 import { toStampDTO } from '../lib/stamps';
 import { pick } from '../lib/random';
 import { botAcceptsTrade, ensureBotOffers } from '../services/market';
-import { normalizeDuplicates, pickCopyToGive, transferUserStamp } from '../services/ownership';
+import { isCopyEngaged, logActivity, normalizeDuplicates, pickCopyToGive, transferUserStamp } from '../services/ownership';
 import { requireAuth, type AuthedRequest } from '../middleware/auth';
 
 const router = Router();
@@ -32,13 +32,20 @@ router.get(
   '/market',
   ah(async (req: AuthedRequest, res) => {
     await ensureBotOffers(req.userId!);
-    const [others, mine, myCopies] = await Promise.all([
+    const [others, mine, myCopies, wishes] = await Promise.all([
       prisma.tradeOffer.findMany({ where: { status: 'OPEN', ownerId: { not: req.userId } }, orderBy: { createdAt: 'desc' }, take: 30 }),
       prisma.tradeOffer.findMany({ where: { ownerId: req.userId, status: 'OPEN' }, orderBy: { createdAt: 'desc' } }),
       prisma.userStamp.findMany({ where: { userId: req.userId }, select: { stampId: true } }),
+      prisma.wish.findMany({ where: { userId: req.userId }, select: { stampId: true } }),
     ]);
     const owned = new Set(myCopies.map((c) => c.stampId));
-    const offers = (await serializeOffers(others)).map((o) => ({ ...o, canAccept: owned.has(o.wantedStamp.id), wouldBeNew: !owned.has(o.offeredStamp.id) }));
+    const wished = new Set(wishes.map((w) => w.stampId));
+    const offers = (await serializeOffers(others)).map((o) => ({
+      ...o,
+      canAccept: owned.has(o.wantedStamp.id),
+      wouldBeNew: !owned.has(o.offeredStamp.id),
+      wished: wished.has(o.offeredStamp.id),
+    }));
     res.json({ offers, myOffers: await serializeOffers(mine) });
   }),
 );
@@ -54,7 +61,7 @@ router.post(
     const wanted = await prisma.stamp.findUnique({ where: { id: wantedStampId } });
     if (!wanted) throw new HttpError(404, 'Timbre demandé introuvable');
     if (wanted.id === us.stampId) throw new HttpError(400, 'Impossible d’échanger un timbre contre lui-même');
-    if (await prisma.tradeOffer.findFirst({ where: { offeredUserStampId: us.id } })) throw new HttpError(400, 'Cet exemplaire est déjà proposé');
+    if (await isCopyEngaged(prisma, us.id)) throw new HttpError(400, 'Cet exemplaire est déjà proposé');
 
     const offer = await prisma.tradeOffer.create({ data: { ownerId: req.userId!, offeredUserStampId: us.id, wantedStampId: wanted.id } });
 
@@ -65,9 +72,10 @@ router.post(
         await prisma.$transaction(async (tx) => {
           // Le bot « possède » toujours le timbre demandé (stock simulé).
           const botCopy = await tx.userStamp.create({ data: { userId: bot.id, stampId: wanted.id } });
+          await tx.tradeOffer.update({ where: { id: offer.id }, data: { status: 'DONE' } });
           await transferUserStamp(tx, us.id, bot.id);
           await transferUserStamp(tx, botCopy.id, req.userId!);
-          await tx.tradeOffer.update({ where: { id: offer.id }, data: { status: 'DONE' } });
+          await logActivity(tx, { userId: req.userId!, kind: 'TRADE', stampId: wanted.id, otherStampId: us.stampId, counterparty: bot.username });
         });
         return res.json({ status: 'ACCEPTED', by: bot.username, received: toStampDTO(wanted) });
       }
@@ -91,12 +99,15 @@ router.post(
         await tx.tradeOffer.update({ where: { id: offer.id }, data: { status: 'CANCELLED' } });
         throw new HttpError(410, 'Le timbre proposé n’est plus disponible');
       }
+      // L'offre passe à DONE avant les transferts (qui annulent les offres et annonces ouvertes sur ces exemplaires).
+      await tx.tradeOffer.update({ where: { id: offer.id }, data: { status: 'DONE' } });
       await transferUserStamp(tx, myCopy.id, offer.ownerId);
       await transferUserStamp(tx, offered.id, req.userId!);
-      await tx.tradeOffer.update({ where: { id: offer.id }, data: { status: 'DONE' } });
-      // Si l'exemplaire cédé était lui-même proposé ailleurs, on annule ces offres.
-      await tx.tradeOffer.updateMany({ where: { offeredUserStampId: myCopy.id, status: 'OPEN' }, data: { status: 'CANCELLED' } });
       await normalizeDuplicates(tx, req.userId!, offered.stampId);
+      const owner = await tx.user.findUniqueOrThrow({ where: { id: offer.ownerId } });
+      const me = await tx.user.findUniqueOrThrow({ where: { id: req.userId } });
+      await logActivity(tx, { userId: me.id, kind: 'TRADE', stampId: offered.stampId, otherStampId: myCopy.stampId, counterparty: owner.username });
+      await logActivity(tx, { userId: owner.id, kind: 'TRADE', stampId: myCopy.stampId, otherStampId: offered.stampId, counterparty: me.username });
       return offered.stamp;
     });
     res.json({ status: 'DONE', received: toStampDTO(received) });

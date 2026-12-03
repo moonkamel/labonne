@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '../auth';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
-import type { CollectionItem, Offer, Stamp } from '../lib/types';
+import type { CollectionResponse, Offer, Stamp } from '../lib/types';
 import { TradingCard } from '../components/TradingCard';
 import { StampModal } from '../components/StampModal';
 import { ErrorBox, Loading, Notice, PageTitle } from '../components/ui';
@@ -16,10 +16,10 @@ function MiniStamp({ stamp, onClick }: { stamp: Stamp; onClick: () => void }) {
   );
 }
 
-export function MarketPage() {
+export function TradesPage() {
   const { refresh } = useAuth();
   const market = useApi<{ offers: Offer[]; myOffers: Offer[] }>('/market');
-  const col = useApi<{ items: CollectionItem[] }>('/collection');
+  const col = useApi<CollectionResponse>('/collection');
   const cat = useApi<{ stamps: Stamp[] }>('/stamps');
   const [msg, setMsg] = useState<string | null>(null);
   const [inspect, setInspect] = useState<Stamp | null>(null);
@@ -33,10 +33,16 @@ export function MarketPage() {
       ),
     [col.data],
   );
+  const wished = useMemo(() => new Set(col.data?.wishlist ?? []), [col.data]);
+  // Timbres manquants, ceux de la liste de souhaits en tête.
   const missing = useMemo(() => {
     const owned = new Set(col.data?.items.map((i) => i.stamp.id));
-    return (cat.data?.stamps ?? []).filter((s) => !owned.has(s.id));
-  }, [cat.data, col.data]);
+    return (cat.data?.stamps ?? []).filter((s) => !owned.has(s.id)).sort((a, b) => Number(wished.has(b.id)) - Number(wished.has(a.id)) || a.number - b.number);
+  }, [cat.data, col.data, wished]);
+  const offers = useMemo(
+    () => [...(market.data?.offers ?? [])].sort((a, b) => Number(!!b.wished) - Number(!!a.wished) || Number(!!b.canAccept) - Number(!!a.canAccept)),
+    [market.data],
+  );
 
   const reloadAll = () => {
     market.reload();
@@ -74,7 +80,7 @@ export function MarketPage() {
 
   return (
     <div>
-      <PageTitle title="Marché aux timbres" subtitle="Échangez vos doublons contre les timbres qui vous manquent." />
+      <PageTitle title="Échanges" subtitle="Troquez vos doublons contre les timbres qui vous manquent, carte contre carte." />
       {msg && <Notice>{msg}</Notice>}
 
       <section className="panel mb-6 p-4">
@@ -101,6 +107,7 @@ export function MarketPage() {
                 <option value="">Choisir…</option>
                 {missing.map((s) => (
                   <option key={s.id} value={s.id}>
+                    {wished.has(s.id) ? '★ ' : ''}
                     {s.name} ({formatEur(s.coteEur)})
                   </option>
                 ))}
@@ -111,7 +118,7 @@ export function MarketPage() {
             </button>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted">Les bots acceptent les échanges équitables (rareté et cote comparables).</p>
+        <p className="mt-2 text-xs text-muted">Les bots acceptent les échanges équitables (rareté et cote comparables). Ajoutez des timbres à votre liste de souhaits depuis la collection : les collectionneurs vous les proposeront en priorité.</p>
       </section>
 
       {market.data && market.data.myOffers.length > 0 && (
@@ -136,10 +143,13 @@ export function MarketPage() {
       {market.loading && <Loading />}
       {market.error && <ErrorBox message={market.error} />}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
-        {market.data?.offers.map((o) => (
-          <div key={o.id} className="panel p-3">
-            <p className="mb-2 text-xs text-muted">
-              {o.owner?.isBot ? '🤖' : '👤'} <strong className="text-white">{o.owner?.username}</strong> propose un échange
+        {offers.map((o) => (
+          <div key={o.id} className={`panel p-3 ${o.wished ? 'ring-2 ring-gold/70' : ''}`}>
+            <p className="mb-2 flex items-center justify-between gap-2 text-xs text-muted">
+              <span>
+                {o.owner?.isBot ? '🤖' : '👤'} <strong className="text-white">{o.owner?.username}</strong> propose un échange
+              </span>
+              {o.wished && <span className="shrink-0 font-bold text-gold">★ Souhaité</span>}
             </p>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">

@@ -5,6 +5,7 @@ import { ah, HttpError } from '../lib/http';
 import { matchesPool, toStampDTO, type PoolFilter } from '../lib/stamps';
 import { drawCards } from '../services/draw';
 import { requireAuth, type AuthedRequest } from '../middleware/auth';
+import { fulfillWish } from '../services/ownership';
 
 const router = Router();
 
@@ -58,6 +59,7 @@ router.post(
         const isDuplicate = owned.has(stamp.id);
         const us = await tx.userStamp.create({ data: { userId: user.id, stampId: stamp.id, isDuplicate } });
         owned.add(stamp.id);
+        if (!isDuplicate) await fulfillWish(tx, user.id, stamp.id);
         cards.push({ userStampId: us.id, isDuplicate, isNew: !isDuplicate, stamp });
       }
       const updated = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
