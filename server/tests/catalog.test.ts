@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { catalog, catalogBoosters } from '../prisma/data/catalog';
+import { catalogBoosters, loadCatalog, relativeRarities, REGIONS } from '../prisma/data/catalog';
 import { allStamps } from '../prisma/data';
-import { computeRarity } from '../src/lib/rarity';
+
+const catalog = loadCatalog();
 
 describe('catalogue étendu (Wikimedia Commons)', () => {
   it.skipIf(!catalog.stamps.length)('contient des fiches complètes et cohérentes', () => {
@@ -11,6 +12,7 @@ describe('catalogue étendu (Wikimedia Commons)', () => {
       expect(slugs.has(s.slug), `slug en double : ${s.slug}`).toBe(false);
       slugs.add(s.slug);
       expect(albums.has(s.album)).toBe(true);
+      expect(Object.keys(REGIONS)).toContain(s.region);
       expect(s.image_url).toMatch(/^https:\/\/upload\.wikimedia\.org\//);
       expect(s.source_url).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
       expect(s.image_license.length).toBeGreaterThan(0);
@@ -26,14 +28,17 @@ describe('catalogue étendu (Wikimedia Commons)', () => {
     expect(catalog.stamps.length + allStamps.length).toBeGreaterThanOrEqual(1000);
   });
 
-  it('les boosters régionaux couvrent tous les albums du catalogue', () => {
-    const covered = new Set(catalogBoosters.flatMap((b) => b.pool.albums));
-    for (const a of catalog.albums.filter((x) => x.slug !== 'cat-france')) expect(covered.has(a.slug)).toBe(true);
+  it('les boosters régionaux couvrent toutes les régions du catalogue', () => {
+    const covered = new Set(catalogBoosters.flatMap((b) => b.pool.regions));
+    for (const s of catalog.stamps.filter((x) => x.region !== 'monde')) expect(covered.has(s.region!)).toBe(true);
   });
 
-  it.skipIf(!catalog.stamps.length)('produit une rareté plausible (cotes estimées)', () => {
-    const r = catalog.stamps.map((s) => computeRarity({ coteEur: s.cote_eur, year: s.year }));
-    expect(r.filter((x) => x === 'LEGENDARY')).toHaveLength(0);
-    expect(r.filter((x) => x === 'COMMON').length).toBeGreaterThan(catalog.stamps.length / 2);
+  it('classe les cotes estimées en raretés relatives', () => {
+    const cotes = Array.from({ length: 1000 }, (_, i) => i + 1);
+    const r = relativeRarities(cotes);
+    const n = (k: string) => r.filter((x) => x === k).length;
+    expect([n('LEGENDARY'), n('EPIC'), n('RARE'), n('UNCOMMON'), n('COMMON')]).toEqual([5, 20, 80, 250, 645]);
+    expect(r[999]).toBe('LEGENDARY');
+    expect(r[0]).toBe('COMMON');
   });
 });

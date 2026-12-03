@@ -43,33 +43,52 @@ router.get(
   }),
 );
 
+/**
+ * Albums avec la progression du joueur. Pas de liste d'identifiants (certains albums
+ * comptent des milliers de timbres) : le contenu se charge via /stamps?album=….
+ */
 router.get(
   '/albums',
   ah(async (req: AuthedRequest, res) => {
-    const [albums, owned, claims] = await Promise.all([
-      prisma.album.findMany({ orderBy: { position: 'asc' }, include: { stamps: { select: { id: true } } } }),
-      prisma.userStamp.findMany({ where: { userId: req.userId }, select: { stampId: true }, distinct: ['stampId'] }),
+    const [albums, totals, owned, claims] = await Promise.all([
+      prisma.album.findMany({ orderBy: { position: 'asc' } }),
+      prisma.stamp.groupBy({ by: ['albumId'], _count: { _all: true } }),
+      prisma.userStamp.findMany({
+        where: { userId: req.userId },
+        select: { stampId: true, stamp: { select: { albumId: true, imageUrl: true, rarity: true, name: true, coteEur: true, slug: true } } },
+        distinct: ['stampId'],
+      }),
       prisma.albumClaim.findMany({ where: { userId: req.userId } }),
     ]);
-    const ownedSet = new Set(owned.map((o) => o.stampId));
+    const totalBy = new Map(totals.map((t) => [t.albumId, t._count._all]));
+    const ownedBy = new Map<string, typeof owned>();
+    for (const o of owned) ownedBy.set(o.stamp.albumId, [...(ownedBy.get(o.stamp.albumId) ?? []), o]);
     const claimed = new Set(claims.map((c) => c.albumId));
     res.json({
-      albums: albums.map((a) => {
-        const total = a.stamps.length;
-        const ownedCount = a.stamps.filter((s) => ownedSet.has(s.id)).length;
-        return {
-          id: a.id,
-          slug: a.slug,
-          name: a.name,
-          description: a.description,
-          rewardCoins: a.rewardCoins,
-          stampIds: a.stamps.map((s) => s.id),
-          total,
-          owned: ownedCount,
-          complete: ownedCount === total,
-          claimed: claimed.has(a.id),
-        };
-      }),
+      albums: albums
+        .filter((a) => totalBy.get(a.id))
+        .map((a) => {
+          const total = totalBy.get(a.id)!;
+          const mine = ownedBy.get(a.id) ?? [];
+          return {
+            id: a.id,
+            slug: a.slug,
+            name: a.name,
+            description: a.description,
+            rewardCoins: a.rewardCoins,
+            country: a.country,
+            region: a.region,
+            total,
+            owned: mine.length,
+            complete: mine.length === total,
+            claimed: claimed.has(a.id),
+            /** Jusqu'à 3 timbres possédés, les mieux cotés, pour la couverture. */
+            preview: [...mine]
+              .sort((x, y) => y.stamp.coteEur - x.stamp.coteEur)
+              .slice(0, 3)
+              .map((o) => ({ id: o.stampId, slug: o.stamp.slug, imageUrl: o.stamp.imageUrl, rarity: o.stamp.rarity, name: o.stamp.name })),
+          };
+        }),
     });
   }),
 );
@@ -77,13 +96,13 @@ router.get(
 router.post(
   '/albums/:id/claim',
   ah(async (req: AuthedRequest, res) => {
-    const album = await prisma.album.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }] }, include: { stamps: { select: { id: true } } } });
+    const album = await prisma.album.findFirst({ where: { OR: [{ id: req.params.id }, { slug: req.params.id }] } });
     if (!album) throw new HttpError(404, 'Album introuvable');
-    const owned = await prisma.userStamp.findMany({
-      where: { userId: req.userId, stampId: { in: album.stamps.map((s) => s.id) } },
-      distinct: ['stampId'],
-    });
-    if (owned.length < album.stamps.length) throw new HttpError(400, 'Album incomplet');
+    const [total, owned] = await Promise.all([
+      prisma.stamp.count({ where: { albumId: album.id } }),
+      prisma.stamp.count({ where: { albumId: album.id, owners: { some: { userId: req.userId } } } }),
+    ]);
+    if (owned < total) throw new HttpError(400, 'Album incomplet');
     const user = await prisma.$transaction(async (tx) => {
       const already = await tx.albumClaim.findUnique({ where: { userId_albumId: { userId: req.userId!, albumId: album.id } } });
       if (already) throw new HttpError(400, 'Récompense déjà réclamée');

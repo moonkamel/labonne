@@ -5,9 +5,11 @@ const PACK_STYLE: Record<string, { a: string; b: string; c: string; icon: string
   pionniers: { a: '#ff9a3d', b: '#8a2b0f', c: '#ffe2a8', icon: '📜' },
   'thematique-arts': { a: '#ff3dc1', b: '#5a1cff', c: '#ffc6f0', icon: '🎨' },
   'thematique-nature': { a: '#23e07a', b: '#0b6b5a', c: '#c9ffe0', icon: '🌿' },
-  'catalogue-est': { a: '#ff3d3d', b: '#3d1a9e', c: '#ffd0d0', icon: '☭' },
-  'catalogue-asie': { a: '#ffb800', b: '#e0306b', c: '#fff0b8', icon: '🪷' },
-  'catalogue-sud': { a: '#00d68f', b: '#ff7a00', c: '#d9ffe9', icon: '🦜' },
+  'region-europe': { a: '#3d7bff', b: '#3d1a9e', c: '#d6e4ff', icon: '🏰' },
+  'region-afrique': { a: '#ffb800', b: '#c2410c', c: '#fff0b8', icon: '🦁' },
+  'region-asie': { a: '#ff3d6e', b: '#7a1fa2', c: '#ffd6e2', icon: '🏯' },
+  'region-ameriques': { a: '#00d68f', b: '#0b6e8a', c: '#d9ffe9', icon: '🗽' },
+  'region-oceanie': { a: '#2de2e6', b: '#1d4ed8', c: '#d6fbff', icon: '🏝️' },
 };
 
 export function packColors(slug: string) {

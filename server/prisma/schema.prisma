@@ -12,59 +12,65 @@ datasource db {
 }
 
 model Stamp {
-  id         String      @id @default(uuid())
-  slug       String      @unique
+  id            String      @id @default(uuid())
+  slug          String      @unique
   /// Numéro de collection (1-70 : sélection éditoriale, 71+ : catalogue Commons)
-  number     Int         @default(0)
-  name       String
-  country    String
-  year       Int
-  designer   String?
-  printing   String?
-  tirage     Int?
-  coteEur    Float       @map("cote_eur")
+  number        Int         @default(0)
+  name          String
+  country       String
+  year          Int
+  designer      String?
+  printing      String?
+  tirage        Int?
+  coteEur       Float       @map("cote_eur")
   /// true : ordre de grandeur estimé (catalogue Commons), pas une cote de catalogue
-  coteEstimated Boolean  @default(false) @map("cote_estimated")
+  coteEstimated Boolean     @default(false) @map("cote_estimated")
   /// Référence catalogue (Michel, Yvert, CPA, Colnect…)
-  catalogRef String?     @map("catalog_ref")
+  catalogRef    String?     @map("catalog_ref")
   /// COMMON | UNCOMMON | RARE | EPIC | LEGENDARY
-  rarity     String
-  imageUrl   String      @map("image_url")
-  faceValue  String      @map("face_value")
+  rarity        String
+  imageUrl      String      @map("image_url")
+  faceValue     String      @map("face_value")
   /// Crédit de l'image réelle (auteur, licence, page source Wikimedia Commons)
-  imageAuthor  String?   @map("image_author")
-  imageLicense String?   @map("image_license")
-  imageSource  String?   @map("image_source")
+  imageAuthor   String?     @map("image_author")
+  imageLicense  String?     @map("image_license")
+  imageSource   String?     @map("image_source")
   /// Couleur dominante (hex) de la vignette générée
-  color      String
-  history    String
-  source     String
-  funFact    String?     @map("fun_fact")
+  color         String
+  history       String
+  source        String
+  funFact       String?     @map("fun_fact")
   /// JSON array de chaînes, ex. ["Art","Fleurs"]
-  themes     String
-  albumId    String
-  album      Album       @relation(fields: [albumId], references: [id])
-  owners     UserStamp[]
+  themes        String
+  /// europe | afrique | asie | ameriques | oceanie | monde
+  region        String      @default("monde")
+  albumId       String
+  album         Album       @relation(fields: [albumId], references: [id])
+  owners        UserStamp[]
 
-  @@index([rarity])
-  @@index([country])
+  // Index « couvrants » (id inclus) : tirage au hasard par OFFSET sans lire les fiches.
+  @@index([rarity, id])
+  @@index([region, rarity, id])
+  @@index([country, number])
+  @@index([albumId, year])
+  @@index([year])
 }
 
 model User {
-  id               String      @id @default(uuid())
-  email            String      @unique
-  passwordHash     String      @map("password_hash")
-  username         String      @unique
-  coins            Int         @default(500)
-  freeBoosters     Int         @default(3) @map("free_boosters")
-  isBot            Boolean     @default(false) @map("is_bot")
-  createdAt        DateTime    @default(now()) @map("created_at")
-  stamps           UserStamp[]
-  claimedAlbums    AlbumClaim[]
-  listings         Listing[]   @relation("seller")
-  wishes           Wish[]
-  activities       Activity[]
-  offers           TradeOffer[]
+  id            String       @id @default(uuid())
+  email         String       @unique
+  passwordHash  String       @map("password_hash")
+  username      String       @unique
+  coins         Int          @default(500)
+  freeBoosters  Int          @default(3) @map("free_boosters")
+  isBot         Boolean      @default(false) @map("is_bot")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  stamps        UserStamp[]
+  claimedAlbums AlbumClaim[]
+  listings      Listing[]    @relation("seller")
+  wishes        Wish[]
+  activities    Activity[]
+  offers        TradeOffer[]
 }
 
 model UserStamp {
@@ -97,6 +103,8 @@ model Album {
   description String
   rewardCoins Int          @map("reward_coins")
   position    Int          @default(0)
+  country     String?
+  region      String?
   stamps      Stamp[]
   claims      AlbumClaim[]
 }
@@ -113,33 +121,33 @@ model AlbumClaim {
 }
 
 model TradeOffer {
-  id             String   @id @default(uuid())
-  ownerId        String
+  id                 String   @id @default(uuid())
+  ownerId            String
   /// UserStamp proposé (doublon)
   offeredUserStampId String
   /// Stamp demandé en échange
-  wantedStampId  String
+  wantedStampId      String
   /// OPEN | DONE | CANCELLED
-  status         String   @default("OPEN")
-  createdAt      DateTime @default(now())
-  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  status             String   @default("OPEN")
+  createdAt          DateTime @default(now())
+  owner              User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([offeredUserStampId])
 }
 
 /// Annonce de vente à la Bourse : un doublon mis en vente contre des pièces.
 model Listing {
-  id           String    @id @default(uuid())
-  sellerId     String
+  id          String    @id @default(uuid())
+  sellerId    String
   /// Exemplaire (doublon) mis en vente
-  userStampId  String
-  price        Int
+  userStampId String
+  price       Int
   /// OPEN | SOLD | CANCELLED
-  status       String    @default("OPEN")
-  buyerId      String?
-  createdAt    DateTime  @default(now())
-  soldAt       DateTime?
-  seller       User      @relation("seller", fields: [sellerId], references: [id], onDelete: Cascade)
+  status      String    @default("OPEN")
+  buyerId     String?
+  createdAt   DateTime  @default(now())
+  soldAt      DateTime?
+  seller      User      @relation("seller", fields: [sellerId], references: [id], onDelete: Cascade)
 
   @@index([status])
   @@index([userStampId])

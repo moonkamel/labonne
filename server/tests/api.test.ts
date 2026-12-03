@@ -28,7 +28,7 @@ describe('API Philadex', () => {
   });
 
   it('expose le catalogue avec fiche historique', async () => {
-    const res = await request(app).get('/api/stamps');
+    const res = await request(app).get('/api/stamps?limit=200');
     expect(res.body.stamps.length).toBeGreaterThanOrEqual(60);
     const s = res.body.stamps[0];
     expect(s.history.length).toBeGreaterThan(100);
@@ -36,6 +36,26 @@ describe('API Philadex', () => {
     const art = await request(app).get(s.imageUrl);
     expect(art.status).toBe(200);
     expect(art.headers['content-type']).toMatch(/^image\//);
+  });
+
+  it('pagine, filtre et recherche dans le catalogue', async () => {
+    const p1 = (await request(app).get('/api/stamps?limit=10&page=1')).body;
+    const p2 = (await request(app).get('/api/stamps?limit=10&page=2')).body;
+    expect(p1.stamps).toHaveLength(10);
+    expect(p1.total).toBeGreaterThanOrEqual(70);
+    expect(p1.pages).toBe(Math.ceil(p1.total / 10));
+    expect(p2.stamps[0].number).toBeGreaterThan(p1.stamps[9].number);
+    const fr = (await request(app).get('/api/stamps?country=France&limit=200')).body;
+    expect(fr.stamps.every((s: { country: string }) => s.country === 'France')).toBe(true);
+    const q = (await request(app).get('/api/stamps?q=Penny')).body;
+    expect(q.stamps.some((s: { name: string }) => /Penny/.test(s.name))).toBe(true);
+    const rare = (await request(app).get('/api/stamps?sort=rarity&limit=3')).body;
+    expect(rare.stamps[0].rarity).toBe('LEGENDARY');
+    expect((await request(app).get('/api/stamps?owned=1')).status).toBe(401);
+    const facets = (await request(app).get('/api/stamps/facets')).body;
+    expect(facets.total).toBe(p1.total);
+    expect(facets.countries.find((c: { name: string }) => c.name === 'France').count).toBe(fr.total);
+    expect(facets.regions.length).toBeGreaterThan(1);
   });
 
   it('ouvre des boosters gratuits puis payants', async () => {
@@ -66,6 +86,8 @@ describe('API Philadex', () => {
       expect(item.copies.filter((c: { isDuplicate: boolean }) => !c.isDuplicate)).toHaveLength(1);
       expect(item.duplicates).toBe(item.count - 1);
     }
+    const mine = (await request(app).get('/api/stamps?owned=1&limit=200').set(auth())).body;
+    expect(mine.total).toBe(res.body.distinct);
     const albums = await request(app).get('/api/albums').set(auth());
     expect(albums.body.albums).toHaveLength(6);
     const owned = albums.body.albums.reduce((n: number, a: { owned: number }) => n + a.owned, 0);
@@ -87,7 +109,7 @@ describe('API Philadex', () => {
     // Proposer un doublon : un original ne peut pas être proposé.
     const col = await request(app).get('/api/collection').set(auth());
     const original = col.body.items[0].copies.find((c: { isDuplicate: boolean }) => !c.isDuplicate);
-    const all = (await request(app).get('/api/stamps')).body.stamps;
+    const all = (await request(app).get('/api/stamps?limit=200')).body.stamps;
     const missing = all.find((s: { id: string }) => !col.body.items.some((i: { stamp: { id: string } }) => i.stamp.id === s.id));
     const refused = await request(app).post('/api/market/offers').set(auth()).send({ userStampId: original.id, wantedStampId: missing.id });
     expect(refused.status).toBe(400);
@@ -103,7 +125,7 @@ describe('API Philadex', () => {
 
   it('gère la liste de souhaits', async () => {
     const col = await request(app).get('/api/collection').set(auth());
-    const all = (await request(app).get('/api/stamps')).body.stamps;
+    const all = (await request(app).get('/api/stamps?limit=200')).body.stamps;
     const missing = all.find((s: { id: string }) => !col.body.items.some((i: { stamp: { id: string } }) => i.stamp.id === s.id));
     expect((await request(app).put(`/api/wishlist/${missing.id}`).set(auth())).status).toBe(200);
     expect((await request(app).put(`/api/wishlist/${col.body.items[0].stamp.id}`).set(auth())).status).toBe(400);
@@ -139,6 +161,11 @@ describe('API Philadex', () => {
     expect((await request(app).post('/api/bourse/listings').set(auth()).send({ userStampId: original.id, price: 50 })).status).toBe(400);
     expect((await request(app).post('/api/bourse/comptoir').set(auth()).send({ userStampId: original.id })).status).toBe(400);
 
+    // Deux doublons garantis (les tirages précédents sont aléatoires).
+    const me = await prisma.user.findFirstOrThrow({ where: { isBot: false } });
+    for (const item of col.body.items.slice(0, 2)) {
+      await prisma.userStamp.create({ data: { userId: me.id, stampId: item.stamp.id, isDuplicate: true } });
+    }
     const sellable = (await request(app).get('/api/bourse').set(auth())).body.sellable;
     expect(sellable.length).toBeGreaterThanOrEqual(2);
 

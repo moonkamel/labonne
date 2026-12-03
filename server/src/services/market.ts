@@ -2,6 +2,7 @@ import type { Stamp } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { rarityRank } from '../lib/rarity';
 import { pick, type Rng } from '../lib/random';
+import { randomMissing, randomWhere } from './draw';
 
 /**
  * Un bot accepte un échange s'il n'y perd pas trop : le timbre demandé ne doit pas
@@ -24,22 +25,29 @@ export async function ensureBotOffers(userId: string, rng: Rng = Math.random) {
   if (open >= MIN_BOT_OFFERS) return;
   const bots = await prisma.user.findMany({ where: { isBot: true } });
   if (!bots.length) return;
-  const stamps = await prisma.stamp.findMany({ where: { rarity: { in: ['COMMON', 'UNCOMMON', 'RARE', 'EPIC'] } } });
+  const tradable = ['COMMON', 'UNCOMMON', 'RARE', 'EPIC'];
+  const base = { rarity: { in: tradable } };
   const myCopies = await prisma.userStamp.findMany({ where: { userId }, include: { stamp: true } });
+  const myDuplicates = myCopies.filter((c) => c.isDuplicate && tradable.includes(c.stamp.rarity)).map((c) => c.stamp);
   const ownedIds = new Set(myCopies.map((c) => c.stampId));
-  const myDuplicates = myCopies.filter((c) => c.isDuplicate).map((c) => c.stamp);
-  const wishIds = new Set((await prisma.wish.findMany({ where: { userId } })).map((w) => w.stampId));
+  const wishIds = (await prisma.wish.findMany({ where: { userId } })).map((w) => w.stampId);
+  const wished = await prisma.stamp.findMany({ where: { id: { in: wishIds }, ...base } });
 
   for (let i = open; i < MIN_BOT_OFFERS; i++) {
     const bot = pick(bots, rng);
-    const missing = stamps.filter((s) => !ownedIds.has(s.id));
-    const wished = stamps.filter((s) => wishIds.has(s.id));
-    // Une offre sur deux porte sur un timbre de la liste de souhaits du joueur.
-    const offered = pick(wished.length && rng() < 0.5 ? wished : missing.length ? missing : stamps, rng);
-    const candidates = (myDuplicates.length ? myDuplicates : stamps).filter(
-      (s) => s.id !== offered.id && Math.abs(rarityRank(s.rarity) - rarityRank(offered.rarity)) <= 1,
-    );
-    const wanted = pick(candidates.length ? candidates : stamps.filter((s) => s.id !== offered.id), rng);
+    // Une offre sur deux porte sur un timbre de la liste de souhaits du joueur, sinon un timbre qui lui manque.
+    const offered =
+      (wished.length && rng() < 0.5 ? pick(wished, rng) : null) ??
+      (await randomMissing(prisma, base, ownedIds, rng));
+    if (!offered) return;
+    const rank = rarityRank(offered.rarity);
+    const near = tradable.filter((r) => Math.abs(rarityRank(r) - rank) <= 1);
+    const candidates = myDuplicates.filter((s) => s.id !== offered.id && near.includes(s.rarity));
+    const wanted =
+      (candidates.length ? pick(candidates, rng) : null) ??
+      (await randomWhere(prisma, { rarity: { in: near }, id: { not: offered.id } }, rng)) ??
+      (await randomWhere(prisma, { id: { not: offered.id } }, rng));
+    if (!wanted) return;
     const copy = await prisma.userStamp.create({ data: { userId: bot.id, stampId: offered.id, isDuplicate: true } });
     await prisma.tradeOffer.create({ data: { ownerId: bot.id, offeredUserStampId: copy.id, wantedStampId: wanted.id } });
   }

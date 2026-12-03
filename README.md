@@ -54,7 +54,8 @@ Configuration du serveur : `server/.env` (copié depuis `server/.env.example`) :
 Deux niveaux de contenu :
 
 1. **70 timbres édités** (numéros 1 à 70), avec fiche historique rédigée, tirage et cote indicative ;
-2. un **catalogue étendu d'environ 1 000 timbres** (numéros 71 et suivants), produit automatiquement depuis Wikimedia Commons par le pipeline [`catalog/`](catalog/README.md) et chargé depuis `server/prisma/data/catalog.json`. Ces timbres ont une **fiche courte** (date, série, sujet, valeur faciale, référence catalogue, thèmes) et une **cote estimée d'après l'âge** (affichée « Cote ~ » sur la carte, « Cote estimée » dans la fiche) : ce n'est pas une cote de catalogue. Ils sont rangés dans un album par pays et alimentent trois boosters régionaux.
+2. un **catalogue étendu d'environ 1 000 timbres** (numéros 71 et suivants), produit automatiquement depuis Wikimedia Commons par le pipeline [`catalog/`](catalog/README.md) et chargé depuis `server/prisma/data/catalog.json`. Ces timbres ont une **fiche courte** (date, série, sujet, valeur faciale, référence catalogue, thèmes) et une **cote estimée d'après l'âge** (affichée « Cote ~ » sur la carte, « Cote estimée » dans la fiche) : ce n'est pas une cote de catalogue. Ils sont rangés dans un album par pays et alimentent les boosters régionaux (Europe, Afrique, Asie, Amériques, Océanie).
+3. en option, la **collecte massive** (objectif ~100 000 timbres, 186 pays) : `npm run catalog:mass` lance une collecte reprenable de ~2 jours sur Wikimedia Commons, puis `npm --prefix server run db:seed` importe ce qui est prêt (albums « pays · période », rareté relative). Détails dans [`catalog/README.md`](catalog/README.md#collecte-massive-objectif-100-000-timbres). L'API pagine tout (`/api/stamps?q=&country=&region=&rarity=&album=&owned=&page=&limit=`, `/api/stamps/facets`) pour rester rapide à cette échelle.
 
 Les 70 timbres édités sont répartis dans 6 albums :
 

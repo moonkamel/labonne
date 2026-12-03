@@ -25,7 +25,25 @@ export interface Stamp {
   source: string;
   funFact: string | null;
   themes: string[];
+  region?: string;
   album?: { slug: string; name: string };
+}
+
+export interface StampPage {
+  stamps: Stamp[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface Facets {
+  total: number;
+  countries: { name: string; region: string; count: number }[];
+  regions: { key: string; name: string; count: number }[];
+  rarities: Partial<Record<Rarity, number>>;
+  themes: { name: string; count: number }[];
+  yearMin: number;
+  yearMax: number;
 }
 
 export interface User {
@@ -59,11 +77,13 @@ export interface Album {
   name: string;
   description: string;
   rewardCoins: number;
-  stampIds: string[];
+  country?: string | null;
+  region?: string | null;
   total: number;
   owned: number;
   complete: boolean;
   claimed: boolean;
+  preview: { id: string; slug: string; imageUrl: string; rarity: Rarity; name: string }[];
 }
 
 export interface Offer {

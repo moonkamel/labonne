@@ -118,13 +118,13 @@ def _clean_name(name: str) -> str:
 _GENERIC_DESC = re.compile(r"^(stamp|postage stamp|stamp of [\w ]+|[\w ]+ stamp|\d{4})\.?$", re.I)
 
 
-def build_stamp(cand: Candidate, page: FilePage) -> CatalogStamp | None:
+def build_stamp(cand: Candidate, page: FilePage, country: Country | None = None) -> CatalogStamp | None:
     """Fiche courte, uniquement à partir d'informations lues sur Commons. None si inutilisable."""
     lic = free_license(page)
     img = thumb_url(page)
     if not lic or not img:
         return None
-    country = BY_KEY[cand.country]
+    country = country or BY_KEY[cand.country]
     ti = parse_title(cand.title)
 
     name = ti.name
@@ -158,7 +158,7 @@ def build_stamp(cand: Candidate, page: FilePage) -> CatalogStamp | None:
     # Fiche courte en français, à partir des seules données vérifiables.
     kind = "Timbre commémoratif" if (emission or "").lower() == "commemorative" else "Timbre"
     when = f"émis le {issued_on}" if issued_on and re.match(r"\d{4}-\d\d-\d\d$", issued_on) else f"émis en {cand.year}"
-    parts = [f"{kind} {when} par {country.article}."]
+    parts = [f"{kind} {when} par {country.article}." if country.article else f"{kind} {country.de} {when}."]
     if series:
         parts.append(f"Série « {series} ».")
     parts.append(f"Sujet : {name}.")

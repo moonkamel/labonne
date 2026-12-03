@@ -21,7 +21,37 @@ L'état intermédiaire est dans `catalog/data/` (ignoré par git) : `pool.jsonl`
 On peut interrompre la commande à tout moment et la relancer : rien n'est refait.
 `data/stamps.json` et `data/stamps.csv` sont les exports complets.
 
-## Étapes
+## Collecte massive (objectif 100 000 timbres)
+
+Le petit catalogue ci-dessus (≈ 1 000 timbres, versionné) sert de base. Pour aller jusqu'à ~100 000 timbres,
+la collecte massive parcourt **tous les pays** de Commons (186 au dernier passage) et **toutes leurs années** :
+
+```bash
+cd catalog
+pip install -e .                                   # (Windows : py -m pip install -e .)
+python -m timbres_catalog mass                     # (Windows : py -m timbres_catalog mass)
+python -m timbres_catalog mass --phase status      # où en est-on ? (dans un autre terminal)
+cd ../server && npm run db:seed                    # importe ce qui est prêt, à tout moment
+```
+
+- **Durée** : à une requête par seconde, compter ~2 jours pour 100 000 timbres (une page lue par timbre, plus
+  les rejets). La commande est **reprenable** : on peut fermer le terminal ou éteindre l'ordinateur et la relancer,
+  rien n'est refait. `--interval 2` pour ralentir, `--target 20000` pour viser moins.
+- **Par cycles** : ~600 pages de catégories listées, puis ~1 500 fiches enrichies, puis export. Le jeu peut donc
+  importer des timbres dès la première heure (`npm run db:seed`), et chaque nouveau seed ajoute les suivants.
+- **État** dans `catalog/data/mass/` (non versionné, plusieurs centaines de Mo) ; le résultat est
+  `catalog/data/mass/catalog-full.jsonl.gz`, lu automatiquement par le seed (ou chemin donné par `CATALOG_FULL`).
+- **Étapes** : `discover` (« Stamps by year by country » → catégories d'année de chaque pays) → `list` (galeries
+  des catégories, avec vignette et dimensions, page par page via `?filefrom=`) → `enrich` (page `File:` : licence,
+  auteur, infos Colnect ; tour de rôle entre pays puis années) → `export`.
+- **Dans le jeu** : albums « Pays · période » (1840–1899, 1900–1939, 1940–1969, 1970–1999, depuis 2000), région
+  (Europe, Afrique, Asie & Moyen-Orient, Amériques, Océanie) pour les boosters régionaux, et **rareté relative** :
+  la cote n'étant qu'une estimation d'après l'âge, les timbres du catalogue sont classés entre eux
+  (0,5 % légendaires, 2 % épiques, 8 % rares, 25 % peu communs, le reste communs).
+- Noms des pays en français et régions : `timbres_catalog/countries.py` (un pays absent garde son nom anglais).
+- Même politesse que ci-dessous : `/wiki/Category:` et `/wiki/File:` seulement, `robots.txt` vérifié, recul sur 429.
+
+## Étapes (petit catalogue)
 
 1. **harvest** — pour chaque pays de `config.py`, ~30 années échantillonnées ; lit la page
    `Category:<année> stamps of <pays>` et garde les fichiers qui ne sont ni enveloppes, ni blocs, ni feuilles,

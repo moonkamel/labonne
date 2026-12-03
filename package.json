@@ -6,7 +6,9 @@
     "setup": "node -e \"const f=require('fs');f.existsSync('server/.env')||f.copyFileSync('server/.env.example','server/.env')\" && npm install && npm --prefix server install && npm --prefix client install && npm --prefix server run db:push && npm --prefix server run db:seed",
     "dev": "concurrently -n api,web -c blue,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "test": "npm --prefix server test && npm --prefix client test",
-    "build": "npm --prefix server run build && npm --prefix client run build"
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "catalog:mass": "cd catalog && python -m timbres_catalog mass",
+    "catalog:status": "cd catalog && python -m timbres_catalog mass --phase status"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

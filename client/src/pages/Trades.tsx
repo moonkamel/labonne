@@ -11,6 +11,7 @@ import { StampModal } from '../components/StampModal';
 import { Burst } from '../components/Fx';
 import { Avatar, ErrorBox, Loading, PageTitle, PillTabs, Toast, useToast } from '../components/ui';
 import { stampImgFallback } from '../lib/images';
+import { useStamps } from '../lib/useStamps';
 
 /** Même règle que les collectionneurs simulés côté serveur (services/market.ts). */
 function looksFair(give: Stamp, want: Stamp) {
@@ -24,7 +25,6 @@ export function TradesPage() {
   const { refresh } = useAuth();
   const market = useApi<{ offers: Offer[]; myOffers: Offer[] }>('/market');
   const col = useApi<CollectionResponse>('/collection');
-  const cat = useApi<{ stamps: Stamp[] }>('/stamps');
   const { toast, show, clear } = useToast();
   const [inspect, setInspect] = useState<Stamp | null>(null);
   const [give, setGive] = useState<Pick | null>(null);
@@ -38,13 +38,6 @@ export function TradesPage() {
     [col.data],
   );
   const wished = useMemo(() => new Set(col.data?.wishlist ?? []), [col.data]);
-  const missing = useMemo<Pick[]>(() => {
-    const owned = new Set(col.data?.items.map((i) => i.stamp.id));
-    return (cat.data?.stamps ?? [])
-      .filter((s) => !owned.has(s.id))
-      .sort((a, b) => Number(wished.has(b.id)) - Number(wished.has(a.id)) || a.number - b.number)
-      .map((stamp) => ({ stamp }));
-  }, [cat.data, col.data, wished]);
   const allOffers = market.data?.offers ?? [];
   const offers = useMemo(() => {
     const f = filter === 'wished' ? allOffers.filter((o) => o.wished) : filter === 'possible' ? allOffers.filter((o) => o.canAccept) : allOffers;
@@ -231,7 +224,7 @@ export function TradesPage() {
         {picker && (
           <PickerSheet
             title={picker === 'give' ? 'Choisis un doublon à donner' : 'Choisis le timbre que tu veux'}
-            items={picker === 'give' ? duplicates : missing}
+            items={picker === 'give' ? duplicates : undefined}
             wished={wished}
             onPick={(p) => {
               (picker === 'give' ? setGive : setWant)(p);
@@ -307,14 +300,22 @@ function Slot({ label, tone, pick, onClick, swapTo }: { label: string; tone: str
   );
 }
 
-/** Tiroir du bas : grille de cartes à choisir, avec recherche. */
-function PickerSheet({ title, items, wished, onPick, onClose }: { title: string; items: Pick[]; wished: Set<string>; onPick: (p: Pick) => void; onClose: () => void }) {
+/**
+ * Tiroir du bas : grille de cartes à choisir, avec recherche. Sans `items`, il cherche
+ * dans tout le catalogue côté serveur (timbres manquants), souhaits d'abord.
+ */
+function PickerSheet({ title, items, wished, onPick, onClose }: { title: string; items?: Pick[]; wished: Set<string>; onPick: (p: Pick) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(48);
-  const shown = useMemo(() => {
+  const [onlyWished, setOnlyWished] = useState(wished.size > 0);
+  const remote = useStamps(items ? null : { q: q.trim() || undefined, owned: '0', wished: onlyWished && !q.trim() ? '1' : undefined, sort: 'number', limit: 48 });
+  const local = useMemo(() => {
+    if (!items) return [];
     const n = q.trim().toLowerCase();
     return n ? items.filter((p) => `${p.stamp.name} ${p.stamp.country} ${p.stamp.year}`.toLowerCase().includes(n)) : items;
   }, [items, q]);
+  const shown: Pick[] = items ? local.slice(0, limit) : remote.stamps.map((stamp) => ({ stamp }));
+  const more = items ? local.length - limit : remote.total - remote.stamps.length;
   return (
     <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div
@@ -342,8 +343,17 @@ function PickerSheet({ title, items, wished, onPick, onClose }: { title: string;
           onChange={(e) => setQ(e.target.value)}
           className="mb-3 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-muted focus:border-neon-pink"
         />
+        {!items && !q.trim() && wished.size > 0 && (
+          <div className="mb-3 flex gap-1.5 text-xs font-bold">
+            {([[true, '★ Mes souhaits'], [false, 'Tous les manquants']] as const).map(([v, label]) => (
+              <button key={label} onClick={() => setOnlyWished(v)} className={`rounded-full px-3 py-1 ${onlyWished === v ? 'bg-gold text-ink' : 'chip text-muted'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="no-scrollbar grid flex-1 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
-          {shown.slice(0, limit).map((p, i) => (
+          {shown.map((p, i) => (
             <motion.button
               key={p.userStampId ?? p.stamp.id}
               initial={{ opacity: 0, scale: 0.9 }}
@@ -363,12 +373,13 @@ function PickerSheet({ title, items, wished, onPick, onClose }: { title: string;
             </motion.button>
           ))}
         </div>
-        {shown.length > limit && (
-          <button onClick={() => setLimit((l) => l + 48)} className="btn-dark mt-3 rounded-full py-2 text-sm">
-            Voir plus ({shown.length - limit})
+        {more > 0 && (
+          <button onClick={() => (items ? setLimit((l) => l + 48) : remote.loadMore())} disabled={remote.loading} className="btn-dark mt-3 rounded-full py-2 text-sm disabled:opacity-60">
+            {remote.loading ? 'Chargement…' : `Voir plus (${more.toLocaleString('fr-FR')})`}
           </button>
         )}
-        {shown.length === 0 && <p className="py-6 text-center text-sm text-muted">Rien ne correspond.</p>}
+        {!items && remote.loading && !shown.length && <Loading />}
+        {shown.length === 0 && !(remote.loading && !items) && <p className="py-6 text-center text-sm text-muted">Rien ne correspond.</p>}
       </motion.div>
     </motion.div>
   );

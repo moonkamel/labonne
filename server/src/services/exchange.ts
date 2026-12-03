@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { pick, type Rng } from '../lib/random';
+import { randomMissing, randomWhere } from './draw';
 import { botBuyChance, marketPrice } from '../lib/pricing';
 import { logActivity, transferUserStamp } from './ownership';
 
@@ -33,18 +34,21 @@ export async function ensureBotListings(userId: string, rng: Rng = Math.random) 
   if (open >= MIN_BOT_LISTINGS) return;
   const bots = await prisma.user.findMany({ where: { isBot: true } });
   if (!bots.length) return;
-  const [stamps, owned, wishes] = await Promise.all([
-    prisma.stamp.findMany(),
-    prisma.userStamp.findMany({ where: { userId }, select: { stampId: true }, distinct: ['stampId'] }),
-    prisma.wish.findMany({ where: { userId } }),
-  ]);
+  const wishes = await prisma.wish.findMany({ where: { userId } });
+  const owned = await prisma.userStamp.findMany({ where: { userId }, select: { stampId: true }, distinct: ['stampId'] });
   const ownedIds = new Set(owned.map((o) => o.stampId));
-  const wished = stamps.filter((s) => wishes.some((w) => w.stampId === s.id));
-  const missing = stamps.filter((s) => !ownedIds.has(s.id));
+  const wished = await prisma.stamp.findMany({ where: { id: { in: wishes.map((w) => w.stampId) } } });
+  const rarities = Object.keys(LISTING_WEIGHT);
 
   for (let i = open; i < MIN_BOT_LISTINGS; i++) {
-    const pool = wished.length && rng() < 0.5 ? wished : missing.length && rng() < 0.8 ? missing : stamps;
-    const stamp = weightedPick(pool, rng);
+    let stamp = wished.length && rng() < 0.5 ? weightedPick(wished, rng) : null;
+    if (!stamp) {
+      // Rareté tirée selon les poids de mise en vente, puis un timbre au hasard (de préférence manquant).
+      const rarity = weightedPick(rarities.map((r) => ({ rarity: r })), rng).rarity;
+      const missingOnly = rng() < 0.8;
+      stamp = (await randomMissing(prisma, { rarity }, missingOnly ? ownedIds : new Set(), rng)) ?? (await randomWhere(prisma, {}, rng));
+    }
+    if (!stamp) return;
     const price = Math.round((marketPrice(stamp) * (0.95 + rng() * 0.3)) / 5) * 5;
     const bot = pick(bots, rng);
     const copy = await prisma.userStamp.create({ data: { userId: bot.id, stampId: stamp.id, isDuplicate: true } });

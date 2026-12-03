@@ -24,6 +24,7 @@ class Country:
     quota: int          # nombre de timbres visés
     album: str          # slug d'album dans le jeu
     album_name: str
+    de: str = ""        # « de Hongrie », « du Brésil » (collecte massive, quand article est vide)
 
 
 COUNTRIES: list[Country] = [

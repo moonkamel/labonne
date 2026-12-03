@@ -5,6 +5,7 @@ export interface StampFilters {
   theme?: string;
   rarity?: Rarity | '';
   album?: string;
+  region?: string;
   search?: string;
 }
 
@@ -18,6 +19,7 @@ export function filterStamps<T extends Stamp>(stamps: T[], f: StampFilters): T[]
       (!f.theme || s.themes.includes(f.theme)) &&
       (!f.rarity || s.rarity === f.rarity) &&
       (!f.album || s.album?.slug === f.album) &&
+      (!f.region || s.region === f.region) &&
       (!q || norm(`${s.name} ${s.country} ${s.designer ?? ''}`).includes(q)),
   );
 }

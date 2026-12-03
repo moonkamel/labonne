@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth';
 import { useApi } from '../lib/useApi';
+import { useFacets } from '../lib/useStamps';
 import type { Stamp } from '../lib/types';
 import { RARITY_GLOW, RARITY_META } from '../lib/rarity';
 import { TradingCard } from '../components/TradingCard';
@@ -18,7 +19,8 @@ const FEATURES = [
 
 export function LoginPage() {
   const { login, register } = useAuth();
-  const cat = useApi<{ stamps: Stamp[] }>('/stamps');
+  const vitrine = useApi<{ chosen: Stamp[]; top: Stamp[]; wall: Stamp[] }>(`/stamps/showcase?slugs=${SHOWCASE.join(',')}`);
+  const facets = useFacets();
   const [mode, setMode] = useState<'register' | 'login'>('register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,16 +30,15 @@ export function LoginPage() {
   const [errKey, setErrKey] = useState(0);
   const [busy, setBusy] = useState(false);
 
-  const stamps = cat.data?.stamps ?? [];
   // Vitrine : les timbres mythiques choisis, à défaut les plus rares du catalogue.
   const showcase = useMemo(() => {
-    const picked = SHOWCASE.map((slug) => stamps.find((s) => s.slug === slug)).filter((s): s is Stamp => !!s);
-    const extra = [...stamps].sort((a, b) => RARITY_META[b.rarity].rank - RARITY_META[a.rarity].rank || b.coteEur - a.coteEur);
-    for (const s of extra) if (picked.length < 5 && !picked.includes(s)) picked.push(s);
+    const chosen = vitrine.data?.chosen ?? [];
+    const picked = SHOWCASE.map((slug) => chosen.find((s) => s.slug === slug)).filter((s): s is Stamp => !!s);
+    for (const s of vitrine.data?.top ?? []) if (picked.length < 5 && !picked.some((p) => p.id === s.id)) picked.push(s);
     return picked.slice(0, 5);
-  }, [stamps]);
+  }, [vitrine.data]);
   // Mur de timbres qui défile en fond : uniquement des images réelles.
-  const wall = useMemo(() => stamps.filter((s) => !s.imageUrl.endsWith('.svg')).slice(0, 36), [stamps]);
+  const wall = vitrine.data?.wall ?? [];
 
   // La carte du centre change toutes les 3 s.
   const [front, setFront] = useState(0);
@@ -95,7 +96,8 @@ export function LoginPage() {
           Phila<span className="text-gradient">dex</span>
         </motion.h1>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-3 max-w-sm text-center text-sm text-muted">
-          Le jeu de cartes des vrais timbres de l’histoire. Plus de 1 000 timbres à collectionner.
+          Le jeu de cartes des vrais timbres de l’histoire.{' '}
+          {facets ? `Plus de ${(Math.floor(facets.total / 1000) * 1000).toLocaleString('fr-FR')} timbres à collectionner.` : 'Des milliers de timbres à collectionner.'}
         </motion.p>
 
         {/* Éventail de cartes qui tourne */}

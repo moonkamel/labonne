@@ -1,69 +1,83 @@
 import { motion } from 'framer-motion';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import type { CollectionResponse, Stamp } from '../lib/types';
-import { facets, filterStamps, type StampFilters } from '../lib/filters';
+import { filterStamps, type StampFilters } from '../lib/filters';
+import { useFacets, useStamps } from '../lib/useStamps';
 import { RARITIES, RARITY_GLOW, RARITY_META, formatEur, formatInt } from '../lib/rarity';
 import { TradingCard } from '../components/TradingCard';
 import { StampModal } from '../components/StampModal';
-import { CountUp, ErrorBox, Loading, PageTitle, ProgressRing, Select } from '../components/ui';
+import { CountUp, ErrorBox, InfiniteMore, Loading, PageTitle, ProgressRing, Select } from '../components/ui';
 
 type Sort = 'number' | 'rarity' | 'year' | 'cote';
 type Show = 'all' | 'owned' | 'missing' | 'duplicates' | 'wished';
 
-/** Cartes affichées par tranche (le catalogue compte plus de 1 000 timbres). */
-const PAGE = 60;
+/** Cartes chargées par page (le catalogue peut compter 100 000 timbres). */
+const PAGE = 48;
 
 export function CollectionPage() {
   const col = useApi<CollectionResponse>('/collection');
-  const cat = useApi<{ stamps: Stamp[] }>('/stamps');
+  const facetData = useFacets();
   const [filters, setFilters] = useState<StampFilters>({});
   const [show, setShow] = useState<Show>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<Sort>('number');
   const [open, setOpen] = useState<Stamp | null>(null);
-  const [limit, setLimit] = useState(PAGE);
 
   const counts = useMemo(() => new Map(col.data?.items.map((i) => [i.stamp.id, i.count]) ?? []), [col.data]);
   const wished = useMemo(() => new Set(col.data?.wishlist ?? []), [col.data]);
-  const universe = useMemo(() => {
-    const all = cat.data?.stamps ?? [];
-    const pred: Record<Show, (s: Stamp) => boolean> = {
-      all: () => true,
-      owned: (s) => counts.has(s.id),
-      missing: (s) => !counts.has(s.id),
-      duplicates: (s) => (counts.get(s.id) ?? 0) > 1,
-      wished: (s) => wished.has(s.id),
-    };
-    return all.filter(pred[show]);
-  }, [show, cat.data, counts, wished]);
-  const byRarity = useMemo(() => {
-    const all: Partial<Record<string, number>> = {};
-    const mine: Partial<Record<string, number>> = {};
-    for (const s of cat.data?.stamps ?? []) all[s.rarity] = (all[s.rarity] ?? 0) + 1;
-    for (const i of col.data?.items ?? []) mine[i.stamp.rarity] = (mine[i.stamp.rarity] ?? 0) + 1;
-    return { all, mine };
-  }, [cat.data, col.data]);
-  const f = useMemo(() => facets(cat.data?.stamps ?? []), [cat.data]);
-  const activeFilters = (['country', 'theme', 'rarity', 'album'] as const).filter((k) => filters[k]).length;
-  const visible = useMemo(() => {
+
+  // Catalogue complet (jusqu'à 100 000 timbres) : recherche et filtres côté serveur, par pages.
+  const remote = useStamps(
+    show === 'duplicates'
+      ? null
+      : {
+          q: filters.search,
+          country: filters.country,
+          region: filters.region,
+          theme: filters.theme,
+          rarity: filters.rarity || undefined,
+          owned: show === 'owned' ? '1' : show === 'missing' ? '0' : undefined,
+          wished: show === 'wished' ? '1' : undefined,
+          sort,
+          limit: PAGE,
+        },
+  );
+  // Doublons : seulement des timbres possédés, filtrés localement.
+  const duplicates = useMemo(() => {
+    if (show !== 'duplicates') return [];
     const key: Record<Sort, (s: Stamp) => number> = {
       number: (s) => s.number,
       rarity: (s) => -RARITY_META[s.rarity].rank * 1e9 - s.coteEur,
       year: (s) => s.year,
       cote: (s) => -s.coteEur,
     };
-    return [...filterStamps(universe, filters)].sort((a, b) => key[sort](a) - key[sort](b));
-  }, [universe, filters, sort]);
+    const items = (col.data?.items ?? []).filter((i) => i.count > 1).map((i) => i.stamp);
+    return filterStamps(items, filters).sort((x, y) => key[sort](x) - key[sort](y));
+  }, [show, col.data, filters, sort]);
+  const visible = show === 'duplicates' ? duplicates : remote.stamps;
+  const remaining = show === 'duplicates' ? 0 : Math.max(0, remote.total - remote.stamps.length);
 
-  useEffect(() => setLimit(PAGE), [filters, show, sort]);
+  const byRarity = useMemo(() => {
+    const mine: Partial<Record<string, number>> = {};
+    for (const i of col.data?.items ?? []) mine[i.stamp.rarity] = (mine[i.stamp.rarity] ?? 0) + 1;
+    return { all: (facetData?.rarities ?? {}) as Partial<Record<string, number>>, mine };
+  }, [facetData, col.data]);
+  const countries = useMemo(
+    () => (facetData?.countries ?? []).filter((c) => !filters.region || c.region === filters.region),
+    [facetData, filters.region],
+  );
+  const activeFilters = (['country', 'region', 'theme', 'rarity'] as const).filter((k) => filters[k]).length;
 
-  const set = (k: keyof StampFilters) => (v: string) => setFilters((p) => ({ ...p, [k]: v }));
-  const total = cat.data?.stamps.length ?? 0;
+  const set = (k: keyof StampFilters) => (v: string) =>
+    setFilters((p) => ({ ...p, [k]: v, ...(k === 'region' && p.country && !facetData?.countries.some((c) => c.name === p.country && c.region === v) ? { country: '' } : {}) }));
+  const total = facetData?.total ?? 0;
   const owned = col.data?.distinct ?? 0;
   const openCount = open ? counts.get(open.id) : undefined;
+  const loading = col.loading || (show !== 'duplicates' && remote.loading && remote.stamps.length === 0);
+  const error = col.error ?? remote.error;
 
   async function toggleWish(s: Stamp) {
     const on = wished.has(s.id);
@@ -83,7 +97,7 @@ export function CollectionPage() {
   return (
     <div>
       <PageTitle title="Ma collection" subtitle={col.data ? `${formatInt(col.data.totalCopies)} cartes dans ton classeur` : undefined} />
-      {(col.error || cat.error) && <ErrorBox message={col.error ?? cat.error!} />}
+      {error && <ErrorBox message={error} />}
 
       {/* Tableau de bord */}
       <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="panel relative mb-4 overflow-hidden p-4 sm:p-5">
@@ -154,7 +168,7 @@ export function CollectionPage() {
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm opacity-60">🔎</span>
           <input
             type="search"
-            placeholder="Rechercher un timbre, un pays, un graveur…"
+            placeholder="Nom, pays, année, valeur, n° de catalogue…"
             value={filters.search ?? ''}
             onChange={(e) => set('search')(e.target.value)}
             className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-sm text-white outline-none transition placeholder:text-muted focus:border-neon-pink focus:shadow-[0_0_0_3px_rgba(255,61,154,.2)]"
@@ -164,10 +178,10 @@ export function CollectionPage() {
           <motion.span animate={{ rotate: showFilters ? 90 : 0 }}>▸</motion.span> Filtres et tri{activeFilters ? ` (${activeFilters})` : ''}
         </button>
         <div className={`${showFilters ? 'grid' : 'hidden'} grid-cols-2 gap-2 sm:grid sm:grid-cols-5`}>
-          <Select label="Pays" value={filters.country ?? ''} onChange={set('country')} options={f.countries.map((c) => ({ value: c, label: c }))} />
-          <Select label="Thème" value={filters.theme ?? ''} onChange={set('theme')} options={f.themes.map((t) => ({ value: t, label: t }))} />
+          <Select label="Région" value={filters.region ?? ''} onChange={set('region')} allLabel="Toutes" options={(facetData?.regions ?? []).map((r) => ({ value: r.key, label: `${r.name} (${formatInt(r.count)})` }))} />
+          <Select label="Pays" value={filters.country ?? ''} onChange={set('country')} options={countries.map((c) => ({ value: c.name, label: `${c.name} (${formatInt(c.count)})` }))} />
+          <Select label="Thème" value={filters.theme ?? ''} onChange={set('theme')} options={(facetData?.themes ?? []).map((t) => ({ value: t.name, label: t.name }))} />
           <Select label="Rareté" value={filters.rarity ?? ''} onChange={set('rarity')} allLabel="Toutes" options={RARITIES.map((r) => ({ value: r, label: RARITY_META[r].label }))} />
-          <Select label="Album" value={filters.album ?? ''} onChange={set('album')} options={f.albums.map((a) => ({ value: a.slug, label: a.name }))} />
           <label className="flex flex-col text-[10px] font-bold uppercase tracking-wider text-muted">
             Tri
             <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="mt-1 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-sm font-normal normal-case text-white">
@@ -180,8 +194,8 @@ export function CollectionPage() {
         </div>
       </div>
 
-      {(col.loading || cat.loading) && <Loading />}
-      {!col.loading && !cat.loading && visible.length === 0 && (
+      {loading && <Loading />}
+      {!loading && !remote.loading && visible.length === 0 && (
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center py-12 text-center">
           <motion.span animate={{ y: [0, -8, 0] }} transition={{ repeat: Infinity, duration: 2 }} className="text-5xl">
             {show === 'wished' ? '⭐' : show === 'owned' ? '📭' : '🔍'}
@@ -197,7 +211,7 @@ export function CollectionPage() {
         </motion.div>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-        {visible.slice(0, limit).map((s, i) => {
+        {visible.map((s, i) => {
           const count = counts.get(s.id);
           return (
             <motion.div
@@ -219,12 +233,8 @@ export function CollectionPage() {
           );
         })}
       </div>
-      {visible.length > limit && (
-        <div className="mt-6 text-center">
-          <button onClick={() => setLimit((l) => l + PAGE * 2)} className="btn-neon rounded-full px-6 py-2.5 text-sm">
-            Voir plus · {formatInt(visible.length - limit)} restantes
-          </button>
-        </div>
+      {remaining > 0 && (
+        <InfiniteMore loading={remote.loading} onMore={remote.loadMore} label={`Voir plus · ${formatInt(remaining)} restantes`} />
       )}
       <StampModal
         stamp={open}

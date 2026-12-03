@@ -198,3 +198,24 @@ export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleS
   }, [value]);
   return <>{format(shown)}</>;
 }
+
+/** Bouton « Voir plus » qui se déclenche aussi tout seul quand il arrive à l'écran (défilement infini). */
+export function InfiniteMore({ onMore, loading, label }: { onMore: () => void; loading: boolean; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const cb = useRef(onMore);
+  cb.current = onMore;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && cb.current(), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="mt-6 text-center">
+      <button onClick={onMore} disabled={loading} className="btn-neon rounded-full px-6 py-2.5 text-sm disabled:opacity-60">
+        {loading ? 'Chargement…' : label}
+      </button>
+    </div>
+  );
+}

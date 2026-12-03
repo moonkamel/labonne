@@ -53,6 +53,7 @@ class CatalogStamp(BaseModel):
     history: str = Field(min_length=60, max_length=700)
     source: str
     album: str
+    region: str | None = None
 
     @field_validator("name")
     @classmethod
