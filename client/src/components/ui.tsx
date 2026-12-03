@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { animate, motion } from 'framer-motion';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export function PageTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
   return (
@@ -55,4 +56,53 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
       ))}
     </div>
   );
+}
+
+/** Jauge circulaire à dégradé, animée à l'affichage. */
+export function ProgressRing({ value, size = 96, stroke = 9, colors = ['#ffc83d', '#ff3d9a', '#8b5cff'], children }: { value: number; size?: number; stroke?: number; colors?: string[]; children?: ReactNode }) {
+  const id = useId();
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, value || 0));
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            {colors.map((col, i) => (
+              <stop key={i} offset={`${(i / Math.max(1, colors.length - 1)) * 100}%`} stopColor={col} />
+            ))}
+          </linearGradient>
+        </defs>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth={stroke} />
+        <motion.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={`url(#${id})`}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c * (1 - v) }}
+          transition={{ duration: 1.1, ease: 'easeOut' }}
+          style={{ filter: `drop-shadow(0 0 6px ${colors[0]}88)` }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+    </div>
+  );
+}
+
+/** Nombre qui défile jusqu'à sa valeur. */
+export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleString('fr-FR') }: { value: number; format?: (n: number) => string }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const ctl = animate(from.current, value, { duration: 0.9, ease: 'easeOut', onUpdate: (v) => setShown(v) });
+    from.current = value;
+    return () => ctl.stop();
+  }, [value]);
+  return <>{format(shown)}</>;
 }

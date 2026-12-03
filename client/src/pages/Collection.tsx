@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useApi } from '../lib/useApi';
 import type { CollectionResponse, Stamp } from '../lib/types';
 import { facets, filterStamps, type StampFilters } from '../lib/filters';
-import { RARITIES, RARITY_META, formatEur, formatInt } from '../lib/rarity';
+import { RARITIES, RARITY_GLOW, RARITY_META, formatEur, formatInt } from '../lib/rarity';
 import { TradingCard } from '../components/TradingCard';
 import { StampModal } from '../components/StampModal';
-import { ErrorBox, Loading, PageTitle, Select } from '../components/ui';
+import { CountUp, ErrorBox, Loading, PageTitle, ProgressRing, Select } from '../components/ui';
 
 type Sort = 'number' | 'rarity' | 'year' | 'cote';
 type Show = 'all' | 'owned' | 'missing' | 'duplicates' | 'wished';
@@ -38,6 +39,13 @@ export function CollectionPage() {
     };
     return all.filter(pred[show]);
   }, [show, cat.data, counts, wished]);
+  const byRarity = useMemo(() => {
+    const all: Partial<Record<string, number>> = {};
+    const mine: Partial<Record<string, number>> = {};
+    for (const s of cat.data?.stamps ?? []) all[s.rarity] = (all[s.rarity] ?? 0) + 1;
+    for (const i of col.data?.items ?? []) mine[i.stamp.rarity] = (mine[i.stamp.rarity] ?? 0) + 1;
+    return { all, mine };
+  }, [cat.data, col.data]);
   const f = useMemo(() => facets(cat.data?.stamps ?? []), [cat.data]);
   const activeFilters = (['country', 'theme', 'rarity', 'album'] as const).filter((k) => filters[k]).length;
   const visible = useMemo(() => {
@@ -63,67 +71,97 @@ export function CollectionPage() {
     col.setData((d) => (d ? { ...d, wishlist: on ? d.wishlist.filter((id) => id !== s.id) : [...d.wishlist, s.id] } : d));
   }
 
+  const pct = total ? owned / total : 0;
+  const SHOWS = [
+    ['all', 'Toutes', total],
+    ['owned', 'Possédées', owned],
+    ['missing', 'Manquantes', Math.max(0, total - owned)],
+    ['duplicates', 'Doublons', col.data?.duplicates ?? 0],
+    ['wished', '★ Souhaits', wished.size],
+  ] as const;
+
   return (
     <div>
-      <PageTitle title="Ma collection" subtitle={col.data ? `${col.data.totalCopies} cartes au total` : undefined} />
+      <PageTitle title="Ma collection" subtitle={col.data ? `${formatInt(col.data.totalCopies)} cartes dans ton classeur` : undefined} />
       {(col.error || cat.error) && <ErrorBox message={col.error ?? cat.error!} />}
 
-      <div className="panel mb-4 p-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-muted">Progression</span>
-          <span className="font-serif text-lg font-bold text-white">
-            {owned} <span className="text-muted">/ {total}</span>
-          </span>
-        </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-black/40">
-          <div className="h-full rounded-full bg-gradient-to-r from-gold to-[#fff1b8] transition-all" style={{ width: `${total ? (owned / total) * 100 : 0}%` }} />
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {RARITIES.map((r) => {
-            const all = cat.data?.stamps.filter((s) => s.rarity === r).length ?? 0;
-            const mine = col.data?.items.filter((i) => i.stamp.rarity === r).length ?? 0;
-            return (
-              <button key={r} onClick={() => set('rarity')(filters.rarity === r ? '' : r)} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${RARITY_META[r].className} ${filters.rarity && filters.rarity !== r ? 'opacity-35' : ''}`}>
-                {RARITY_META[r].label} {mine}/{all}
-              </button>
-            );
-          })}
+      {/* Tableau de bord */}
+      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="panel relative mb-4 overflow-hidden p-4 sm:p-5">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-neon-violet/30 blur-3xl" />
+        <div className="relative flex items-center gap-4 sm:gap-6">
+          <ProgressRing value={pct} size={112} stroke={10}>
+            <span className="font-serif text-2xl font-black leading-none text-white">{Math.floor(pct * 100)}%</span>
+            <span className="mt-1 text-[10px] font-bold text-muted">
+              {formatInt(owned)} / {formatInt(total)}
+            </span>
+          </ProgressRing>
+          <div className="min-w-0 max-w-lg flex-1 space-y-1.5">
+            {RARITIES.map((r, i) => {
+              const all = byRarity.all[r] ?? 0;
+              const mine = byRarity.mine[r] ?? 0;
+              const active = filters.rarity === r;
+              return (
+                <button
+                  key={r}
+                  onClick={() => set('rarity')(active ? '' : r)}
+                  className={`group flex w-full items-center gap-2 text-left transition-opacity ${filters.rarity && !active ? 'opacity-40' : ''}`}
+                  aria-pressed={active}
+                >
+                  <span className="w-[74px] shrink-0 truncate text-[10px] font-extrabold uppercase tracking-wide" style={{ color: RARITY_GLOW[r] }}>
+                    {RARITY_META[r].label}
+                  </span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                    <motion.span
+                      className="block h-full rounded-full"
+                      style={{ background: RARITY_GLOW[r], boxShadow: `0 0 8px ${RARITY_GLOW[r]}` }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${all ? (mine / all) * 100 : 0}%` }}
+                      transition={{ delay: 0.2 + i * 0.08, duration: 0.8 }}
+                    />
+                  </span>
+                  <span className="w-12 shrink-0 text-right text-[10px] font-bold tabular-nums text-muted group-hover:text-white">
+                    {mine}/{all}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
         {col.data && (
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <Stat label="Cote cumulée" value={formatEur(col.data.coteTotal)} />
-            <Stat label="Valeur Bourse" value={`🪙 ${formatInt(col.data.coinValue)}`} />
-            <Stat label="Doublons" value={formatInt(col.data.duplicates)} />
+          <dl className="relative mt-4 grid grid-cols-3 gap-2 text-center">
+            <Stat icon="💰" label="Cote cumulée" value={<CountUp value={col.data.coteTotal} format={formatEur} />} />
+            <Stat icon="🪙" label="Valeur Bourse" value={<CountUp value={col.data.coinValue} />} />
+            <Stat icon="🃏" label="Doublons" value={<CountUp value={col.data.duplicates} />} />
           </dl>
         )}
-      </div>
+      </motion.div>
 
-      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
-        {(
-          [
-            ['all', 'Toutes'],
-            ['owned', `Possédées (${owned})`],
-            ['missing', `Manquantes (${Math.max(0, total - owned)})`],
-            ['duplicates', `Doublons (${col.data?.duplicates ?? 0})`],
-            ['wished', `★ Souhaitées (${wished.size})`],
-          ] as const
-        ).map(([v, label]) => (
-          <button key={v} onClick={() => setShow(v)} className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${show === v ? 'bg-gold text-ink' : 'chip text-muted'}`}>
-            {label}
+      {/* Onglets */}
+      <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist">
+        {SHOWS.map(([v, label, n]) => (
+          <button key={v} role="tab" aria-selected={show === v} onClick={() => setShow(v)} className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${show === v ? 'text-ink' : 'chip text-muted hover:text-white'}`}>
+            {show === v && <motion.span layoutId="show-pill" className="absolute inset-0 rounded-full bg-gradient-to-r from-gold to-[#ff9a3d] shadow-[0_0_16px_rgba(255,200,61,.45)]" transition={{ type: 'spring', damping: 22, stiffness: 300 }} />}
+            <span className="relative">
+              {label} <span className="opacity-60">{formatInt(n)}</span>
+            </span>
           </button>
         ))}
       </div>
 
+      {/* Recherche et filtres */}
       <div className="panel mb-5 space-y-3 p-3">
-        <input
-          type="search"
-          placeholder="Rechercher un timbre, un pays, un graveur…"
-          value={filters.search ?? ''}
-          onChange={(e) => set('search')(e.target.value)}
-          className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm text-white placeholder:text-muted"
-        />
-        <button type="button" onClick={() => setShowFilters((v) => !v)} className="text-sm font-semibold text-gold sm:hidden">
-          {showFilters ? '▾' : '▸'} Filtres et tri{activeFilters ? ` (${activeFilters})` : ''}
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm opacity-60">🔎</span>
+          <input
+            type="search"
+            placeholder="Rechercher un timbre, un pays, un graveur…"
+            value={filters.search ?? ''}
+            onChange={(e) => set('search')(e.target.value)}
+            className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-sm text-white outline-none transition placeholder:text-muted focus:border-neon-pink focus:shadow-[0_0_0_3px_rgba(255,61,154,.2)]"
+          />
+        </div>
+        <button type="button" onClick={() => setShowFilters((v) => !v)} className="flex items-center gap-1 text-sm font-bold text-gold sm:hidden">
+          <motion.span animate={{ rotate: showFilters ? 90 : 0 }}>▸</motion.span> Filtres et tri{activeFilters ? ` (${activeFilters})` : ''}
         </button>
         <div className={`${showFilters ? 'grid' : 'hidden'} grid-cols-2 gap-2 sm:grid sm:grid-cols-5`}>
           <Select label="Pays" value={filters.country ?? ''} onChange={set('country')} options={f.countries.map((c) => ({ value: c, label: c }))} />
@@ -132,7 +170,7 @@ export function CollectionPage() {
           <Select label="Album" value={filters.album ?? ''} onChange={set('album')} options={f.albums.map((a) => ({ value: a.slug, label: a.name }))} />
           <label className="flex flex-col text-[10px] font-bold uppercase tracking-wider text-muted">
             Tri
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="mt-1 rounded-lg border border-line bg-panel px-2 py-1.5 text-sm font-normal normal-case text-white">
+            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="mt-1 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-sm font-normal normal-case text-white">
               <option value="number">Numéro</option>
               <option value="rarity">Rareté</option>
               <option value="cote">Cote</option>
@@ -144,29 +182,47 @@ export function CollectionPage() {
 
       {(col.loading || cat.loading) && <Loading />}
       {!col.loading && !cat.loading && visible.length === 0 && (
-        <p className="py-10 text-center text-muted">
-          {show === 'wished' ? 'Votre liste de souhaits est vide : touchez une carte manquante pour l’ajouter.' : show === 'owned' ? 'Votre classeur est vide : ouvrez un booster dans la boutique !' : 'Aucune carte ici.'}
-        </p>
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center py-12 text-center">
+          <motion.span animate={{ y: [0, -8, 0] }} transition={{ repeat: Infinity, duration: 2 }} className="text-5xl">
+            {show === 'wished' ? '⭐' : show === 'owned' ? '📭' : '🔍'}
+          </motion.span>
+          <p className="mt-3 max-w-xs text-sm text-muted">
+            {show === 'wished' ? 'Ta liste de souhaits est vide : touche une carte manquante pour l’ajouter.' : show === 'owned' ? 'Ton classeur est vide : ouvre un booster dans la boutique !' : 'Aucune carte ici.'}
+          </p>
+          {show === 'owned' && (
+            <Link to="/" className="btn-neon mt-4 rounded-full px-5 py-2 text-sm">
+              Aller à la boutique
+            </Link>
+          )}
+        </motion.div>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-        {visible.slice(0, limit).map((s) => {
+        {visible.slice(0, limit).map((s, i) => {
           const count = counts.get(s.id);
           return (
-            <TradingCard
+            <motion.div
               key={s.id}
-              stamp={s}
-              count={count}
-              locked={!count}
-              badge={!count && wished.has(s.id) ? { label: '★', tone: 'new' } : undefined}
-              onClick={() => setOpen(s)}
-            />
+              initial={{ opacity: 0, y: 24, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: Math.min(i % PAGE, 14) * 0.035, type: 'spring', damping: 18 }}
+              whileHover={count ? { y: -6 } : undefined}
+              className="relative"
+            >
+              <TradingCard
+                stamp={s}
+                count={count}
+                locked={!count}
+                badge={!count && wished.has(s.id) ? { label: '★', tone: 'new' } : undefined}
+                onClick={() => setOpen(s)}
+              />
+            </motion.div>
           );
         })}
       </div>
       {visible.length > limit && (
-        <div className="mt-5 text-center">
-          <button onClick={() => setLimit((l) => l + PAGE * 2)} className="btn-dark rounded-xl px-5 py-2 text-sm">
-            Voir plus ({formatInt(visible.length - limit)} restantes)
+        <div className="mt-6 text-center">
+          <button onClick={() => setLimit((l) => l + PAGE * 2)} className="btn-neon rounded-full px-6 py-2.5 text-sm">
+            Voir plus · {formatInt(visible.length - limit)} restantes
           </button>
         </div>
       )}
@@ -204,11 +260,13 @@ export function CollectionPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ icon, label, value }: { icon: string; label: string; value: ReactNode }) {
   return (
-    <div className="rounded-xl bg-black/25 px-2 py-2">
-      <dt className="text-[9px] font-bold uppercase tracking-wider text-muted">{label}</dt>
-      <dd className="truncate font-serif text-sm font-bold text-white">{value}</dd>
+    <div className="rounded-2xl border border-white/5 bg-black/25 px-2 py-2.5">
+      <dt className="text-[9px] font-bold uppercase tracking-wider text-muted">
+        <span className="mr-0.5">{icon}</span> {label}
+      </dt>
+      <dd className="mt-0.5 truncate font-serif text-sm font-black text-white sm:text-base">{value}</dd>
     </div>
   );
 }
