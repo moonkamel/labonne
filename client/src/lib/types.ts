@@ -3,6 +3,7 @@ export type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
 export interface Stamp {
   id: string;
   slug: string;
+  number: number;
   name: string;
   country: string;
   year: number;

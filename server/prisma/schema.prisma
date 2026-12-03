@@ -14,6 +14,8 @@ datasource db {
 model Stamp {
   id         String      @id @default(uuid())
   slug       String      @unique
+  /// Numéro de collection (#001 à #070)
+  number     Int         @default(0)
   name       String
   country    String
   year       Int

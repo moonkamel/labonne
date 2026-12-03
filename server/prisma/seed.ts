@@ -34,11 +34,12 @@ export async function seed(prisma: PrismaClient, { log = true } = {}) {
   }
 
   const credits = loadCredits();
-  for (const s of allStamps) {
+  for (const [index, s] of allStamps.entries()) {
     const img = credits[s.slug];
     const hasImage = img && existsSync(join(IMAGES_DIR, img.file));
     if (!s.history || !s.source) throw new Error(`Fiche historique manquante pour ${s.slug}`);
     const data = {
+      number: index + 1,
       name: s.name,
       country: s.country,
       year: s.year,

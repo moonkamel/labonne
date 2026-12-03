@@ -2,47 +2,175 @@
 
 @theme {
   --font-serif: 'Georgia', 'Times New Roman', serif;
-  --color-paper: #f5efe0;
-  --color-paper-dark: #e8dfc8;
-  --color-ink: #2b2118;
-  --color-sepia: #8a6a44;
-  --color-stamp-red: #b3283b;
-  --color-common: #8b8578;
-  --color-uncommon: #3f8a5a;
-  --color-rare: #2f6fb5;
-  --color-epic: #8a3fb5;
-  --color-legendary: #d4a017;
+  --color-table: #10141c;
+  --color-table-2: #1a2030;
+  --color-panel: #1f2636;
+  --color-line: #2f384c;
+  --color-paper: #f3ead6;
+  --color-paper-dark: #e3d6b8;
+  --color-ink: #1a1712;
+  --color-muted: #9aa4b8;
+  --color-gold: #e2b43b;
+  --color-sepia: #b28f5e;
+  --color-stamp-red: #d8463b;
+  --color-common: #8e96a5;
+  --color-uncommon: #3fa36b;
+  --color-rare: #3b82d6;
+  --color-epic: #a35ae0;
+  --color-legendary: #e9b52c;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-}
+html, body, #root { min-height: 100%; }
 
 body {
-  background-color: var(--color-paper);
-  background-image: radial-gradient(rgba(138, 106, 68, 0.08) 1px, transparent 1px);
-  background-size: 14px 14px;
-  color: var(--color-ink);
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(226, 180, 59, 0.10), transparent 60%),
+    radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--color-table);
+  color: #e9e6df;
   -webkit-tap-highlight-color: transparent;
 }
 
-.glow-LEGENDARY {
-  box-shadow: 0 0 0 2px var(--color-legendary), 0 0 22px 4px rgba(212, 160, 23, 0.55);
+/* ───────────── Carte à collectionner ───────────── */
+.tcard {
+  --frame: var(--color-common);
+  --frame-2: #5d6472;
+  border-radius: 14px;
+  padding: 5px;
+  background: linear-gradient(145deg, var(--frame), var(--frame-2) 55%, var(--frame));
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transform-style: preserve-3d;
+  transition: box-shadow 0.2s, filter 0.2s;
+  cursor: pointer;
 }
-.glow-EPIC {
-  box-shadow: 0 0 0 2px var(--color-epic), 0 0 16px 2px rgba(138, 63, 181, 0.45);
+.tcard-UNCOMMON { --frame: #4cb87c; --frame-2: #1f5e3c; }
+.tcard-RARE { --frame: #5aa0ef; --frame-2: #1d4d8f; }
+.tcard-EPIC { --frame: #c084fc; --frame-2: #5b2391; box-shadow: 0 0 22px -4px rgba(163, 90, 224, 0.6), 0 10px 24px -8px rgba(0, 0, 0, 0.7); }
+.tcard-LEGENDARY { --frame: #ffd86b; --frame-2: #9a6a10; box-shadow: 0 0 30px -2px rgba(233, 181, 44, 0.7), 0 10px 24px -8px rgba(0, 0, 0, 0.7); }
+.tcard-selected { outline: 3px solid #fff; outline-offset: 3px; }
+.tcard-locked { filter: grayscale(1) brightness(0.55); }
+
+.tcard-inner {
+  border-radius: 10px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 30%),
+    repeating-linear-gradient(0deg, rgba(120, 90, 40, 0.05) 0 2px, transparent 2px 4px),
+    var(--color-paper);
+  color: var(--color-ink);
 }
-.glow-RARE {
-  box-shadow: 0 0 0 2px var(--color-rare), 0 0 10px rgba(47, 111, 181, 0.35);
+.tcard-head { padding: 5px 7px 4px; }
+.tcard-gem {
+  flex-shrink: 0;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  margin-top: 2px;
+  background: linear-gradient(135deg, #fff, var(--frame) 40%, var(--frame-2));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
-.glow-UNCOMMON {
-  box-shadow: 0 0 0 2px var(--color-uncommon);
+.tcard-art {
+  border-radius: 6px;
+  border: 2px solid var(--frame-2);
+  background:
+    radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.18), transparent 65%),
+    linear-gradient(160deg, #2b3346, #151a25);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6);
 }
-.glow-COMMON {
-  box-shadow: 0 0 0 1px rgba(43, 33, 24, 0.15);
+.tcard-type {
+  margin: 4px 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--frame-2), var(--frame));
+  color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  gap: 6px;
 }
+.tcard-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 5px;
+  background: rgba(26, 23, 18, 0.07);
+  border: 1px solid rgba(26, 23, 18, 0.12);
+  padding: 1px 0;
+  line-height: 1.15;
+}
+.tcard-stat span { text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.6; }
+.tcard-stat-hl { background: var(--color-gold); border-color: #8a6410; }
+.tcard-stat-hl span { opacity: 0.85; }
+.tcard-foot {
+  padding: 2px 7px 4px;
+  color: rgba(26, 23, 18, 0.55);
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+.tcard-count, .tcard-badge {
+  position: absolute;
+  z-index: 2;
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+}
+.tcard-count { right: 4px; top: 4px; background: rgba(0, 0, 0, 0.7); }
+.tcard-badge { left: 4px; top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.tcard-holo {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image:
+    repeating-linear-gradient(115deg, rgba(255, 0, 132, 0.35) 0%, rgba(252, 164, 0, 0.35) 8%, rgba(255, 255, 0, 0.3) 16%, rgba(0, 255, 138, 0.3) 24%, rgba(0, 207, 255, 0.35) 32%, rgba(204, 76, 250, 0.35) 40%, rgba(255, 0, 132, 0.35) 48%);
+  background-size: 300% 300%;
+  mix-blend-mode: color-dodge;
+  opacity: 0.55;
+  animation: holo-drift 6s ease-in-out infinite alternate;
+}
+.tcard-EPIC .tcard-holo { opacity: 0.35; }
+@keyframes holo-drift {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(60deg); }
+}
+
+/* Dos de carte */
+.card-back {
+  border-radius: 14px;
+  padding: 5px;
+  background: linear-gradient(145deg, #e2b43b, #7a5410 55%, #e2b43b);
+}
+.card-back > div {
+  height: 100%;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(226, 180, 59, 0.35), transparent 55%),
+    repeating-conic-gradient(from 0deg, #1b2233 0 10deg, #222b40 10deg 20deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Panneaux de l'interface */
+.panel {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+}
+.btn-gold {
+  background: linear-gradient(180deg, #f6cf5f, #c6901d);
+  color: #2a1e05;
+  font-weight: 800;
+  box-shadow: 0 4px 0 #7d5a0e, 0 8px 18px -6px rgba(233, 181, 44, 0.6);
+}
+.btn-gold:active { transform: translateY(2px); box-shadow: 0 2px 0 #7d5a0e; }
+.btn-dark {
+  background: #2a3346;
+  color: #fff;
+  font-weight: 700;
+  border: 1px solid var(--color-line);
+}
+.chip { border: 1px solid var(--color-line); background: rgba(255, 255, 255, 0.04); }
 
 .shine {
   background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.55) 45%, transparent 60%);
@@ -53,8 +181,6 @@ body {
   from { background-position: 150% 0; }
   to { background-position: -100% 0; }
 }
+.backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 
-.backface-hidden {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
+select, input { color-scheme: dark; }

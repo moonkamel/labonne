@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { facets, filterStamps } from './filters';
 import type { Stamp } from './types';
 
-const base = { designer: null, printing: null, tirage: null, imageUrl: '', faceValue: '', color: '#000', history: '', source: '', funFact: null };
+const base = { number: 1, designer: null, printing: null, tirage: null, imageUrl: '', faceValue: '', color: '#000', history: '', source: '', funFact: null };
 const stamps: Stamp[] = [
   { ...base, id: '1', slug: 'a', name: 'Cérès 1849', country: 'France', year: 1849, coteEur: 60, rarity: 'RARE', themes: ['Allégories'], album: { slug: 'classiques-francais', name: 'Classiques français' } },
   { ...base, id: '2', slug: 'b', name: 'Penny Black', country: 'Grande-Bretagne', year: 1840, coteEur: 350, rarity: 'RARE', themes: ['Personnages'], album: { slug: 'europe', name: 'Europe' } },

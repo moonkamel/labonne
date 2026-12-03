@@ -6,7 +6,7 @@ import { RarityBadge } from './RarityBadge';
 import type { Stamp } from '../lib/types';
 
 const stamp: Stamp = {
-  id: '1', slug: 'penny-black', name: 'Penny Black 1840', country: 'Grande-Bretagne', year: 1840,
+  id: '1', number: 46, slug: 'penny-black', name: 'Penny Black 1840', country: 'Grande-Bretagne', year: 1840,
   designer: 'Henry Corbould', printing: 'Taille-douce', tirage: 68_000_000, coteEur: 350, rarity: 'RARE',
   imageUrl: '/x.svg', faceValue: '1 d', color: '#000', history: 'Premier timbre-poste adhésif de l’histoire.',
   source: 'Stanley Gibbons', funFact: 'Près de 68 millions d’exemplaires.', themes: ['Personnages'],
