@@ -1,5 +1,5 @@
 /**
- * Seed Timbres Masters : 70 timbres édités + le catalogue étendu Commons (≈ 1 000),
+ * Seed Philadex : 70 timbres édités + le catalogue étendu Commons (≈ 1 000),
  * leurs albums et boosters, quelques bots pour le marché simulé. Idempotent (upsert par slug).
  *
  *   npx prisma db seed

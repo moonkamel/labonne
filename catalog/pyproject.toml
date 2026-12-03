@@ -1,7 +1,7 @@
 [project]
 name = "timbres-catalog"
 version = "0.1.0"
-description = "Constitue le catalogue étendu de Timbres Masters à partir de Wikimedia Commons (timbres sous licence libre)."
+description = "Constitue le catalogue étendu de Philadex à partir de Wikimedia Commons (timbres sous licence libre)."
 requires-python = ">=3.11"
 dependencies = [
   "requests>=2.31",

@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHOICES = os.path.join(ROOT, 'scripts', 'image-choices.json')
 OUTDIR = os.path.join(ROOT, 'public', 'stamps')
 CREDITS = os.path.join(ROOT, 'prisma', 'data', 'images.json')
-UA = 'TimbresMastersImageFetcher/0.1 (educational stamp-collecting game; https://github.com/moonkamel/labonne)'
+UA = 'PhiladexImageFetcher/0.1 (educational stamp-collecting game; https://github.com/moonkamel/labonne)'
 U = r'(?:_|&#95;)'  # les « _ » des classes MediaWiki sont encodés en &#95;
 
 

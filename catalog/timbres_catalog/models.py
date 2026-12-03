@@ -30,7 +30,7 @@ class FilePage(BaseModel):
 
 
 class CatalogStamp(BaseModel):
-    """Timbre prêt à être importé dans Timbres Masters."""
+    """Timbre prêt à être importé dans Philadex."""
 
     slug: str = Field(pattern=r"^[a-z0-9-]+$")
     commons_title: str

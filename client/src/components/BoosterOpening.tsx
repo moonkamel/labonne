@@ -287,7 +287,7 @@ export function BoosterOpening({ boosterName, boosterSlug, cards, onClose, onIns
                     >
                       <div>
                         <span className="card-back-logo">
-                          <span className="font-serif text-3xl font-black text-white">TM</span>
+                          <span className="font-serif text-3xl font-black text-white">Px</span>
                         </span>
                         <motion.span
                           className="absolute bottom-4 text-[10px] font-extrabold uppercase tracking-[0.3em] text-white/80"

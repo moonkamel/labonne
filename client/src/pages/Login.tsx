@@ -92,9 +92,7 @@ export function LoginPage() {
           transition={{ type: 'spring', damping: 10 }}
           className="text-center font-serif text-[44px] font-black uppercase leading-[0.9] tracking-tight text-white sm:text-7xl"
         >
-          Timbres
-          <br />
-          <span className="text-gradient">Masters</span>
+          Phila<span className="text-gradient">dex</span>
         </motion.h1>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-3 max-w-sm text-center text-sm text-muted">
           Le jeu de cartes des vrais timbres de l’histoire. Plus de 1 000 timbres à collectionner.

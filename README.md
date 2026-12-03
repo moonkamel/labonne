@@ -1,4 +1,4 @@
-# 📮 Timbres Masters
+# 📮 Philadex
 
 Jeu de collection de cartes basé sur des **timbres réels**, sur le principe de WikiMasters : un catalogue philatélique (cote, tirage, année) est transformé en cartes à collectionner dont la **rareté est calculée à partir de ces données objectives**. Chaque carte possède une **fiche historique** documentée (80 à 200 mots, source, anecdote).
 

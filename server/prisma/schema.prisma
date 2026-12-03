@@ -1,4 +1,4 @@
-// Timbres Masters — schéma de données.
+// Philadex — schéma de données.
 // SQLite en dev ; pour PostgreSQL en prod, changer `provider` en "postgresql"
 // (les champs JSON sérialisés en String restent compatibles).
 

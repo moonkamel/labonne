@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 afterAll(() => prisma.$disconnect());
 
-describe('API Timbres Masters', () => {
+describe('API Philadex', () => {
   it('offre 500 pièces et 3 boosters à l’inscription', async () => {
     const res = await request(app).get('/api/auth/me').set(auth());
     expect(res.body.user.coins).toBe(500);

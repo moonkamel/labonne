@@ -1,6 +1,6 @@
 # Catalogue étendu — pipeline Wikimedia Commons
 
-Construit environ **1 000 fiches de timbres** pour Timbres Masters à partir de
+Construit environ **1 000 fiches de timbres** pour Philadex à partir de
 [Wikimedia Commons](https://commons.wikimedia.org), uniquement avec des images sous licence libre
 (domaine public, CC0, CC BY, CC BY-SA). Résultat : `server/prisma/data/catalog.json`, lu par le seed.
 

@@ -24,7 +24,7 @@ export function Layout() {
       <header className="sticky top-0 z-30 px-3 pt-3">
         <div className="panel flex items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
           <NavLink to="/" className="font-serif text-base font-black uppercase leading-none tracking-tight sm:text-lg">
-            Timbres <span className="text-gradient">Masters</span>
+            Phila<span className="text-gradient">dex</span>
           </NavLink>
           <nav className="hidden gap-1 sm:flex">
             {NAV.map((n) => (

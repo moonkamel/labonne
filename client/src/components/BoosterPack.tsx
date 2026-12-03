@@ -45,7 +45,7 @@ export function BoosterPack({ name, slug, large, part }: Props) {
       {large && <div className="absolute inset-x-3 top-[17%] border-t-2 border-dashed border-white/50" />}
 
       <span className={`relative mt-3 font-serif font-black uppercase leading-none tracking-wider text-white drop-shadow ${large ? 'text-[13px]' : 'text-[7px]'}`}>
-        Timbres <span style={{ color: s.c }}>Masters</span>
+        Phila<span style={{ color: s.c }}>dex</span>
       </span>
       <span
         className={`relative grid place-items-center rounded-full ${large ? 'h-28 w-28 text-6xl' : 'h-12 w-12 text-2xl'}`}

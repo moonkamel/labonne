@@ -1,1 +1,1 @@
-"""Catalogue étendu de Timbres Masters, constitué depuis Wikimedia Commons."""
+"""Catalogue étendu de Philadex, constitué depuis Wikimedia Commons."""

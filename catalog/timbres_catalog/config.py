@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 COMMONS = "https://commons.wikimedia.org"
-USER_AGENT = "TimbresMastersCatalogBuilder/0.1 (educational stamp-collecting game; https://github.com/moonkamel/labonne)"
+USER_AGENT = "PhiladexCatalogBuilder/0.1 (educational stamp-collecting game; https://github.com/moonkamel/labonne)"
 
 # Intervalle minimal entre deux requêtes (secondes). Commons tolère bien plus, on reste très en dessous.
 MIN_INTERVAL = 2.5
