@@ -72,7 +72,7 @@ export function BoosterOpening({ boosterName, cards, onClose, onInspect }: Props
                       {c.isNew && <span className="absolute left-1 top-1 z-10 rounded-full bg-stamp-red px-1.5 text-[10px] font-bold text-white">NOUVEAU</span>}
                       {c.isDuplicate && <span className="absolute left-1 top-1 z-10 rounded-full bg-ink px-1.5 text-[10px] font-bold text-paper">DOUBLON</span>}
                       {c.stamp.rarity === 'LEGENDARY' && <div className="shine pointer-events-none absolute inset-0 rounded-xl" />}
-                      <img src={c.stamp.imageUrl} alt="" className="mx-auto h-28" />
+                      <img src={c.stamp.imageUrl} alt="" className="mx-auto h-28 w-full object-contain" />
                       <p className="mt-1 line-clamp-2 font-serif text-xs leading-tight">{c.stamp.name}</p>
                       <div className="mt-auto flex items-center justify-between">
                         <RarityBadge rarity={c.stamp.rarity} />

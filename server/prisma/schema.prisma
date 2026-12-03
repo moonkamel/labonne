@@ -25,6 +25,10 @@ model Stamp {
   rarity     String
   imageUrl   String      @map("image_url")
   faceValue  String      @map("face_value")
+  /// Crédit de l'image réelle (auteur, licence, page source Wikimedia Commons)
+  imageAuthor  String?   @map("image_author")
+  imageLicense String?   @map("image_license")
+  imageSource  String?   @map("image_source")
   /// Couleur dominante (hex) de la vignette générée
   color      String
   history    String

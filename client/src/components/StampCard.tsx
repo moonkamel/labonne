@@ -28,7 +28,7 @@ export function StampCard({ stamp, count, locked, badge, selected, onClick, size
       } ${locked ? 'opacity-45 grayscale' : ''}`}
     >
       <div className="relative flex items-center justify-center p-2" style={{ background: `${stamp.color}14` }}>
-        <img src={stamp.imageUrl} alt="" loading="lazy" className={size === 'sm' ? 'h-24' : 'h-32 sm:h-36'} />
+        <img src={stamp.imageUrl} alt="" loading="lazy" className={`${size === 'sm' ? 'h-24' : 'h-32 sm:h-36'} w-full object-contain drop-shadow`} />
         {stamp.rarity === 'LEGENDARY' && !locked && <div className="shine pointer-events-none absolute inset-0" />}
         {count && count > 1 ? (
           <span className="absolute right-1.5 top-1.5 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-bold text-paper">×{count}</span>

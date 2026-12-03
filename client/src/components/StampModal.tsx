@@ -41,7 +41,7 @@ export function StampModal({ stamp, count, onClose }: Props) {
               <motion.img
                 src={stamp.imageUrl}
                 alt={stamp.name}
-                className={`h-52 rounded glow-${stamp.rarity}`}
+                className={`max-h-60 max-w-full rounded object-contain glow-${stamp.rarity}`}
                 initial={{ rotate: -6, scale: 0.9 }}
                 animate={{ rotate: 0, scale: 1 }}
               />
@@ -85,6 +85,14 @@ export function StampModal({ stamp, count, onClose }: Props) {
                     </aside>
                   )}
                   <p className="text-xs italic text-sepia">Source : {stamp.source}</p>
+                  {stamp.imageSource && (
+                    <p className="text-[11px] text-sepia">
+                      Image : {stamp.imageAuthor} ·{' '}
+                      <a href={stamp.imageSource} target="_blank" rel="noreferrer" className="underline">
+                        {stamp.imageLicense}, Wikimedia Commons
+                      </a>
+                    </p>
+                  )}
                 </div>
               ) : (
                 <dl className="grid grid-cols-2 gap-3 text-sm">

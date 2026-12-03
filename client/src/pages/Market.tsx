@@ -11,7 +11,7 @@ import { formatEur } from '../lib/rarity';
 function MiniStamp({ stamp, onClick }: { stamp: Stamp; onClick: () => void }) {
   return (
     <button onClick={onClick} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
-      <img src={stamp.imageUrl} alt={stamp.name} className={`h-20 rounded glow-${stamp.rarity}`} />
+      <img src={stamp.imageUrl} alt={stamp.name} className={`h-20 max-w-full rounded object-contain glow-${stamp.rarity}`} />
       <span className="line-clamp-2 font-serif text-[11px] leading-tight">{stamp.name}</span>
       <span className="flex items-center gap-1">
         <RarityBadge rarity={stamp.rarity} />

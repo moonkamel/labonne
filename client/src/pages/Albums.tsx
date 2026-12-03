@@ -76,7 +76,7 @@ export function AlbumsPage() {
                         onClick={() => has && setOpen(s)}
                         className={`flex aspect-[4/5] items-center justify-center rounded-lg border-2 border-dashed ${has ? `border-transparent glow-${s.rarity}` : 'border-ink/20'}`}
                       >
-                        {has ? <img src={s.imageUrl} alt={s.name} className="h-full" /> : <span className="text-xs text-ink/30">{s.year}</span>}
+                        {has ? <img src={s.imageUrl} alt={s.name} className="h-full w-full object-contain" /> : <span className="text-xs text-ink/30">{s.year}</span>}
                       </button>
                     );
                   })}

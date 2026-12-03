@@ -7,11 +7,16 @@ import collectionRoutes from './routes/collection';
 import duelRoutes from './routes/duels';
 import marketRoutes from './routes/market';
 import { errorHandler } from './lib/http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const IMAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'stamps');
 
 export function createApp() {
   const app = express();
   app.use(cors());
   app.use(express.json());
+  app.use('/api/images', express.static(IMAGES_DIR, { maxAge: '7d', fallthrough: false }));
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
   app.use('/api', stampRoutes);

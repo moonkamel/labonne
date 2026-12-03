@@ -135,7 +135,7 @@ function DuelSide({ stamp, label, from, winner }: { stamp: Stamp; label: string;
       transition={{ duration: 1.2, times: [0, 0.6, 1] }}
     >
       <p className="mb-1 w-full truncate text-xs uppercase tracking-wider opacity-70">{label}</p>
-      <img src={stamp.imageUrl} alt={stamp.name} className={`h-36 rounded glow-${stamp.rarity} ${winner ? '' : 'opacity-80'}`} />
+      <img src={stamp.imageUrl} alt={stamp.name} className={`h-36 max-w-full rounded object-contain glow-${stamp.rarity} ${winner ? '' : 'opacity-80'}`} />
       <p className="mt-2 line-clamp-2 font-serif text-xs">{stamp.name}</p>
       <p className="font-bold text-legendary">{formatEur(stamp.coteEur)}</p>
       <RarityBadge rarity={stamp.rarity} className="mt-1" />

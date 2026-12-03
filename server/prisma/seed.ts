@@ -9,6 +9,18 @@ import bcrypt from 'bcryptjs';
 import { allStamps, albums, boosters } from './data';
 import { computeRarity } from '../src/lib/rarity';
 import { seededRng, pick } from '../src/lib/random';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const IMAGES_DIR = join(here, '..', 'public', 'stamps');
+
+interface ImageCredit { file: string; author: string; license: string; source: string }
+function loadCredits(): Record<string, ImageCredit> {
+  const f = join(here, 'data', 'images.json');
+  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
+}
 
 export async function seed(prisma: PrismaClient, { log = true } = {}) {
   const albumIds = new Map<string, string>();
@@ -21,7 +33,10 @@ export async function seed(prisma: PrismaClient, { log = true } = {}) {
     albumIds.set(a.slug, row.id);
   }
 
+  const credits = loadCredits();
   for (const s of allStamps) {
+    const img = credits[s.slug];
+    const hasImage = img && existsSync(join(IMAGES_DIR, img.file));
     if (!s.history || !s.source) throw new Error(`Fiche historique manquante pour ${s.slug}`);
     const data = {
       name: s.name,
@@ -32,7 +47,11 @@ export async function seed(prisma: PrismaClient, { log = true } = {}) {
       tirage: s.tirage ?? null,
       coteEur: s.coteEur,
       rarity: computeRarity(s),
-      imageUrl: `/api/art/${s.slug}.svg`,
+      // Image réelle (Wikimedia Commons) si disponible, sinon vignette SVG générée.
+      imageUrl: hasImage ? `/api/images/${img.file}` : `/api/art/${s.slug}.svg`,
+      imageAuthor: hasImage ? img.author : null,
+      imageLicense: hasImage ? img.license : null,
+      imageSource: hasImage ? img.source : null,
       faceValue: s.faceValue,
       color: s.color,
       history: s.history,

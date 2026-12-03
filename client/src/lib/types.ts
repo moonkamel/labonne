@@ -14,6 +14,9 @@ export interface Stamp {
   imageUrl: string;
   faceValue: string;
   color: string;
+  imageAuthor?: string | null;
+  imageLicense?: string | null;
+  imageSource?: string | null;
   history: string;
   source: string;
   funFact: string | null;
