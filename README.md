@@ -65,7 +65,21 @@ Chaque timbre a : pays, année, dessinateur, procédé d'impression, tirage, cot
 
 > ⚠️ Les cotes et tirages sont des **ordres de grandeur plausibles** inspirés des catalogues (Yvert & Tellier, Stanley Gibbons, Scott, Michel…), pas des valeurs de référence. Les fiches historiques résument des faits établis ; faites-les relire par un philatéliste avant une mise en production.
 
-Les visuels ne dépendent d'aucune API externe : chaque timbre a une vignette dentelée générée en SVG par le serveur (`GET /api/art/:slug.svg`) à partir de sa couleur, de son pays, de sa valeur faciale et de son thème. On peut remplacer `image_url` par de vraies numérisations plus tard.
+### Visuels
+
+- **Vraies images** : la plupart des timbres utilisent une numérisation issue de **Wikimedia Commons**, stockée dans `server/public/stamps/` et servie par `GET /api/images/:fichier`. L'auteur, la licence et le lien vers la page source de chaque image sont dans `server/prisma/data/images.json` et s'affichent dans la fiche du timbre (onglet « Fiche technique »). Quand la numérisation exacte n'existe pas, on utilise un timbre de la même série (même dessin, autre valeur faciale).
+- **Repli SVG** : un timbre sans image Commons garde une vignette dentelée générée par le serveur (`GET /api/art/:slug.svg`).
+- ⚠️ Certains timbres récents (Gandon, Muller…) sont encore protégés par le droit d'auteur de leurs graveurs. Leur usage ici est éducatif ; pour une diffusion publique, vérifiez les droits ou retirez-les de `images.json`.
+
+### Interface « jeu de cartes »
+
+Chaque timbre est une carte à collectionner (`client/src/components/TradingCard.tsx`) :
+- cadre aux couleurs de la rareté ;
+- statistiques cote / tirage / année ;
+- numéro de collection `№ 001/070` ;
+- effet holographique sur les cartes Épiques et Légendaires.
+
+Les boosters s'ouvrent en retournant les cartes une par une. La collection affiche aussi les cartes manquantes, en silhouette.
 
 ### Rareté calculée
 
@@ -96,7 +110,8 @@ Répartition obtenue : 30 Communs, 15 Peu communs, 7 Rares, 8 Épiques, 10 Lége
 | POST | `/auth/register`, `/auth/login` | | Renvoie `{ token, user }` |
 | GET | `/auth/me` | ✔ | Joueur courant |
 | GET | `/stamps`, `/stamps/:id` | | Catalogue (filtres `country`, `rarity`, `album`, `theme`) |
-| GET | `/art/:slug.svg` | | Vignette générée |
+| GET | `/art/:slug.svg` | | Vignette générée (repli) |
+| GET | `/images/:fichier` | | Numérisation Wikimedia Commons |
 | GET | `/boosters` | | Boutique |
 | POST | `/boosters/:id/open` | ✔ | `{ useFree?: boolean }` → 5 cartes |
 | GET | `/collection` | ✔ | Timbres possédés, exemplaires, doublons |
