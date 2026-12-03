@@ -348,3 +348,8 @@ select, input { color-scheme: dark; }
 .price-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff;
   border: 4px solid var(--zone); box-shadow: 0 0 12px var(--zone); cursor: grab; }
 .price-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid var(--zone); box-shadow: 0 0 12px var(--zone); }
+
+/* Mur de timbres de la page de connexion */
+.wall-left { animation: wall 70s linear infinite; }
+.wall-right { animation: wall 70s linear infinite reverse; }
+@keyframes wall { from { transform: translateX(0); } to { transform: translateX(-50%); } }
