@@ -1,4 +1,4 @@
-import { animate, motion } from 'framer-motion';
+import { AnimatePresence, animate, motion } from 'framer-motion';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export function PageTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
@@ -46,14 +46,106 @@ export function Select({ label, value, onChange, options, allLabel = 'Tous' }: {
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[] }) {
+  const id = useId();
   return (
-    <div className="inline-flex rounded-full border border-line bg-panel p-1 text-sm font-bold" role="tablist">
+    <div className="inline-flex rounded-full border border-white/10 bg-white/5 p-1 text-sm font-bold" role="tablist">
       {options.map((o) => (
-        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={`rounded-full px-3 py-1 transition ${value === o.value ? 'bg-gradient-to-r from-gold to-[#ff9a3d] text-ink shadow-[0_0_14px_rgba(255,200,61,.45)]' : 'text-muted hover:text-white'}`}>
-          {o.label}
+        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={`relative rounded-full px-3.5 py-1 transition-colors ${value === o.value ? 'text-ink' : 'text-muted hover:text-white'}`}>
+          {value === o.value && <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-full bg-gradient-to-r from-gold to-[#ff9a3d] shadow-[0_0_14px_rgba(255,200,61,.45)]" transition={{ type: 'spring', damping: 22, stiffness: 320 }} />}
+          <span className="relative">{o.label}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Rangée de pastilles défilante (filtres), avec pastille active animée. */
+export function PillTabs<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; count?: number }[] }) {
+  const id = useId();
+  return (
+    <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist">
+      {options.map((o) => (
+        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${value === o.value ? 'text-white' : 'chip text-muted hover:text-white'}`}>
+          {value === o.value && <motion.span layoutId={`pill-${id}`} className="absolute inset-0 rounded-full bg-gradient-to-r from-neon-pink to-neon-violet shadow-[0_0_16px_rgba(255,61,154,.45)]" transition={{ type: 'spring', damping: 22, stiffness: 300 }} />}
+          <span className="relative">
+            {o.label}
+            {o.count != null && <span className="ml-1 opacity-70">{o.count.toLocaleString('fr-FR')}</span>}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Pastille d'avatar générée à partir du pseudo (robot pour les bots). */
+export function Avatar({ name, bot, size = 28 }: { name: string; bot?: boolean; size?: number }) {
+  let h = 0;
+  for (const ch of name) h = (h * 37 + ch.charCodeAt(0)) % 360;
+  return (
+    <span
+      className="grid shrink-0 place-items-center rounded-full font-black text-white shadow"
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `linear-gradient(135deg, hsl(${h} 85% 60%), hsl(${(h + 60) % 360} 80% 42%))` }}
+      title={bot ? `${name} (collectionneur virtuel)` : name}
+    >
+      {bot ? '🤖' : name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+export type ToastTone = 'success' | 'coins' | 'error' | 'info';
+export interface ToastMsg {
+  id: number;
+  text: ReactNode;
+  tone: ToastTone;
+}
+
+/** État d'une notification éphémère : `show(texte, ton)`. */
+export function useToast() {
+  const [toast, setToast] = useState<ToastMsg | null>(null);
+  const show = (text: ReactNode, tone: ToastTone = 'success') => setToast({ id: Date.now(), text, tone });
+  return { toast, show, clear: () => setToast(null) };
+}
+
+const TOAST_STYLE: Record<ToastTone, { icon: string; ring: string }> = {
+  success: { icon: '✅', ring: 'from-uncommon to-neon-cyan' },
+  coins: { icon: '🪙', ring: 'from-gold to-[#ff9a3d]' },
+  error: { icon: '⚠️', ring: 'from-stamp-red to-neon-pink' },
+  info: { icon: '📬', ring: 'from-neon-violet to-neon-cyan' },
+};
+
+/** Notification qui tombe du haut de l'écran puis disparaît. */
+export function Toast({ toast, onDone }: { toast: ToastMsg | null; onDone: () => void }) {
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => done.current(), 4200);
+    return () => clearTimeout(t);
+  }, [toast]);
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4">
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            role="status"
+            initial={{ y: -40, opacity: 0, scale: 0.9 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: -30, opacity: 0, scale: 0.95 }}
+            transition={{ type: 'spring', damping: 16 }}
+            className={`pointer-events-auto max-w-md rounded-2xl bg-gradient-to-r p-[2px] shadow-2xl ${TOAST_STYLE[toast.tone].ring}`}
+            onClick={onDone}
+          >
+            <div className="flex items-center gap-3 rounded-[14px] bg-[#140e30]/95 px-4 py-3 text-sm text-white backdrop-blur">
+              <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: [0, 1.4, 1], rotate: 0 }} transition={{ delay: 0.1 }} className="text-xl">
+                {TOAST_STYLE[toast.tone].icon}
+              </motion.span>
+              <span className="min-w-0">{toast.text}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
