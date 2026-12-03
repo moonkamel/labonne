@@ -19,6 +19,8 @@ interface Props {
   tilt?: boolean;
 }
 
+const SPARKLES: [number, number, number][] = [[8, 12, 0], [82, 8, 0.7], [90, 46, 1.4], [6, 60, 1.9], [48, 4, 1.1], [70, 88, 0.4], [20, 90, 1.6]];
+
 const WIDTH = { xs: 'w-[118px]', sm: 'w-[150px]', md: 'w-full', lg: 'w-[280px] sm:w-[300px]' };
 
 function compactInt(n: number | null): string {
@@ -124,6 +126,13 @@ export function TradingCard({ stamp, count, locked, badge, selected, onClick, si
       </div>
 
       {holo && <motion.div className="tcard-holo" style={{ backgroundPosition: holoPos }} />}
+      {!locked && stamp.rarity === 'LEGENDARY' && (
+        <div className="tcard-sparkles" aria-hidden>
+          {SPARKLES.map(([l, t, d], i) => (
+            <b key={i} style={{ left: `${l}%`, top: `${t}%`, animationDelay: `${d}s` }} />
+          ))}
+        </div>
+      )}
       {tilt && <motion.div className="pointer-events-none absolute inset-0 rounded-[inherit]" style={{ background: glare, mixBlendMode: 'overlay' }} />}
     </motion.button>
   );

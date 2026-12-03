@@ -14,3 +14,12 @@ export const formatEur = (n: number) =>
   n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: n < 10 ? 2 : 0 });
 
 export const formatInt = (n: number) => n.toLocaleString('fr-FR');
+
+/** Couleur « néon » de chaque rareté (halos, particules, rayons). */
+export const RARITY_GLOW: Record<Rarity, string> = {
+  COMMON: '#c3c8e6',
+  UNCOMMON: '#3ef59b',
+  RARE: '#3ba6ff',
+  EPIC: '#c15cff',
+  LEGENDARY: '#ffc83d',
+};

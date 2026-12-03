@@ -4,7 +4,7 @@ export function PageTitle({ title, subtitle, right }: { title: string; subtitle?
   return (
     <div className="mb-5 flex items-end justify-between gap-3">
       <div>
-        <h1 className="font-serif text-2xl font-bold text-white sm:text-3xl">{title}</h1>
+        <h1 className="font-serif text-2xl font-black tracking-tight text-white sm:text-3xl">{title}</h1>
         {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
       </div>
       {right}
@@ -13,7 +13,12 @@ export function PageTitle({ title, subtitle, right }: { title: string; subtitle?
 }
 
 export function Loading() {
-  return <p className="py-10 text-center text-muted">Chargement…</p>;
+  return (
+    <div className="flex justify-center py-12" role="status" aria-label="Chargement…">
+      <span className="h-10 w-10 animate-spin rounded-full border-4 border-white/10 border-t-neon-pink border-r-gold" />
+      <span className="sr-only">Chargement…</span>
+    </div>
+  );
 }
 
 export function ErrorBox({ message }: { message: string }) {
@@ -28,7 +33,7 @@ export function Select({ label, value, onChange, options, allLabel = 'Tous' }: {
   return (
     <label className="flex flex-col text-[10px] font-bold uppercase tracking-wider text-muted">
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 rounded-lg border border-line bg-panel px-2 py-1.5 text-sm font-normal normal-case tracking-normal text-white">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-sm font-normal normal-case tracking-normal text-white">
         <option value="">{allLabel}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -44,7 +49,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
   return (
     <div className="inline-flex rounded-full border border-line bg-panel p-1 text-sm font-bold" role="tablist">
       {options.map((o) => (
-        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={`rounded-full px-3 py-1 transition ${value === o.value ? 'bg-gold text-ink' : 'text-muted'}`}>
+        <button key={o.value} role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={`rounded-full px-3 py-1 transition ${value === o.value ? 'bg-gradient-to-r from-gold to-[#ff9a3d] text-ink shadow-[0_0_14px_rgba(255,200,61,.45)]' : 'text-muted hover:text-white'}`}>
           {o.label}
         </button>
       ))}
