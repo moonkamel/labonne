@@ -25,6 +25,20 @@
         "frameHeight": 306,
         "frames": 8,
         "cycle": 0.75
+      },
+      "front": {
+        "sheet": "images/ilan/walk_front.png",
+        "frameWidth": 111,
+        "frameHeight": 303,
+        "frames": 8,
+        "cycle": 0.45
+      },
+      "back": {
+        "sheet": "images/ilan/walk_back.png",
+        "frameWidth": 117,
+        "frameHeight": 302,
+        "frames": 8,
+        "cycle": 0.45
       }
     }
   },
