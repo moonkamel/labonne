@@ -12,7 +12,7 @@
     "textColor": "#e8e2d0",
     "width": 28,
     "height": 116,
-    "speed": 120,
+    "speed": 100,
     "sprites": {
       "front": "images/ilan/front.png",
       "side": "images/ilan/side.png",

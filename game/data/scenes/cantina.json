@@ -618,9 +618,9 @@
   },
   "scale": {
     "yFar": 182,
-    "sFar": 1.0,
+    "sFar": 1.1,
     "yNear": 330,
-    "sNear": 1.5
+    "sNear": 2.0
   },
   "spawn": [
     330,
@@ -645,8 +645,8 @@
       "textColor": "#c98a8a",
       "x": 200,
       "y": 154,
-      "w": 42,
-      "h": 112,
+      "w": 43,
+      "h": 116,
       "sprite": "images/homme_vey.png"
     }
   ],
