@@ -111,7 +111,7 @@
           130
         ]
       ],
-      "density": 0.4
+      "density": 40
     }
   ],
   "onEnter": [
@@ -608,6 +608,9 @@
                 "say": "Un ressort, fin comme un cheveu. Il chantait pour elle tous les soirs."
               },
               {
+                "say": "Sur le disque, une ligne gravée, de mon écriture : « Petite étoile, dors, dors ; étoile des docks, dors. »"
+              },
+              {
                 "give": "ressort_mobile"
               },
               {
@@ -721,6 +724,20 @@
       ]
     },
     {
+      "id": "phare",
+      "if": [
+        "lettres_lues"
+      ],
+      "solved": [
+        "signal_lina"
+      ],
+      "texts": [
+        "Dans ses lettres, Lina demande un signal. Le mien, pas celui de Maëlle.",
+        "Notre chanson : une étoile pour un éclat long, un dors pour un court. Les mots sont gravés sur le disque du mobile.",
+        "Utiliser la lampe de Maëlle, puis : long, court, court, long, court."
+      ]
+    },
+    {
       "id": "oiseau",
       "if": [
         "entre_chambre"
@@ -731,7 +748,7 @@
       "texts": [
         "L'oiseau de Lina est démonté depuis le Puits. Il lui manque un ressort.",
         "Le mobile jouait la berceuse. Il y a un ressort dans son boîtier.",
-        "Ouvrir le boîtier du mobile avec la clé de Gorrh, mettre le ressort dans l'oiseau, lire les lettres, puis donner l'oiseau à Maëlle."
+        "Ouvrir le boîtier du mobile avec la clé de Gorrh, mettre le ressort dans l'oiseau, lire les lettres, envoyer le signal de Lina, puis donner l'oiseau à Maëlle."
       ]
     }
   ]

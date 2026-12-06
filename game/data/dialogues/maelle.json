@@ -95,6 +95,49 @@
       ]
     },
     {
+      "id": "lettres",
+      "label": "Les lettres",
+      "if": [
+        "lettres_lues"
+      ],
+      "do": [
+        {
+          "say": "Elle t'écrit tous les mois."
+        },
+        {
+          "say": "« Toutes les quatre semaines. Par les Lanternes. »",
+          "by": "maelle"
+        },
+        {
+          "say": "Les Lanternes ?"
+        },
+        {
+          "say": "« Ceux qui l'ont emmenée. Ceux qui la gardent. »",
+          "by": "maelle"
+        }
+      ]
+    },
+    {
+      "id": "phare",
+      "label": "Le phare",
+      "if": [
+        "signal_lina"
+      ],
+      "do": [
+        {
+          "say": "Elle est au phare, c'est ça ?"
+        },
+        {
+          "say": "« Je ne te dirai pas où. »",
+          "by": "maelle"
+        },
+        {
+          "say": "« Elle te le dira elle-même. »",
+          "by": "maelle"
+        }
+      ]
+    },
+    {
       "id": "revoir",
       "label": "Plus tard",
       "end": true,

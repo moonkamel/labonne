@@ -224,9 +224,35 @@ test('walkthrough complet au doigt', async ({ page }) => {
   await lookItem('lettres');
   expect(await flag('lettres_lues')).toBe(true);
   await verb('sortie', 'use'); await settle();
+  // Le signal au phare : long, court, court, long, court.
+  await verb('lampe', 'use'); await settle();
+  expect((await state()).scene).toBe('lampe_signal');
+  for (const k of ['levier', 'volet', 'volet', 'levier', 'volet']) { await verb(k, 'use'); await settle(); }
+  expect(await flag('signal_lina')).toBe(true);
+  expect((await state()).scene).toBe('salon');
   await tap(...await item('oiseau_repare')); await tapHs('maelle'); // l'oiseau parle avec la voix d'Ilan
   await settle();
   expect(await flag('oiseau_entendu')).toBe(true);
+  expect((await state()).scene).toBe('clinique');
+
+  // Chapitre 4 : la clinique de la Dre Ferrant.
+  await tap(...await item('outil')); await tapHs('roue'); await settle();
+  await tap(...await item('bandage')); await tapHs('generateur'); await settle();
+  expect(await flag('courant')).toBe(true);
+  await verb('miroir', 'look'); await settle();
+  await verb('porte_bloc', 'use'); await settle();
+  expect(await flag('ferrant_sortie')).toBe(true);
+  await verb('porte_archives', 'use'); await settle();
+  expect((await state()).scene).toBe('archives');
+  await verb('ratelier', 'use'); await settle();
+  expect((await state()).scene).toBe('ratelier');
+  for (const [n, taps] of [[1, 2], [2, 3], [3, 3], [4, 0]] as const) {
+    for (let i = 0; i < taps; i++) { await verb(`berceau${n}`, 'use'); await settle(); }
+  }
+  await verb('levier', 'use'); await settle(); // les trois nuits du cœur
+  expect(await flag('coeur_vu')).toBe(true);
+  expect(await flag('abel_arrive')).toBe(true);
+  await verb('trappe', 'use'); await settle();
   expect((await state()).scene).toBe('fin');
   expect(await page.evaluate(() => window.__game.captionText())).toBe('À suivre');
   expect(errors).toEqual([]);

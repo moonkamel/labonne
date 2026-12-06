@@ -1,0 +1,105 @@
+{
+  "id": "ferrant",
+  "actor": "ferrant",
+  "greeting": [
+    {
+      "say": "« Posez vos questions. Vite. Les murs ont des oreilles, dans ce quartier. »",
+      "by": "ferrant"
+    }
+  ],
+  "topics": [
+    {
+      "id": "cicatrice",
+      "label": "Ma cicatrice",
+      "do": [
+        {
+          "say": "Vous m'avez opéré."
+        },
+        {
+          "say": "« Je vous ai pris ce que vous m'avez demandé de prendre. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Et un peu plus. L'oubli, ça ne se découpe pas proprement. Je suis désolée. »",
+          "by": "ferrant"
+        }
+      ]
+    },
+    {
+      "id": "lina",
+      "label": "Lina",
+      "do": [
+        {
+          "say": "Elle est vivante ?"
+        },
+        {
+          "say": "« Elle l'était l'hiver dernier. Elle est venue ici, une nuit, la main sur la poitrine. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Elle voulait savoir si son père se souvenait d'elle. Je n'ai pas su quoi lui répondre. »",
+          "by": "ferrant"
+        }
+      ]
+    },
+    {
+      "id": "cylindres",
+      "label": "Mes souvenirs",
+      "do": [
+        {
+          "say": "« Dans les archives. Quatre cylindres à votre nom. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Je n'ai jamais pu les jeter. On ne jette pas la seule preuve qu'un homme a été un bon père. »",
+          "by": "ferrant"
+        }
+      ]
+    },
+    {
+      "id": "courant",
+      "label": "La porte blindée",
+      "if": [
+        "!courant"
+      ],
+      "do": [
+        {
+          "say": "« Sans courant, la serrure est morte. Le groupe, au fond : la courroie a lâché l'hiver dernier. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Vous réparez bien les choses, il paraît. »",
+          "by": "ferrant"
+        }
+      ]
+    },
+    {
+      "id": "abel",
+      "label": "Abel Vasko",
+      "do": [
+        {
+          "say": "Un homme du Consortium me suit. Abel Vasko."
+        },
+        {
+          "say": "« Vasko… Il est venu ici il y a un mois. Il a regardé mes étagères très longtemps. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Il ne cherche pas Lina. Il cherche ce qu'elle a dans la poitrine. »",
+          "by": "ferrant"
+        }
+      ]
+    },
+    {
+      "id": "revoir",
+      "label": "Plus tard",
+      "end": true,
+      "do": [
+        {
+          "say": "« Ne traînez pas. »",
+          "by": "ferrant"
+        }
+      ]
+    }
+  ]
+}

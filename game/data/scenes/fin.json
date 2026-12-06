@@ -1,6 +1,6 @@
 {
   "id": "fin",
-  "name": "Fin du chapitre 3",
+  "name": "Fin du chapitre 4",
   "background": "#05070c",
   "shapes": [
     {
@@ -105,19 +105,23 @@
     {
       "do": [
         {
-          "say": "Je l'ai cachée. Et j'ai choisi de l'oublier.",
+          "say": "La glissade dure une éternité. Puis l'eau, froide, et le noir du collecteur.",
           "by": "narrateur"
         },
         {
-          "say": "Pendant sept ans, j'ai cherché la personne qui me l'avait prise. Je la croisais dans chaque miroir.",
+          "say": "Là-haut, une femme raconte une histoire à des hommes en gris. Elle gagne du temps. Pour moi. Pour Lina.",
           "by": "narrateur"
         },
         {
-          "say": "Sauf si elle t'appelle… Elle a appelé.",
+          "say": "Le cœur que j'ai construit s'use. Il me faut une pièce que seul le Consortium fabrique.",
           "by": "narrateur"
         },
         {
-          "say": "Fin du chapitre 3. Merci d'avoir joué.",
+          "say": "Alors j'irai la prendre. Dans la Couronne.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Fin du chapitre 4. Merci d'avoir joué.",
           "by": "narrateur"
         }
       ]

@@ -1,0 +1,919 @@
+{
+  "id": "ratelier",
+  "name": "Le râtelier",
+  "background": "#0a0806",
+  "image": "images/ratelier.jpg",
+  "shapes": [],
+  "walk": null,
+  "scale": {
+    "yFar": 0,
+    "sFar": 1,
+    "yNear": 336,
+    "sNear": 1
+  },
+  "spawn": [
+    320,
+    300
+  ],
+  "actors": [],
+  "props": [
+    {
+      "image": "images/props/etiquette_etoile.png",
+      "x": 97,
+      "y": 176,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl1==0"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_coeur.png",
+      "x": 97,
+      "y": 176,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl1==1"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_cartable.png",
+      "x": 97,
+      "y": 176,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl1==2"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_parapluie.png",
+      "x": 97,
+      "y": 176,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl1==3"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_etoile.png",
+      "x": 237,
+      "y": 180,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl2==0"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_coeur.png",
+      "x": 237,
+      "y": 180,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl2==1"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_cartable.png",
+      "x": 237,
+      "y": 180,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl2==2"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_parapluie.png",
+      "x": 237,
+      "y": 180,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl2==3"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_etoile.png",
+      "x": 378,
+      "y": 184,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl3==0"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_coeur.png",
+      "x": 378,
+      "y": 184,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl3==1"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_cartable.png",
+      "x": 378,
+      "y": 184,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl3==2"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_parapluie.png",
+      "x": 378,
+      "y": 184,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl3==3"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_etoile.png",
+      "x": 509,
+      "y": 187,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl4==0"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_coeur.png",
+      "x": 509,
+      "y": 187,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl4==1"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_cartable.png",
+      "x": 509,
+      "y": 187,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl4==2"
+      ]
+    },
+    {
+      "image": "images/props/etiquette_parapluie.png",
+      "x": 509,
+      "y": 187,
+      "w": 58,
+      "h": 58,
+      "if": [
+        "cyl4==3"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "glow",
+      "x": 76,
+      "y": 60,
+      "r": 40,
+      "color": "#80ff90",
+      "flicker": 0.05
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!coeur_vu"
+      ],
+      "do": [
+        {
+          "say": "Toucher un berceau change le cylindre qui y est posé. Le levier lance la lecture.",
+          "by": "narrateur"
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "cornet",
+      "name": "Cornet",
+      "polygon": [
+        [
+          380,
+          0
+        ],
+        [
+          610,
+          0
+        ],
+        [
+          610,
+          170
+        ],
+        [
+          380,
+          170
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le cornet du lecteur. C'est par là que mes souvenirs vont sortir."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Il faut d'abord tirer le levier."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "berceau1",
+      "name": "Berceau I",
+      "polygon": [
+        [
+          64,
+          168
+        ],
+        [
+          188,
+          168
+        ],
+        [
+          188,
+          262
+        ],
+        [
+          64,
+          262
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "cyl1==0"
+          ],
+          "do": [
+            {
+              "say": "Berceau I : une étoile filante sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==1"
+          ],
+          "do": [
+            {
+              "say": "Berceau I : un cœur à engrenages sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==2"
+          ],
+          "do": [
+            {
+              "say": "Berceau I : un cartable sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==3"
+          ],
+          "do": [
+            {
+              "say": "Berceau I : un parapluie sur l'étiquette."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "coeur_vu"
+          ],
+          "do": [
+            {
+              "say": "Je ne touche plus à rien. Ils sont dans le bon ordre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==0"
+          ],
+          "do": [
+            {
+              "set": "cyl1",
+              "value": 1
+            },
+            {
+              "say": "J'échange le cylindre. Un cœur à engrenages."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==1"
+          ],
+          "do": [
+            {
+              "set": "cyl1",
+              "value": 2
+            },
+            {
+              "say": "J'échange le cylindre. Un cartable."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==2"
+          ],
+          "do": [
+            {
+              "set": "cyl1",
+              "value": 3
+            },
+            {
+              "say": "J'échange le cylindre. Un parapluie."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==3"
+          ],
+          "do": [
+            {
+              "set": "cyl1",
+              "value": 0
+            },
+            {
+              "say": "J'échange le cylindre. Une étoile filante."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "berceau2",
+      "name": "Berceau II",
+      "polygon": [
+        [
+          204,
+          168
+        ],
+        [
+          328,
+          168
+        ],
+        [
+          328,
+          262
+        ],
+        [
+          204,
+          262
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "cyl2==0"
+          ],
+          "do": [
+            {
+              "say": "Berceau II : une étoile filante sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==1"
+          ],
+          "do": [
+            {
+              "say": "Berceau II : un cœur à engrenages sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==2"
+          ],
+          "do": [
+            {
+              "say": "Berceau II : un cartable sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==3"
+          ],
+          "do": [
+            {
+              "say": "Berceau II : un parapluie sur l'étiquette."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "coeur_vu"
+          ],
+          "do": [
+            {
+              "say": "Je ne touche plus à rien. Ils sont dans le bon ordre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==0"
+          ],
+          "do": [
+            {
+              "set": "cyl2",
+              "value": 1
+            },
+            {
+              "say": "J'échange le cylindre. Un cœur à engrenages."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==1"
+          ],
+          "do": [
+            {
+              "set": "cyl2",
+              "value": 2
+            },
+            {
+              "say": "J'échange le cylindre. Un cartable."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==2"
+          ],
+          "do": [
+            {
+              "set": "cyl2",
+              "value": 3
+            },
+            {
+              "say": "J'échange le cylindre. Un parapluie."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl2==3"
+          ],
+          "do": [
+            {
+              "set": "cyl2",
+              "value": 0
+            },
+            {
+              "say": "J'échange le cylindre. Une étoile filante."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "berceau3",
+      "name": "Berceau III",
+      "polygon": [
+        [
+          345,
+          168
+        ],
+        [
+          469,
+          168
+        ],
+        [
+          469,
+          262
+        ],
+        [
+          345,
+          262
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "cyl3==0"
+          ],
+          "do": [
+            {
+              "say": "Berceau III : une étoile filante sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==1"
+          ],
+          "do": [
+            {
+              "say": "Berceau III : un cœur à engrenages sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==2"
+          ],
+          "do": [
+            {
+              "say": "Berceau III : un cartable sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==3"
+          ],
+          "do": [
+            {
+              "say": "Berceau III : un parapluie sur l'étiquette."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "coeur_vu"
+          ],
+          "do": [
+            {
+              "say": "Je ne touche plus à rien. Ils sont dans le bon ordre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==0"
+          ],
+          "do": [
+            {
+              "set": "cyl3",
+              "value": 1
+            },
+            {
+              "say": "J'échange le cylindre. Un cœur à engrenages."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==1"
+          ],
+          "do": [
+            {
+              "set": "cyl3",
+              "value": 2
+            },
+            {
+              "say": "J'échange le cylindre. Un cartable."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==2"
+          ],
+          "do": [
+            {
+              "set": "cyl3",
+              "value": 3
+            },
+            {
+              "say": "J'échange le cylindre. Un parapluie."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl3==3"
+          ],
+          "do": [
+            {
+              "set": "cyl3",
+              "value": 0
+            },
+            {
+              "say": "J'échange le cylindre. Une étoile filante."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "berceau4",
+      "name": "Berceau IV",
+      "polygon": [
+        [
+          476,
+          168
+        ],
+        [
+          600,
+          168
+        ],
+        [
+          600,
+          262
+        ],
+        [
+          476,
+          262
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "cyl4==0"
+          ],
+          "do": [
+            {
+              "say": "Berceau IV : une étoile filante sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==1"
+          ],
+          "do": [
+            {
+              "say": "Berceau IV : un cœur à engrenages sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==2"
+          ],
+          "do": [
+            {
+              "say": "Berceau IV : un cartable sur l'étiquette."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==3"
+          ],
+          "do": [
+            {
+              "say": "Berceau IV : un parapluie sur l'étiquette."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "coeur_vu"
+          ],
+          "do": [
+            {
+              "say": "Je ne touche plus à rien. Ils sont dans le bon ordre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==0"
+          ],
+          "do": [
+            {
+              "set": "cyl4",
+              "value": 1
+            },
+            {
+              "say": "J'échange le cylindre. Un cœur à engrenages."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==1"
+          ],
+          "do": [
+            {
+              "set": "cyl4",
+              "value": 2
+            },
+            {
+              "say": "J'échange le cylindre. Un cartable."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==2"
+          ],
+          "do": [
+            {
+              "set": "cyl4",
+              "value": 3
+            },
+            {
+              "say": "J'échange le cylindre. Un parapluie."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl4==3"
+          ],
+          "do": [
+            {
+              "set": "cyl4",
+              "value": 0
+            },
+            {
+              "say": "J'échange le cylindre. Une étoile filante."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "levier",
+      "name": "Levier de lecture",
+      "polygon": [
+        [
+          232,
+          10
+        ],
+        [
+          335,
+          10
+        ],
+        [
+          335,
+          150
+        ],
+        [
+          232,
+          150
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le levier de lecture. Il lit les quatre berceaux, de I à IV."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "coeur_vu"
+          ],
+          "do": [
+            {
+              "say": "Le rouleau est lu. Il n'y a plus rien à entendre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cyl1==2",
+            "cyl2==0",
+            "cyl3==1",
+            "cyl4==3"
+          ],
+          "do": [
+            {
+              "say": "Je tire le levier. Le lecteur ronronne, le cornet se met à respirer."
+            },
+            {
+              "cutscene": "flash_coeur"
+            },
+            {
+              "set": "coeur_vu"
+            },
+            {
+              "goto": "archives"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Je tire le levier. Le cornet grésille. Des images, dans le désordre…"
+            },
+            {
+              "say": "Maëlle qui signe un papier. Un homme en gris qui prend la main de Lina. Maëlle qui détourne les yeux."
+            },
+            {
+              "say": "Non. Ça ne colle pas. Le lecteur coud les souvenirs dans l'ordre où on les pose. Mauvais ordre, mauvaise histoire."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reculer",
+      "name": "Reculer",
+      "polygon": [
+        [
+          0,
+          290
+        ],
+        [
+          640,
+          290
+        ],
+        [
+          640,
+          336
+        ],
+        [
+          0,
+          336
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Les archives, derrière moi."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "archives"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "ordre",
+      "solved": [
+        "coeur_vu"
+      ],
+      "texts": [
+        "Quatre cylindres à mon nom sur le râtelier, et le lecteur les lit dans l'ordre où on les pose.",
+        "Le cahier sur le tabouret dit dans quel ordre ils ont été enregistrés. Les étiquettes ont des dessins.",
+        "Dans l'ordre : le cartable (l'école), l'étoile filante (la chute), le cœur (les trois nuits), le parapluie (le départ). Puis tirer le levier."
+      ]
+    },
+    {
+      "id": "fuite",
+      "if": [
+        "abel_arrive"
+      ],
+      "solved": [
+        "fuite"
+      ],
+      "texts": [
+        "Abel est là-haut. Ferrant m'a montré une sortie.",
+        "Elle a parlé du linge.",
+        "Utiliser la trappe à linge, dans le coin des archives."
+      ]
+    }
+  ]
+}

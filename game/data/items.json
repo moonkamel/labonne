@@ -331,6 +331,9 @@
               "say": "« Dis-lui que je chante encore notre chanson. Même si lui chantait faux. »"
             },
             {
+              "say": "« Ton signal, maman, je le connais par cœur. Mais si papa se souvient un jour, qu'il m'envoie le sien : notre chanson. Une étoile pour un éclat long, un dors pour un court. »"
+            },
+            {
               "set": "lettres_lues"
             },
             {
@@ -368,6 +371,21 @@
             },
             {
               "say": "Mais je n'ose pas le remonter seul."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bandage",
+      "name": "Bandage de caoutchouc",
+      "color": "#2a2a2a",
+      "icon": "images/items/bandage.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le bandage de la roue, fendu. Assez long pour faire une courroie."
             }
           ]
         }

@@ -1,0 +1,958 @@
+{
+  "id": "clinique",
+  "name": "La clinique",
+  "background": "#07090c",
+  "image": "images/clinique.jpg",
+  "shapes": [],
+  "walk": {
+    "polygon": [
+      [
+        150,
+        180
+      ],
+      [
+        440,
+        180
+      ],
+      [
+        470,
+        215
+      ],
+      [
+        570,
+        232
+      ],
+      [
+        570,
+        336
+      ],
+      [
+        60,
+        336
+      ],
+      [
+        60,
+        305
+      ],
+      [
+        105,
+        300
+      ],
+      [
+        140,
+        250
+      ]
+    ],
+    "holes": []
+  },
+  "scale": {
+    "yFar": 180,
+    "sFar": 0.8,
+    "yNear": 336,
+    "sNear": 1.45
+  },
+  "spawn": [
+    300,
+    320
+  ],
+  "actors": [
+    {
+      "id": "ferrant",
+      "name": "Dre Ferrant",
+      "color": "#4a4438",
+      "textColor": "#e9dcc0",
+      "sprite": "images/ferrant.png",
+      "x": 300,
+      "y": 200,
+      "w": 51,
+      "h": 102,
+      "if": [
+        "ferrant_sortie"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "glow",
+      "x": 286,
+      "y": 22,
+      "r": 26,
+      "color": "#ffb060",
+      "flicker": 0.15
+    },
+    {
+      "type": "glow",
+      "x": 405,
+      "y": 108,
+      "r": 9,
+      "color": "#80ffb0",
+      "flicker": 0.05,
+      "if": [
+        "courant"
+      ]
+    },
+    {
+      "type": "blink",
+      "x": 405,
+      "y": 108,
+      "r": 3,
+      "color": "#ff5040",
+      "period": 1400,
+      "duty": 0.3,
+      "if": [
+        "!courant"
+      ]
+    },
+    {
+      "type": "glow",
+      "x": 530,
+      "y": 150,
+      "r": 40,
+      "color": "#ffd080",
+      "flicker": 0.25,
+      "if": [
+        "courant"
+      ]
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!arrive_clinique"
+      ],
+      "do": [
+        {
+          "set": "arrive_clinique"
+        },
+        {
+          "say": "La rue des Fondeurs. La clinique de la Dre Ferrant, fermée depuis des années. La grille n'était même pas verrouillée.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Ça sent la rouille, l'éther et la pluie."
+        },
+        {
+          "say": "Quelque part derrière ces portes, on a gardé tout ce que j'ai oublié."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "rideau",
+      "name": "Paravent",
+      "polygon": [
+        [
+          580,
+          58
+        ],
+        [
+          640,
+          58
+        ],
+        [
+          640,
+          310
+        ],
+        [
+          580,
+          310
+        ]
+      ],
+      "approach": [
+        560,
+        300
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un paravent d'hôpital. Derrière, un lit de camp, une couverture pliée au carré."
+            },
+            {
+              "say": "Quelqu'un dort encore ici."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je ne fouille pas le lit de quelqu'un qui se cache."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptoir",
+      "name": "Comptoir",
+      "polygon": [
+        [
+          0,
+          135
+        ],
+        [
+          140,
+          135
+        ],
+        [
+          140,
+          245
+        ],
+        [
+          0,
+          245
+        ]
+      ],
+      "approach": [
+        160,
+        245
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "L'accueil. Un téléphone, des dossiers moisis, un pot à crayons."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Le téléphone est mort depuis longtemps. Personne n'appelle plus ici."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "registre",
+      "name": "Registre",
+      "polygon": [
+        [
+          40,
+          138
+        ],
+        [
+          122,
+          138
+        ],
+        [
+          122,
+          168
+        ],
+        [
+          40,
+          168
+        ]
+      ],
+      "approach": [
+        160,
+        245
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le registre des entrées. Dernière ligne, il y a sept ans :"
+            },
+            {
+              "say": "« I. S. — effacement partiel. Quatre cylindres. Archives. »"
+            },
+            {
+              "say": "I. S. Ilan Sorr. On m'a effacé, et on l'a écrit dans un cahier."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je n'ai pas envie de le relire."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "toilettes",
+      "name": "Toilettes",
+      "polygon": [
+        [
+          108,
+          36
+        ],
+        [
+          192,
+          36
+        ],
+        [
+          192,
+          180
+        ],
+        [
+          108,
+          180
+        ]
+      ],
+      "approach": [
+        178,
+        190
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Les toilettes. Un lavabo, un miroir étoilé de fissures."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "L'eau ne coule plus."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "miroir",
+      "name": "Miroir",
+      "polygon": [
+        [
+          126,
+          58
+        ],
+        [
+          156,
+          58
+        ],
+        [
+          156,
+          112
+        ],
+        [
+          126,
+          112
+        ]
+      ],
+      "approach": [
+        178,
+        190
+      ],
+      "look": [
+        {
+          "if": [
+            "cicatrice_vue"
+          ],
+          "do": [
+            {
+              "say": "Un homme fatigué. Il a une cicatrice, et maintenant il sait que quelqu'un la lui a faite."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Je tourne la tête devant le plus grand morceau de miroir."
+            },
+            {
+              "say": "Derrière l'oreille, la cicatrice. Je ne l'avais jamais regardée de près."
+            },
+            {
+              "say": "Des points minuscules, en croix, serrés. Du travail de chirurgien. Pas de mécano."
+            },
+            {
+              "set": "cicatrice_vue"
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "cicatrice_vue"
+          ],
+          "do": [
+            {
+              "say": "Je l'ai assez vue."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Je tourne la tête devant le plus grand morceau de miroir."
+            },
+            {
+              "say": "Derrière l'oreille, la cicatrice. Des points minuscules, en croix, serrés. Du travail de chirurgien."
+            },
+            {
+              "set": "cicatrice_vue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "porte_bloc",
+      "name": "Porte du bloc",
+      "polygon": [
+        [
+          222,
+          36
+        ],
+        [
+          332,
+          36
+        ],
+        [
+          332,
+          173
+        ],
+        [
+          222,
+          173
+        ]
+      ],
+      "approach": [
+        280,
+        190
+      ],
+      "look": [
+        {
+          "if": [
+            "ferrant_sortie"
+          ],
+          "do": [
+            {
+              "say": "Le bloc. Elle en est sortie pour moi."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le bloc opératoire. Une lueur de lanterne bouge derrière les hublots."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "ferrant_sortie"
+          ],
+          "do": [
+            {
+              "say": "Je n'ai rien à faire au bloc. Plus maintenant."
+            }
+          ]
+        },
+        {
+          "if": [
+            "cicatrice_vue"
+          ],
+          "do": [
+            {
+              "say": "Docteur Ferrant. Derrière mon oreille droite, il y a des points en croix. Serrés. Personne ne coud plus comme ça."
+            },
+            {
+              "say": "Une voix, derrière la porte : « … »",
+              "by": "narrateur"
+            },
+            {
+              "say": "La porte s'entrouvre. Une lanterne, d'abord. Puis une femme aux cheveux gris, qui me regarde comme on regarde un fantôme.",
+              "by": "narrateur"
+            },
+            {
+              "set": "ferrant_sortie"
+            },
+            {
+              "say": "« Le point de Ferrant. Je ne l'ai fait qu'à un seul patient. »",
+              "by": "ferrant"
+            },
+            {
+              "say": "« Bonsoir, Ilan. Vous n'auriez jamais dû revenir. »",
+              "by": "ferrant"
+            }
+          ]
+        },
+        {
+          "if": [
+            "voix_entendue"
+          ],
+          "do": [
+            {
+              "say": "Une voix, derrière la porte : « Encore vous. Je vous ai dit de prouver qui vous êtes. »",
+              "by": "narrateur"
+            },
+            {
+              "say": "Une voix, derrière la porte : « Ma signature, monsieur. Je ne signe pas à l'encre. »",
+              "by": "narrateur"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Il y a quelqu'un ?"
+            },
+            {
+              "say": "Une voix, derrière la porte : « N'approchez pas. J'ai un scalpel et beaucoup d'expérience. »",
+              "by": "narrateur"
+            },
+            {
+              "say": "Je m'appelle Ilan Sorr. Je cherche la Dre Ferrant."
+            },
+            {
+              "say": "Une voix, derrière la porte : « Tout le monde peut dire qu'il s'appelle Ilan Sorr. »",
+              "by": "narrateur"
+            },
+            {
+              "say": "Une voix, derrière la porte : « Si vous êtes vraiment lui, vous portez ma signature. Et je ne signe pas à l'encre. »",
+              "by": "narrateur"
+            },
+            {
+              "set": "voix_entendue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "porte_archives",
+      "name": "Porte blindée",
+      "polygon": [
+        [
+          364,
+          48
+        ],
+        [
+          420,
+          48
+        ],
+        [
+          420,
+          180
+        ],
+        [
+          364,
+          180
+        ]
+      ],
+      "approach": [
+        395,
+        190
+      ],
+      "look": [
+        {
+          "if": [
+            "courant"
+          ],
+          "do": [
+            {
+              "say": "Une porte blindée. Le cadran est allumé : il attend un code."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Une porte blindée, « ARCHIVES » peint au pochoir. Le cadran du verrou est éteint."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "archives_ouvertes"
+          ],
+          "do": [
+            {
+              "goto": "archives"
+            }
+          ]
+        },
+        {
+          "if": [
+            "courant",
+            "ferrant_sortie"
+          ],
+          "do": [
+            {
+              "say": "La Dre Ferrant passe devant moi et tape six chiffres sans regarder.",
+              "by": "narrateur"
+            },
+            {
+              "say": "« La date de naissance de ma fille. Personne ne l'a jamais devinée. Personne ne sait que j'en ai eu une. »",
+              "by": "ferrant"
+            },
+            {
+              "say": "La porte soupire et s'ouvre."
+            },
+            {
+              "set": "archives_ouvertes"
+            },
+            {
+              "goto": "archives"
+            }
+          ]
+        },
+        {
+          "if": [
+            "courant"
+          ],
+          "do": [
+            {
+              "say": "Le cadran attend un code. Je pourrais essayer des chiffres jusqu'à demain."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le cadran est mort. Pas de courant, pas de serrure."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "generateur",
+      "name": "Groupe électrogène",
+      "polygon": [
+        [
+          470,
+          98
+        ],
+        [
+          580,
+          98
+        ],
+        [
+          580,
+          220
+        ],
+        [
+          470,
+          220
+        ]
+      ],
+      "approach": [
+        520,
+        238
+      ],
+      "look": [
+        {
+          "if": [
+            "courant"
+          ],
+          "do": [
+            {
+              "say": "Le groupe ronronne. Je l'aime bien, ce vieux."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Un groupe électrogène des chantiers. Le moteur a l'air sain."
+            },
+            {
+              "say": "Mais la courroie a cassé net : elle pend, en deux morceaux."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "courant"
+          ],
+          "do": [
+            {
+              "say": "Je n'y touche plus. Il tourne."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Sans courroie, le moteur tourne dans le vide. Il me faut une bande de caoutchouc, bien solide."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "bandage": [
+          {
+            "do": [
+              {
+                "say": "Je tends le bandage entre les deux poulies. Un nœud de marin, un tour de clé."
+              },
+              {
+                "take": "bandage"
+              },
+              {
+                "say": "Le groupe tousse, crache, puis tourne. Les lampes s'allument une à une."
+              },
+              {
+                "set": "courant"
+              },
+              {
+                "say": "Au fond du hall, le cadran de la porte blindée clignote. Vert."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fauteuil",
+      "name": "Fauteuil roulant",
+      "polygon": [
+        [
+          0,
+          190
+        ],
+        [
+          98,
+          190
+        ],
+        [
+          98,
+          300
+        ],
+        [
+          0,
+          300
+        ]
+      ],
+      "approach": [
+        118,
+        300
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un fauteuil roulant rouillé. Il a perdu une roue."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Il ne roulera plus. Je n'ai pas besoin d'un fauteuil. Pas encore."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roue",
+      "name": "Roue tombée",
+      "if": [
+        "!bandage_pris"
+      ],
+      "polygon": [
+        [
+          98,
+          248
+        ],
+        [
+          150,
+          248
+        ],
+        [
+          150,
+          284
+        ],
+        [
+          98,
+          284
+        ]
+      ],
+      "approach": [
+        150,
+        292
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La roue du fauteuil, avec son bandage de caoutchouc plein. Épais, à peine usé."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Le caoutchouc est collé à la jante. Il me faudrait de quoi le couper."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "outil": [
+          {
+            "do": [
+              {
+                "say": "La lame de la clé de Gorrh. Je fends le bandage, je le décolle de la jante."
+              },
+              {
+                "give": "bandage"
+              },
+              {
+                "set": "bandage_pris"
+              },
+              {
+                "say": "Une bande de caoutchouc, longue comme mon bras."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fenetre",
+      "name": "Soupirail",
+      "polygon": [
+        [
+          480,
+          0
+        ],
+        [
+          590,
+          0
+        ],
+        [
+          590,
+          40
+        ],
+        [
+          480,
+          40
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La lune du cycle, à travers les barreaux. Abel aussi doit la voir."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Trop haut, et trop de barreaux."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ferrant",
+      "name": "Dre Ferrant",
+      "if": [
+        "ferrant_sortie"
+      ],
+      "polygon": [
+        [
+          276,
+          98
+        ],
+        [
+          324,
+          98
+        ],
+        [
+          324,
+          200
+        ],
+        [
+          276,
+          200
+        ]
+      ],
+      "approach": [
+        330,
+        215
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La Dre Aube Ferrant. Une blouse tachée, des bottes de docker, une lanterne."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "ferrant"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "porte",
+      "solved": [
+        "ferrant_sortie"
+      ],
+      "texts": [
+        "Quelqu'un se cache derrière la porte du bloc. Elle ne m'ouvrira pas sur parole.",
+        "« Vous portez ma signature. » Pas une signature à l'encre.",
+        "Regarder dans le miroir des toilettes (la cicatrice derrière l'oreille), puis parler à la porte du bloc."
+      ]
+    },
+    {
+      "id": "courant",
+      "solved": [
+        "courant"
+      ],
+      "texts": [
+        "La porte des archives est morte : pas de courant.",
+        "Le groupe électrogène a perdu sa courroie. Il faut une bande de caoutchouc bien solide.",
+        "Découper le bandage de la roue tombée avec la clé de Gorrh, puis le monter sur le groupe."
+      ]
+    },
+    {
+      "id": "archives",
+      "if": [
+        "ferrant_sortie",
+        "courant"
+      ],
+      "solved": [
+        "entre_archives"
+      ],
+      "texts": [
+        "Le courant revient, la Dre Ferrant est sortie.",
+        "La porte des archives attend un code. Elle le connaît.",
+        "Toucher la porte des archives."
+      ]
+    }
+  ]
+}

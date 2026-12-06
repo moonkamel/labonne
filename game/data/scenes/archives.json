@@ -1,0 +1,578 @@
+{
+  "id": "archives",
+  "name": "Les archives",
+  "background": "#080a06",
+  "image": "images/archives.jpg",
+  "shapes": [],
+  "walk": {
+    "polygon": [
+      [
+        320,
+        212
+      ],
+      [
+        470,
+        222
+      ],
+      [
+        555,
+        248
+      ],
+      [
+        560,
+        336
+      ],
+      [
+        300,
+        336
+      ],
+      [
+        312,
+        290
+      ]
+    ],
+    "holes": []
+  },
+  "scale": {
+    "yFar": 212,
+    "sFar": 1.3,
+    "yNear": 336,
+    "sNear": 1.75
+  },
+  "spawn": [
+    420,
+    300
+  ],
+  "actors": [
+    {
+      "id": "ferrant",
+      "name": "Dre Ferrant",
+      "color": "#4a4438",
+      "textColor": "#e9dcc0",
+      "sprite": "images/ferrant.png",
+      "x": 592,
+      "y": 332,
+      "w": 98,
+      "h": 196,
+      "if": [
+        "ferrant_sortie"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "glow",
+      "x": 292,
+      "y": 30,
+      "r": 36,
+      "color": "#80ff90",
+      "flicker": 0.05
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "coeur_vu",
+        "!abel_arrive"
+      ],
+      "do": [
+        {
+          "set": "abel_arrive"
+        },
+        {
+          "say": "Le tic-tac. Je l'entends encore."
+        },
+        {
+          "say": "« Trois nuits. Vous n'avez pas dormi trois nuits. Moi non plus. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Le ressort d'échappement était taillé pour huit ans. Vous le saviez : c'est vous qui l'aviez calculé. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "Huit ans… Elle a quinze ans. Seize."
+        },
+        {
+          "say": "« Il s'use, Ilan. Elle a peut-être un an. Peut-être moins. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "Au-dessus de nos têtes, une porte claque. Des pas. Beaucoup de pas.",
+          "by": "narrateur"
+        },
+        {
+          "say": "« Abel. Il vous a suivi jusqu'ici. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« La trappe à linge descend jusqu'au collecteur du dock. Partez. Je vais leur ouvrir. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "Venez avec moi."
+        },
+        {
+          "say": "« Quelqu'un doit leur raconter une histoire. J'en connais de très bonnes. »",
+          "by": "ferrant"
+        }
+      ]
+    },
+    {
+      "if": [
+        "!entre_archives"
+      ],
+      "do": [
+        {
+          "set": "entre_archives"
+        },
+        {
+          "say": "Des cylindres par centaines. Des vies entières, rangées par noms, sous une lampe verte."
+        },
+        {
+          "say": "« Les vôtres sont sur le râtelier, au mur. Quatre. »",
+          "by": "ferrant"
+        },
+        {
+          "say": "« Je les ai sortis la semaine où un homme a commencé à poser des questions sur vous. Et je ne sais plus dans quel ordre je les ai remis. »",
+          "by": "ferrant"
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "etageres",
+      "name": "Étagères",
+      "polygon": [
+        [
+          0,
+          0
+        ],
+        [
+          225,
+          0
+        ],
+        [
+          225,
+          290
+        ],
+        [
+          0,
+          290
+        ]
+      ],
+      "approach": [
+        320,
+        300
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Des noms, des dates. « Hollis, deux cylindres. » « Varga, un. » Des gens des docks qui ont voulu oublier quelque chose."
+            },
+            {
+              "say": "Ou qu'on a payés pour ça."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Ce ne sont pas les miens. Ce ne sont pas mes affaires."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "etageres_d",
+      "name": "Étagères",
+      "polygon": [
+        [
+          565,
+          0
+        ],
+        [
+          640,
+          0
+        ],
+        [
+          640,
+          240
+        ],
+        [
+          565,
+          240
+        ]
+      ],
+      "approach": [
+        540,
+        260
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un cylindre porte un œil dessiné sur l'étiquette. Je préfère ne pas savoir."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Non."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lecteur",
+      "name": "Lecteur de mémoire",
+      "polygon": [
+        [
+          240,
+          30
+        ],
+        [
+          405,
+          30
+        ],
+        [
+          405,
+          140
+        ],
+        [
+          240,
+          140
+        ]
+      ],
+      "approach": [
+        340,
+        225
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un lecteur de mémoire. Le même modèle que ceux du Consortium, en plus vieux, en plus beau."
+            },
+            {
+              "say": "Il lit les cylindres posés sur le râtelier, au mur, et les rejoue dans le cornet."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "ratelier"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ratelier",
+      "name": "Râtelier",
+      "polygon": [
+        [
+          427,
+          30
+        ],
+        [
+          557,
+          30
+        ],
+        [
+          557,
+          110
+        ],
+        [
+          427,
+          110
+        ]
+      ],
+      "approach": [
+        470,
+        228
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Quatre berceaux de laiton, numérotés de I à IV. Mes quatre cylindres."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "ratelier"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cahier",
+      "name": "Cahier",
+      "polygon": [
+        [
+          205,
+          165
+        ],
+        [
+          305,
+          165
+        ],
+        [
+          305,
+          218
+        ],
+        [
+          205,
+          218
+        ]
+      ],
+      "approach": [
+        325,
+        240
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le cahier de la Dre Ferrant. Page « Sorr, I. », quatre lignes, dans l'ordre de l'enregistrement :"
+            },
+            {
+              "say": "« I. Le matin de la dictée. La cour de l'école. »"
+            },
+            {
+              "say": "« II. Elle tombe. Il dit toujours : comme une étoile. »"
+            },
+            {
+              "say": "« III. Trois nuits. Le tic-tac. »"
+            },
+            {
+              "say": "« IV. Le dernier soir. Il pleuvait sur le dock. »"
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je le laisse ouvert à la bonne page."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trappe",
+      "name": "Trappe à linge",
+      "polygon": [
+        [
+          470,
+          130
+        ],
+        [
+          547,
+          130
+        ],
+        [
+          547,
+          238
+        ],
+        [
+          470,
+          238
+        ]
+      ],
+      "approach": [
+        500,
+        250
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Une trappe à linge. Le conduit descend loin, il sent l'eau du dock."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "abel_arrive"
+          ],
+          "do": [
+            {
+              "say": "Je regarde la Dre Ferrant une dernière fois. Elle a déjà le dos tourné, la lanterne levée vers l'escalier."
+            },
+            {
+              "say": "« Allez la chercher. »",
+              "by": "ferrant"
+            },
+            {
+              "say": "Je me laisse glisser dans le noir."
+            },
+            {
+              "set": "fuite"
+            },
+            {
+              "goto": "fin"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Ça descend loin. Je n'ai rien à faire en bas. Pas encore."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "name": "Le hall",
+      "polygon": [
+        [
+          240,
+          290
+        ],
+        [
+          300,
+          290
+        ],
+        [
+          300,
+          336
+        ],
+        [
+          240,
+          336
+        ]
+      ],
+      "approach": [
+        310,
+        320
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "L'escalier remonte vers le hall."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "abel_arrive"
+          ],
+          "do": [
+            {
+              "say": "Abel est là-haut. Non."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "goto": "clinique"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ferrant",
+      "name": "Dre Ferrant",
+      "if": [
+        "ferrant_sortie"
+      ],
+      "polygon": [
+        [
+          560,
+          160
+        ],
+        [
+          640,
+          160
+        ],
+        [
+          640,
+          330
+        ],
+        [
+          560,
+          330
+        ]
+      ],
+      "approach": [
+        540,
+        300
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Elle regarde les étagères comme on regarde des tombes."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "ferrant"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "ordre",
+      "solved": [
+        "coeur_vu"
+      ],
+      "texts": [
+        "Quatre cylindres à mon nom sur le râtelier, et le lecteur les lit dans l'ordre où on les pose.",
+        "Le cahier sur le tabouret dit dans quel ordre ils ont été enregistrés. Les étiquettes ont des dessins.",
+        "Dans l'ordre : le cartable (l'école), l'étoile filante (la chute), le cœur (les trois nuits), le parapluie (le départ). Puis tirer le levier."
+      ]
+    },
+    {
+      "id": "fuite",
+      "if": [
+        "abel_arrive"
+      ],
+      "solved": [
+        "fuite"
+      ],
+      "texts": [
+        "Abel est là-haut. Ferrant m'a montré une sortie.",
+        "Elle a parlé du linge.",
+        "Utiliser la trappe à linge, dans le coin des archives."
+      ]
+    }
+  ]
+}

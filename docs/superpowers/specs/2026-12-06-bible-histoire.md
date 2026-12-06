@@ -65,7 +65,7 @@ Chaque chapitre est un lieu en forme d'escape game (plusieurs pistes qui converg
 - **Milieu du jeu.** Ilan remet le ressort dans l'oiseau. L'oiseau chante, puis parle avec **la voix d'Ilan**, celle d'il y a sept ans : « Si tu entends ça, c'est que tu as tout oublié. C'est moi qui l'ai fait partir. Et c'est moi qui ai choisi de t'oublier. Ne cherche pas. … Sauf si elle t'appelle. »
 - Tout bascule : le chercheur est celui qui a caché.
 
-**4. La clinique de la Dre Ferrant.** La clinique est abandonnée ; il faut reconstituer les archives de souvenirs. Grand souvenir : les trois nuits du cœur, la petite Lina sur l'établi, la peur, la berceuse chantée pour tenir.
+**4. La clinique de la Dre Ferrant** (fait). La clinique est abandonnée ; il faut reconstituer les archives de souvenirs. Grand souvenir : les trois nuits du cœur, la petite Lina sur l'établi, la peur, la berceuse chantée pour tenir.
 - Ilan apprend que le cœur s'use.
 - Abel arrive. Ferrant se livre pour couvrir la fuite d'Ilan (une perte, l'enjeu monte).
 

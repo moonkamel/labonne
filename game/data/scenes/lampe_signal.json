@@ -1,0 +1,479 @@
+{
+  "id": "lampe_signal",
+  "name": "La lampe de Maëlle",
+  "background": "#06080c",
+  "image": "images/lampe_signal.jpg",
+  "shapes": [],
+  "walk": null,
+  "scale": {
+    "yFar": 0,
+    "sFar": 1,
+    "yNear": 336,
+    "sNear": 1
+  },
+  "spawn": [
+    320,
+    300
+  ],
+  "actors": [],
+  "ambient": [
+    {
+      "type": "rain",
+      "polygon": [
+        [
+          248,
+          0
+        ],
+        [
+          625,
+          0
+        ],
+        [
+          625,
+          250
+        ],
+        [
+          248,
+          250
+        ]
+      ],
+      "density": 50
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!signal_lina"
+      ],
+      "do": [
+        {
+          "set": "eclats",
+          "value": 0
+        },
+        {
+          "say": "Le volet, d'un coup sec : un éclat court. Le levier qui le tient ouvert : un éclat long."
+        },
+        {
+          "say": "Notre chanson. Une étoile pour un long, un dors pour un court."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "fenetre",
+      "name": "Le phare",
+      "polygon": [
+        [
+          350,
+          0
+        ],
+        [
+          625,
+          0
+        ],
+        [
+          625,
+          250
+        ],
+        [
+          350,
+          250
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "signal_lina"
+          ],
+          "do": [
+            {
+              "say": "Le phare s'est tu. Mais elle sait."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le phare, de l'autre côté de la coupole. Il balaie la mer, toujours au même rythme."
+            },
+            {
+              "say": "Quelqu'un, là-bas, attend un signal."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Trop loin. Il faut que la lumière y aille pour moi."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tasse",
+      "name": "Tasse",
+      "polygon": [
+        [
+          232,
+          214
+        ],
+        [
+          336,
+          214
+        ],
+        [
+          336,
+          282
+        ],
+        [
+          232,
+          282
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La tasse de Maëlle. Le café a refroidi depuis longtemps."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Pas maintenant."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "volet",
+      "name": "Volet : éclat court",
+      "polygon": [
+        [
+          80,
+          70
+        ],
+        [
+          258,
+          70
+        ],
+        [
+          258,
+          210
+        ],
+        [
+          80,
+          210
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le volet de la lampe. D'un coup sec, il s'ouvre et se referme : un éclat court."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "signal_lina"
+          ],
+          "do": [
+            {
+              "say": "Elle a répondu. Je n'ose rien renvoyer."
+            }
+          ]
+        },
+        {
+          "if": [
+            "eclats==1"
+          ],
+          "do": [
+            {
+              "say": "Court."
+            },
+            {
+              "set": "eclats",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "if": [
+            "eclats==2"
+          ],
+          "do": [
+            {
+              "say": "Court."
+            },
+            {
+              "set": "eclats",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "if": [
+            "eclats==4"
+          ],
+          "do": [
+            {
+              "say": "Court."
+            },
+            {
+              "set": "eclats",
+              "value": 5
+            },
+            {
+              "say": "Petite étoile, dors, dors ; étoile des docks, dors."
+            },
+            {
+              "say": "J'attends. La pluie. Rien."
+            },
+            {
+              "say": "Puis, au bout de la coupole, le phare s'allume. Long, court, court, long, court."
+            },
+            {
+              "say": "Notre chanson. Elle me la renvoie."
+            },
+            {
+              "set": "signal_lina"
+            },
+            {
+              "say": "Derrière moi, Maëlle a posé la main sur sa bouche."
+            },
+            {
+              "goto": "salon"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Non… Ce n'est pas notre chanson. Je referme le volet, je recommence."
+            },
+            {
+              "set": "eclats",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "levier",
+      "name": "Levier : éclat long",
+      "polygon": [
+        [
+          205,
+          248
+        ],
+        [
+          272,
+          248
+        ],
+        [
+          272,
+          300
+        ],
+        [
+          205,
+          300
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le levier tient le volet ouvert le temps qu'on veut : un éclat long."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "signal_lina"
+          ],
+          "do": [
+            {
+              "say": "Elle a répondu. Je n'ose rien renvoyer."
+            }
+          ]
+        },
+        {
+          "if": [
+            "eclats==0"
+          ],
+          "do": [
+            {
+              "say": "Long."
+            },
+            {
+              "set": "eclats",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "if": [
+            "eclats==3"
+          ],
+          "do": [
+            {
+              "say": "Long."
+            },
+            {
+              "set": "eclats",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Non… Ce n'est pas notre chanson. Je referme le volet, je recommence."
+            },
+            {
+              "set": "eclats",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reculer",
+      "name": "Reculer",
+      "polygon": [
+        [
+          380,
+          290
+        ],
+        [
+          640,
+          290
+        ],
+        [
+          640,
+          336
+        ],
+        [
+          380,
+          336
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le salon, derrière moi."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "salon"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "carnet",
+      "solved": [
+        "carnet"
+      ],
+      "texts": [
+        "Maëlle ne me répondra pas. Pas avec des mots.",
+        "Un geste d'avant. Ce qu'on faisait chaque soir, tous les deux.",
+        "Faire du café à la cafetière, puis poser une tasse devant Maëlle."
+      ]
+    },
+    {
+      "id": "lampe",
+      "if": [
+        "carnet"
+      ],
+      "solved": [
+        "signal"
+      ],
+      "texts": [
+        "Sa lampe grésille, et Maëlle n'arrête pas de regarder l'horloge.",
+        "Elle me laisse approcher, maintenant. Le fil de la lampe est abîmé.",
+        "Utiliser la clé de Gorrh sur la lampe."
+      ]
+    },
+    {
+      "id": "mobile",
+      "if": [
+        "entre_chambre"
+      ],
+      "solved": [
+        "etoile_prise"
+      ],
+      "texts": [
+        "Dans la chambre, l'étoile du milieu du mobile a un pas de vis. Mais le mobile est trop haut.",
+        "Il me faut quelque chose de solide pour monter. Pas la chaise fendue du bureau.",
+        "Prendre la chaise de Lina au salon pendant que Maëlle est à sa lampe, la poser sous le mobile, puis prendre l'étoile."
+      ]
+    },
+    {
+      "id": "tiroir",
+      "if": [
+        "etoile_prise"
+      ],
+      "solved": [
+        "tiroir_ouvert"
+      ],
+      "texts": [
+        "Une étoile qui se dévisse… Drôle d'étoile.",
+        "Regarde bien sa pointe du bas.",
+        "Utiliser l'étoile-clé sur le tiroir du bureau."
+      ]
+    },
+    {
+      "id": "phare",
+      "if": [
+        "lettres_lues"
+      ],
+      "solved": [
+        "signal_lina"
+      ],
+      "texts": [
+        "Dans ses lettres, Lina demande un signal. Le mien, pas celui de Maëlle.",
+        "Notre chanson : une étoile pour un éclat long, un dors pour un court. Les mots sont gravés sur le disque du mobile.",
+        "Utiliser la lampe de Maëlle, puis : long, court, court, long, court."
+      ]
+    },
+    {
+      "id": "oiseau",
+      "if": [
+        "entre_chambre"
+      ],
+      "solved": [
+        "oiseau_entendu"
+      ],
+      "texts": [
+        "L'oiseau de Lina est démonté depuis le Puits. Il lui manque un ressort.",
+        "Le mobile jouait la berceuse. Il y a un ressort dans son boîtier.",
+        "Ouvrir le boîtier du mobile avec la clé de Gorrh, mettre le ressort dans l'oiseau, lire les lettres, envoyer le signal de Lina, puis donner l'oiseau à Maëlle."
+      ]
+    }
+  ]
+}

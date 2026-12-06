@@ -17,7 +17,9 @@ Elle ne parle pas. Elle répond par écrit sur un carnet (répliques `by: maelle
    - Lettres pas lues : elle le repousse, et écrit « Le tiroir d'abord. »
    - Lettres lues : elle le remonte elle-même ; elle savait.
    - Cinématique `flash_oiseau` : l'oiseau chante la berceuse, puis la voix d'Ilan, enregistrée il y a sept ans : « Si tu entends ça, c'est que tu as tout oublié. C'est moi qui l'ai fait partir. Et c'est moi qui ai choisi de t'oublier. Ne cherche pas… Sauf si elle t'appelle. »
-   - Fin du chapitre.
+   - Lettres lues, mais signal pas encore envoyé : « Pas encore. » « Elle t'a demandé quelque chose. Fais-le d'abord. »
+   - Après l'oiseau, Maëlle écrit le nom de la Dre Aube Ferrant et l'adresse de la clinique : on enchaîne sur le chapitre 4.
+5. **Le signal au phare** (ajouté). Dans ses lettres, Lina demande à son père de lui envoyer *son* signal : « notre chanson. Une étoile pour un éclat long, un dors pour un court. » La ligne de la berceuse est gravée sur le disque du boîtier à musique du mobile : « Petite étoile, dors, dors ; étoile des docks, dors. » → long, court, court, long, court. Lampe réparée et lettres lues : Maëlle tend la lampe à Ilan (gros plan `lampe_signal`, sans marche : le **levier** fait un éclat long, le **volet** un éclat court, flag numérique `eclats`, une erreur remet à zéro). Le phare répond par la même séquence (flag `signal_lina`).
 
 ## Médias
 - Deux décors, un personnage (Maëlle assise de dos, sans animation d'attente : elle respire), la chaise en image posée (`props`), le tiroir ouvert en image posée.
@@ -25,4 +27,4 @@ Elle ne parle pas. Elle répond par écrit sur un carnet (répliques `by: maelle
 - La cinématique : l'oiseau sur la table dans la lumière de la lampe, la voix d'Ilan (« Laurent ») passée dans un filtre de vieil enregistrement, la berceuse fredonnée (`fredonne.mp3`).
 
 ## Aide (trois niveaux par piste)
-`carnet`, `lampe`, `mobile`, `tiroir`, `oiseau`.
+`carnet`, `lampe`, `mobile`, `tiroir`, `phare`, `oiseau`.

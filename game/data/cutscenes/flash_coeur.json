@@ -1,0 +1,114 @@
+{
+  "id": "flash_coeur",
+  "speakers": {
+    "ilan": {
+      "name": "Ilan, il y a huit ans",
+      "color": "#d9c7a0"
+    },
+    "lina": {
+      "name": "Lina, 8 ans",
+      "color": "#f0c8a0"
+    },
+    "ferrant": {
+      "name": "Dre Ferrant",
+      "color": "#e9dcc0"
+    }
+  },
+  "shots": [
+    {
+      "image": "images/flash/coeur_bloc.jpg",
+      "duration": 11000,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeIn": 1400,
+      "fadeOut": 1600,
+      "camera": {
+        "from": {
+          "zoom": 1.05,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "to": {
+          "zoom": 1.4,
+          "x": 0.3,
+          "y": 0.6
+        }
+      }
+    },
+    {
+      "image": "images/flash/coeur_aube.jpg",
+      "duration": 13500,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeIn": 1600,
+      "fadeOut": 2400,
+      "camera": {
+        "from": {
+          "zoom": 1.1,
+          "x": 0.45,
+          "y": 0.45
+        },
+        "to": {
+          "zoom": 1.45,
+          "x": 0.35,
+          "y": 0.35
+        }
+      }
+    }
+  ],
+  "cues": [
+    {
+      "at": 300,
+      "sound": "audio/flash/tictac.mp3",
+      "volume": 0.5,
+      "loop": true
+    },
+    {
+      "at": 1800,
+      "say": {
+        "by": "ilan",
+        "text": "Première nuit. Son cœur s'arrête deux fois.",
+        "dur": 3000
+      }
+    },
+    {
+      "at": 5200,
+      "say": {
+        "by": "ferrant",
+        "text": "Ce que vous me demandez n'existe pas, Sorr.",
+        "dur": 2800
+      }
+    },
+    {
+      "at": 8200,
+      "say": {
+        "by": "ilan",
+        "text": "Alors je vais l'inventer.",
+        "dur": 2400
+      }
+    },
+    {
+      "at": 12800,
+      "say": {
+        "by": "lina",
+        "text": "Papa… ça fait tic-tac. Comme ton horloge.",
+        "dur": 4300,
+        "audio": "audio/flash/lina_tictac.mp3"
+      }
+    },
+    {
+      "at": 17600,
+      "say": {
+        "by": "ilan",
+        "text": "Petite étoile des docks… dors, dors… la lune veille… dors.",
+        "dur": 6200,
+        "audio": "audio/flash/berceuse_nuit.mp3"
+      }
+    },
+    {
+      "at": 22500,
+      "stop": "audio/flash/tictac.mp3",
+      "fade": 2000
+    }
+  ]
+}

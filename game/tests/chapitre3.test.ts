@@ -59,11 +59,20 @@ describe("chapitre 3 : l'appartement", () => {
     expect(says(resolveItemOnHotspot('oiseau_repare', hs('salon', 'maelle'), s, content))).toContain('Le tiroir d\'abord');
     s = apply(s, resolveLookItem('lettres', s, content));
     expect(s.flags.lettres_lues).toBe(true);
+    // Lina a demandé un signal : l'oiseau attend.
+    expect(says(resolveItemOnHotspot('oiseau_repare', hs('salon', 'maelle'), s, content))).toContain('Pas encore');
+    s = use(s, 'lampe'); expect(s.scene).toBe('lampe_signal');
+    s = enter(s);
+    // Une erreur remet la séquence à zéro.
+    s = use(s, 'levier'); s = use(s, 'levier'); expect(s.flags.eclats).toBe(0);
+    for (const k of ['levier', 'volet', 'volet', 'levier', 'volet']) s = use(s, k);
+    expect(s.flags.signal_lina).toBe(true);
+    expect(s.scene).toBe('salon');
     const fx = resolveItemOnHotspot('oiseau_repare', hs('salon', 'maelle'), s, content);
     expect(fx).toContainEqual({ cutscene: 'flash_oiseau' });
     s = apply(s, fx);
     expect(s.flags.oiseau_entendu).toBe(true);
-    expect(s.scene).toBe('fin');
+    expect(s.scene).toBe('clinique');
   });
 
   test("Maëlle ne parle jamais : toutes ses répliques sont écrites", () => {
