@@ -16,6 +16,7 @@ export function validateContent(c: GameContent): string[] {
       if ('give' in e && !items.has(e.give)) errors.push(`${where}: objet inconnu « ${e.give} »`);
       if ('take' in e && !items.has(e.take)) errors.push(`${where}: objet inconnu « ${e.take} »`);
       if ('goto' in e && !c.scenes[e.goto]) errors.push(`${where}: scène inconnue « ${e.goto} »`);
+      if ('cutscene' in e && !c.cutscenes?.[e.cutscene]) errors.push(`${where}: cinématique inconnue « ${e.cutscene} »`);
       if ('dialogue' in e && !c.dialogues[e.dialogue]) errors.push(`${where}: dialogue inconnu « ${e.dialogue} »`);
       if ('say' in e && e.by && e.by !== 'player' && e.by !== NARRATOR && !actors.has(e.by)) {
         errors.push(`${where}: locuteur inconnu « ${e.by} »`);
@@ -57,6 +58,12 @@ export function validateContent(c: GameContent): string[] {
     (s.occluders ?? []).forEach((o, i) => {
       if (o.polygon.length < 3) errors.push(`scène ${s.id}: premier plan ${i} < 3 points`);
     });
+    for (const h of s.hints ?? []) {
+      checkConds(`scène ${s.id} aide ${h.id} si`, h.if);
+      checkConds(`scène ${s.id} aide ${h.id} résolue`, h.solved);
+      if (h.texts.length !== 3) errors.push(`scène ${s.id} aide ${h.id}: il faut trois textes`);
+    }
+    for (const a of s.actors) checkConds(`scène ${s.id} acteur ${a.id}`, a.if);
     for (const a of s.actors) (a.alt ?? []).forEach((p, i) => checkConds(`scène ${s.id} acteur ${a.id} position ${i}`, p.if));
     (s.ambient ?? []).forEach((a, i) => {
       const w = `scène ${s.id} ambiance ${i} (${a.type})`;

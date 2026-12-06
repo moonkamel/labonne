@@ -4,6 +4,8 @@ import { newGame, applyStateEffect, type GameState } from '../src/engine/state';
 import { resolveHotspot, resolveItemOnHotspot, resolveItemOnItem, resolveLookItem, visibleHotspots } from '../src/engine/interactions';
 import { validateContent } from '../src/engine/validate';
 import type { Effect } from '../src/engine/types';
+import { evalConds, pickReaction } from '../src/engine/conditions';
+import { nextHint } from '../src/engine/hints';
 
 const cantina = content.scenes.cantina;
 const hs = (id: string) => {
@@ -14,6 +16,32 @@ const hs = (id: string) => {
 const apply = (s: GameState, effects: Effect[]) => effects.reduce((acc, e) => applyStateEffect(e, acc), s);
 const hasGoto = (effects: Effect[], scene: string) => effects.some((e) => 'goto' in e && e.goto === scene);
 const count = (s: GameState, item: string) => s.inventory.filter((i) => i === item).length;
+const topic = (d: string, t: string) => {
+  const x = content.dialogues[d].topics.find((k) => k.id === t);
+  if (!x) throw new Error(`sujet ${d}.${t}`);
+  return x.do;
+};
+/** New game after the arrival narration (onEnter). */
+const arrive = () => {
+  const s = newGame(content.game, content.scenes);
+  return apply(s, pickReaction(cantina.onEnter, s)?.do ?? []);
+};
+const solvedUpToPanel = () => {
+  let s = apply(arrive(), topic('nessa', 'lina'));
+  s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
+  s = apply(s, resolveItemOnHotspot('jeton', hs('gorrh'), s, content));
+  s = apply(s, resolveItemOnHotspot('outil', hs('jukebox'), s, content));
+  s = apply(s, resolveHotspot('look', hs('jukebox'), s, content));
+  s = apply(s, resolveItemOnItem('outil', 'cellule', s, content));
+  return apply(s, resolveItemOnHotspot('cellule_recablee', hs('panneau'), s, content));
+};
+const solvedToEnd = () => {
+  let s = solvedUpToPanel();
+  s = apply(s, resolveItemOnItem('oiseau', 'outil', s, content));
+  s = apply(s, resolveItemOnHotspot('outil', hs('gorrh'), s, content));
+  s = apply(s, resolveItemOnItem('ressort', 'boite', s, content));
+  return apply(s, resolveItemOnHotspot('boite_reparee', hs('nessa'), s, content));
+};
 
 describe('content', () => {
   test('is valid', () => {
@@ -44,60 +72,106 @@ describe('content', () => {
     for (const it of content.items) expect(resolveLookItem(it.id, s, content).length).toBeGreaterThan(0);
   });
 
-  test('full walkthrough opens the service door', () => {
-    let s = newGame(content.game, content.scenes);
+  test('soluce complète : de l\'arrivée à la boîte ouverte', () => {
+    let s = arrive();
+    expect(s.inventory).toEqual(['oiseau']);
     let fx = resolveHotspot('use', hs('porte_service'), s, content);
     expect(hasGoto(fx, 'fin')).toBe(false);
 
-    s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
-    expect(count(s, 'jeton')).toBe(1);
-    s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
-    expect(count(s, 'jeton')).toBe(1);
+    // Nessa confie la boîte.
+    s = apply(s, topic('nessa', 'lina'));
+    expect(s.inventory).toContain('boite');
+    expect(s.flags.nessa_parle).toBe(true);
 
+    // Piste A : jeton → clé → cellule → panneau → Gorrh aveugle le guetteur.
+    s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
+    expect(count(s, 'jeton')).toBe(1);
+    s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
+    expect(count(s, 'jeton')).toBe(1);
     s = apply(s, resolveItemOnHotspot('jeton', hs('gorrh'), s, content));
     expect(s.inventory).toContain('outil');
     expect(s.inventory).not.toContain('jeton');
-    s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
-    expect(count(s, 'jeton')).toBe(0);
-
-    s = apply(s, resolveItemOnHotspot('outil', hs('jukebox'), s, content));
-    expect(count(s, 'cellule')).toBe(1);
     s = apply(s, resolveItemOnHotspot('outil', hs('jukebox'), s, content));
     expect(count(s, 'cellule')).toBe(1);
 
-    s = apply(s, resolveItemOnHotspot('cellule', hs('panneau'), s, content));
-    expect(s.flags.panneau_repare).toBeFalsy();
-    expect(s.inventory).toContain('cellule');
+    // Piste B : la carte des titres déclenche le souvenir et donne le code.
+    fx = resolveHotspot('look', hs('jukebox'), s, content);
+    expect(fx).toContainEqual({ cutscene: 'flash_lina_1' });
+    s = apply(s, fx);
+    expect(s.flags.code_connu).toBe(true);
 
     s = apply(s, resolveItemOnItem('outil', 'cellule', s, content));
     expect(s.inventory).toContain('cellule_recablee');
-    expect(s.inventory).toContain('outil');
-    expect(s.inventory).not.toContain('cellule');
-
     s = apply(s, resolveItemOnHotspot('cellule_recablee', hs('panneau'), s, content));
     expect(s.flags.panneau_repare).toBe(true);
-    expect(s.inventory).not.toContain('cellule_recablee');
-
-    // Dross surveille encore : la porte reste inutilisable.
-    fx = resolveHotspot('use', hs('porte_service'), s, content);
-    expect(hasGoto(fx, 'fin')).toBe(false);
-
-    // Rendre la clé à Gorrh : il offre un verre à Dross.
     s = apply(s, resolveItemOnHotspot('outil', hs('gorrh'), s, content));
-    expect(s.flags.dross_occupe).toBe(true);
-    expect(s.inventory).not.toContain('outil');
+    expect(s.flags.guetteur_aveugle).toBe(true);
 
+    // Piste C : le ressort de l'oiseau répare la serrure.
+    s = apply(s, resolveItemOnItem('oiseau', 'outil', s, content));
+    expect(s.inventory).toEqual(expect.arrayContaining(['ressort', 'oiseau_demonte']));
+    expect(s.inventory).not.toContain('oiseau');
+    s = apply(s, resolveItemOnItem('ressort', 'boite', s, content));
+    expect(s.inventory).toContain('boite_reparee');
+    expect(s.inventory).not.toContain('boite');
+
+    // Dénouement.
+    s = apply(s, resolveItemOnHotspot('boite_reparee', hs('nessa'), s, content));
+    expect(s.flags.boite_ouverte).toBe(true);
+    expect(s.inventory).toEqual(expect.arrayContaining(['photo_lina', 'ticket']));
+    expect(visibleHotspots(cantina, s).map((h) => h.id)).not.toContain('nessa');
     fx = resolveHotspot('use', hs('porte_service'), s, content);
     expect(hasGoto(fx, 'fin')).toBe(true);
   });
 
-  test('giving the key back before the panel is fixed does not distract Dross', () => {
-    let s = newGame(content.game, content.scenes);
+  test('rendre la clé avant d\'avoir pris le ressort ne bloque pas la partie', () => {
+    let s = solvedUpToPanel();
+    s = apply(s, resolveItemOnHotspot('outil', hs('gorrh'), s, content));
+    expect(s.flags.guetteur_aveugle).toBe(true);
+    expect(s.inventory).toContain('outil'); // Gorrh la laisse tant que l'oiseau n'est pas démonté
+    s = apply(s, resolveItemOnItem('oiseau', 'outil', s, content));
+    expect(s.inventory).toContain('ressort');
+  });
+
+  test('rendre la clé avant de réparer le panneau ne distrait pas le guetteur', () => {
+    let s = apply(arrive(), topic('nessa', 'lina'));
     s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
     s = apply(s, resolveItemOnHotspot('jeton', hs('gorrh'), s, content));
     s = apply(s, resolveItemOnHotspot('outil', hs('gorrh'), s, content));
-    expect(s.flags.dross_occupe).toBeFalsy();
+    expect(s.flags.guetteur_aveugle).toBeFalsy();
     expect(s.inventory).toContain('outil');
+  });
+
+  test('boîte réparée sous les yeux du guetteur : refus sans perte', () => {
+    let s = apply(arrive(), topic('nessa', 'lina'));
+    s = { ...s, flags: { ...s.flags, code_connu: true }, inventory: [...s.inventory.filter((i) => i !== 'boite'), 'boite_reparee'] };
+    const after = apply(s, resolveItemOnHotspot('boite_reparee', hs('nessa'), s, content));
+    expect(after.flags.boite_ouverte).toBeFalsy();
+    expect(after.inventory).toContain('boite_reparee');
+  });
+
+  test('boîte sans le code : refus sans perte', () => {
+    let s = apply(arrive(), topic('nessa', 'lina'));
+    s = { ...s, flags: { ...s.flags, guetteur_aveugle: true }, inventory: [...s.inventory.filter((i) => i !== 'boite'), 'boite_reparee'] };
+    const after = apply(s, resolveItemOnHotspot('boite_reparee', hs('nessa'), s, content));
+    expect(after.flags.boite_ouverte).toBeFalsy();
+    expect(after.inventory).toContain('boite_reparee');
+  });
+
+  test('aucun texte ne parle de pouvoir, de Vey ou de dette', () => {
+    const text = JSON.stringify([content.items, content.combos, content.scenes, content.dialogues, content.cutscenes, content.game]);
+    expect(text.match(/Vey|dette|pouvoir|Kerran|crépite|Dross/gi)).toBeNull();
+  });
+
+  test("chaque piste d'aide finit par être résolue par la soluce", () => {
+    const hints = cantina.hints ?? [];
+    expect(hints.length).toBeGreaterThanOrEqual(3);
+    for (const h of hints) expect(h.texts).toHaveLength(3);
+    const end = solvedToEnd();
+    const unsolved = hints.filter((h) => h.solved.length && !evalConds(h.solved, end)).map((h) => h.id);
+    expect(unsolved).toEqual([]);
+    // L'aide commence par la première piste dès l'arrivée.
+    expect(nextHint(hints, arrive(), {})?.id).toBe(hints[0].id);
   });
 
   test('unplanned item use gives the generic line and keeps the item', () => {
@@ -148,6 +222,12 @@ describe('cinématiques', () => {
 
   test('a new game starts with the intro', () => {
     expect(content.game.intro && content.cutscenes?.[content.game.intro]).toBeTruthy();
+  });
+
+  test('validation détecte une cinématique inconnue dans un effet', () => {
+    const broken = structuredClone(content);
+    broken.scenes.cantina.hotspots[0].look.unshift({ do: [{ cutscene: 'inconnue' }] });
+    expect(validateContent(broken).join()).toContain('inconnue');
   });
 
   test('validation detects an unknown intro', () => {

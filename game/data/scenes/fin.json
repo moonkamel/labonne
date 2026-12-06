@@ -105,7 +105,11 @@
     {
       "do": [
         {
-          "say": "Les docks. La pluie. Et quelque part dans l'ombre, quelqu'un qui sait déjà ce que je suis.",
+          "say": "Les docks. La pluie. Quelque part, un cargo partira à l'aube.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Lina sera peut-être à bord.",
           "by": "narrateur"
         },
         {
@@ -115,5 +119,5 @@
       ]
     }
   ],
-  "caption": "Fin de la démo"
+  "caption": "À suivre"
 }

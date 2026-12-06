@@ -58,7 +58,7 @@ test('loads without errors and starts a new game', async ({ page }) => {
   const { state } = await open(page, errors);
   const s = await state();
   expect(s.scene).toBe('cantina');
-  expect(s.inventory).toEqual([]);
+  expect(s.inventory).toEqual(['oiseau']); // l'oiseau de Lina, depuis l'arrivée
   expect(errors).toEqual([]);
 });
 
@@ -88,6 +88,9 @@ test('a corrupted save still starts the game', async ({ page }) => {
 test('walkthrough complet au doigt', async ({ page }) => {
   const errors: string[] = [];
   const { tap, settle, untilChoices, state, verb, tapHs } = await open(page, errors);
+  const inv = async () => (await state()).inventory;
+  /** Row i of a list of n dialogue topics (same layout as DialogueBox). */
+  const choice = (i: number, n: number) => tap(320, 336 - (n * 40 + 8) + 4 + i * 40 + 20);
 
   // Parler à Gorrh puis lui dire au revoir.
   await verb('gorrh', 'use');
@@ -95,39 +98,61 @@ test('walkthrough complet au doigt', async ({ page }) => {
   await tap(320, 312); // dernier sujet : Au revoir
   await settle();
 
+  // Nessa confie la boîte.
+  await verb('nessa', 'use');
+  await untilChoices();
+  await choice(0, 3); // « Lina »
+  await untilChoices();
+  await tap(320, 312); // À tout à l'heure
+  await settle();
+  expect(await inv()).toEqual(['oiseau', 'boite']);
+
   await verb('banquette', 'use');
   await settle();
-  expect((await state()).inventory).toEqual(['jeton']);
-
-  await tap(...slot(0)); await tapHs('gorrh'); // jeton sur Gorrh
+  await tap(...slot(2)); await tapHs('gorrh'); // jeton sur Gorrh
   await settle();
-  expect((await state()).inventory).toEqual(['outil']);
+  expect(await inv()).toEqual(['oiseau', 'boite', 'outil']);
 
-  await tap(...slot(0)); await tapHs('jukebox'); // outil sur juke-box
+  await tap(...slot(2)); await tapHs('jukebox'); // clé sur le juke-box
   await settle();
-  expect((await state()).inventory).toEqual(['outil', 'cellule']);
+  expect(await inv()).toEqual(['oiseau', 'boite', 'outil', 'cellule']);
 
-  await tap(...slot(1)); await tap(...slot(0)); // cellule + outil
+  await verb('jukebox', 'look'); // la carte des titres : le souvenir (sauté) et le code
   await settle();
-  expect((await state()).inventory).toEqual(['outil', 'cellule_recablee']);
+  expect((await state()).flags.code_connu).toBe(true);
 
-  await tap(...slot(1)); await tapHs('panneau'); // cellule recâblée sur panneau
+  await tap(...slot(3)); await tap(...slot(2)); // cellule + clé
+  await settle();
+  await tap(...slot(3)); await tapHs('panneau'); // cellule recâblée sur le panneau
   await settle();
   expect((await state()).flags.panneau_repare).toBe(true);
 
-  await verb('porte_service', 'use'); // Dross surveille : refusé
+  await verb('porte_service', 'use'); // pas avant la boîte
   await settle();
   expect((await state()).scene).toBe('cantina');
 
-  await tap(...slot(0)); await tapHs('gorrh'); // rendre la clé : Gorrh occupe Dross
+  await tap(...slot(2)); await tapHs('gorrh'); // Gorrh cache le miroir
   await settle();
-  expect((await state()).flags.dross_occupe).toBe(true);
+  expect((await state()).flags.guetteur_aveugle).toBe(true);
+
+  await tap(...slot(0)); await tap(...slot(2)); // oiseau + clé : le ressort
+  await settle();
+  expect(await inv()).toEqual(['boite', 'outil', 'oiseau_demonte', 'ressort']);
+  await tap(...slot(3)); await tap(...slot(0)); // ressort + boîte
+  await settle();
+  expect(await inv()).toEqual(['outil', 'oiseau_demonte', 'boite_reparee']);
+
+  await tap(...slot(2)); await tapHs('nessa'); // la boîte s'ouvre
+  await settle();
+  expect((await state()).flags.boite_ouverte).toBe(true);
+  expect(await inv()).toEqual(['outil', 'oiseau_demonte', 'photo_lina', 'ticket']);
+  expect(await page.evaluate(() => window.__game.actorViews.has('nessa'))).toBe(false);
+  await page.screenshot({ path: 'test-results/boite.png' });
 
   await verb('porte_service', 'use');
   await settle();
   expect((await state()).scene).toBe('fin');
-  expect(await page.evaluate(() => window.__game.captionText())).toBe('Fin de la démo');
-  await page.screenshot({ path: 'test-results/fin.png' });
+  expect(await page.evaluate(() => window.__game.captionText())).toBe('À suivre');
   expect(errors).toEqual([]);
 });
 
@@ -162,7 +187,7 @@ test('nouvelle partie pendant une réplique : le jeu reste jouable', async ({ pa
   await settle(); // introduction
   await verb('banquette', 'use');
   await settle();
-  expect((await state()).inventory).toEqual(['jeton']);
+  expect((await state()).inventory).toEqual(['oiseau', 'jeton']);
 });
 
 test("regarder pendant la marche annule l'action en attente", async ({ page }) => {
@@ -177,12 +202,12 @@ test("regarder pendant la marche annule l'action en attente", async ({ page }) =
 
 test("les personnages bouclent leur animation jusqu'à ce qu'on leur parle", async ({ page }) => {
   const { tap, settle, untilChoices, verb } = await open(page);
-  const frame = () => page.evaluate(() => String(window.__game.actorViews.get('homme_vey').img.frame.name));
+  const frame = () => page.evaluate(() => String(window.__game.actorViews.get('guetteur').img.frame.name));
   const seen = new Set<string>();
   for (let i = 0; i < 12; i++) { seen.add(await frame()); await page.waitForTimeout(150); }
   expect(seen.size).toBeGreaterThan(1); // la boucle tourne
 
-  await verb('homme_vey', 'use');
+  await verb('guetteur', 'use');
   await untilChoices();
   const during = new Set<string>();
   for (let i = 0; i < 6; i++) { during.add(await frame()); await page.waitForTimeout(150); }
@@ -211,5 +236,66 @@ test("une nouvelle partie commence par la cinématique d'introduction", async ({
   await page.reload();
   await page.waitForFunction(() => window.__game && window.__game.scene.isActive());
   expect(await page.evaluate(() => !!(window.__cutscene && window.__cutscene.isActive()))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('un flashback met la pièce en pause puis la rend', async ({ page }) => {
+  const errors: string[] = [];
+  await open(page, errors);
+  await page.evaluate(() => { void window.__game.run([{ cutscene: 'flash_lina_1' }]); });
+  await page.waitForFunction(() => window.__cutscene && window.__cutscene.isActive(), null, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.__game.scene.isActive())).toBe(false);
+  await page.evaluate(() => window.__cutscene.skip());
+  await page.waitForFunction(() => window.__game.scene.isActive() && !window.__game.isBusy(), null, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.__game.getState().scene)).toBe('cantina');
+  expect(errors).toEqual([]);
+});
+
+test('nouvelle partie pendant un flashback', async ({ page }) => {
+  const errors: string[] = [];
+  await open(page, errors);
+  await page.evaluate(() => { void window.__game.run([{ cutscene: 'flash_lina_1' }]); });
+  await page.waitForFunction(() => window.__cutscene && window.__cutscene.isActive(), null, { timeout: 30_000 });
+  await page.evaluate(() => window.__game.restartNewGame());
+  // La nouvelle partie rejoue l'introduction, puis le bar est jouable.
+  await page.waitForFunction(() => window.__cutscene && window.__cutscene.isActive() && window.__cutscene.def.id === 'intro', null, { timeout: 30_000 });
+  await page.evaluate(() => window.__cutscene.skip());
+  await page.waitForFunction(() => window.__game.scene.isActive() && !window.__game.isBusy(), null, { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
+test("l'aide donne trois niveaux puis répète", async ({ page }) => {
+  const errors: string[] = [];
+  const { tap, settle } = await open(page, errors);
+  const texts: string[] = await page.evaluate(() => window.__game.currentScene().hints[0].texts);
+  const said: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    await tap(640 - 72, 24);
+    await page.waitForFunction(() => window.__game.subtitles.active, null, { timeout: 10_000 });
+    said.push(await page.evaluate(() => window.__game.subtitles.text.text));
+    await settle();
+  }
+  expect(said).toEqual([texts[0], texts[1], texts[2], texts[2]]);
+  expect(errors).toEqual([]);
+});
+
+test('appui long : contours sans action', async ({ page }) => {
+  const errors: string[] = [];
+  await open(page, errors);
+  const before = await page.evaluate(() => window.__game.getState().pos);
+  const [x, y] = await page.evaluate(() => {
+    const poly: [number, number][] = window.__game.currentScene().hotspots.find((h: any) => h.id === 'jukebox').polygon;
+    return [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length];
+  });
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + (x * box.width) / 640, box.y + (y * box.height) / 400);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.__game.revealActive())).toBe(true);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__game.menu.root.visible)).toBe(false);
+  expect(await page.evaluate(() => window.__game.getState().pos)).toEqual(before);
+  expect(await page.evaluate(() => window.__game.path.length)).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -35,9 +35,13 @@ export class Inventory {
       c.add(bg);
       if (id !== undefined) {
         const def = this.items.find((it) => it.id === id);
-        c.add(this.scene.add.rectangle(SLOT / 2, 20, 26, 26, hex(def?.color ?? '#888888')).setStrokeStyle(1, 0x000000));
-        const label = (def?.name ?? id).split(' ')[0];
-        c.add(this.scene.add.text(SLOT / 2, SLOT - 4, label, textStyle(10, '#c8c2b0', { strokeThickness: 2 })).setOrigin(0.5, 1));
+        if (def?.icon && this.scene.textures.exists(`item:${id}`)) {
+          c.add(this.scene.add.image(SLOT / 2, SLOT / 2, `item:${id}`).setDisplaySize(SLOT - 6, SLOT - 6));
+        } else {
+          c.add(this.scene.add.rectangle(SLOT / 2, 20, 26, 26, hex(def?.color ?? '#888888')).setStrokeStyle(1, 0x000000));
+          const label = (def?.name ?? id).split(' ')[0];
+          c.add(this.scene.add.text(SLOT / 2, SLOT - 4, label, textStyle(10, '#c8c2b0', { strokeThickness: 2 })).setOrigin(0.5, 1));
+        }
         bg.setInteractive({ useHandCursor: true });
         this.bindPress(bg, id);
       }

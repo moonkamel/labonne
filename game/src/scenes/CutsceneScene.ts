@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { content } from '../content';
 import type { CutShot, CutsceneDef } from '../engine/types';
-import { cameraAt, coverRect, cuesBetween, cutsceneLength, lineAt, shotAt } from '../engine/cutscene';
+import { cameraAt, coverRect, cuesBetween, cutsceneLength, dimAt, glowAlive, lineAt, shotAt } from '../engine/cutscene';
 import { flicker } from '../engine/ambient';
 import { Ambient } from './Ambient';
 import { H, W, PALETTE, hex, textStyle } from '../ui/style';
@@ -20,12 +20,14 @@ interface Drop { x: number; y: number; len: number; speed: number }
 export class CutsceneScene extends Phaser.Scene {
   private def!: CutsceneDef;
   private next = 'room';
+  /** Scene paused under this one (flashback): it is resumed at the end instead of starting `next`. */
+  private resumeKey: string | null = null;
   private t = 0;
   private started = false;
   private finished = false;
   private shotIndex = -1;
   private picture: Phaser.GameObjects.Image | Phaser.GameObjects.Video | null = null;
-  private glows: { img: Phaser.GameObjects.Image; seed: number; amount: number; x: number; y: number; r: number }[] = [];
+  private glows: { img: Phaser.GameObjects.Image; seed: number; amount: number; x: number; y: number; r: number; until?: number }[] = [];
   private rain!: Phaser.GameObjects.Graphics;
   private drops: Drop[] = [];
   private shade!: Phaser.GameObjects.Rectangle;
@@ -35,9 +37,10 @@ export class CutsceneScene extends Phaser.Scene {
 
   constructor() { super('cutscene'); }
 
-  init(data: { id: string; next?: string }): void {
+  init(data: { id: string; next?: string; resume?: string }): void {
     this.def = content.cutscenes![data.id];
     this.next = data.next ?? 'room';
+    this.resumeKey = data.resume ?? null;
     this.t = 0;
     this.started = false;
     this.finished = false;
@@ -75,15 +78,20 @@ export class CutsceneScene extends Phaser.Scene {
     this.subtitle = this.add.text(W / 2, H - 10, '', textStyle(16, '#e8e2d0', { align: 'center', wordWrap: { width: W - 60 } }))
       .setOrigin(0.5, 1).setDepth(50);
     const texts = content.game.texts;
-    const start = this.add.text(W / 2, H / 2, texts.tapToStart ?? '', textStyle(18, PALETTE.amber)).setOrigin(0.5).setDepth(60);
-    this.tweens.add({ targets: start, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
-    this.input.once('pointerdown', () => {
-      start.destroy();
+    const begin = () => {
       this.started = true;
       const skip = this.add.text(W - 10, 6, texts.skip ?? '»', textStyle(15, PALETTE.amber))
         .setOrigin(1, 0).setDepth(60).setPadding(10, 6, 4, 6).setInteractive({ useHandCursor: true });
       skip.on('pointerdown', () => this.skip());
-    });
+    };
+    if (this.resumeKey) {
+      // In-game flashback: sound is already unlocked, no tap screen.
+      begin();
+    } else {
+      const start = this.add.text(W / 2, H / 2, texts.tapToStart ?? '', textStyle(18, PALETTE.amber)).setOrigin(0.5).setDepth(60);
+      this.tweens.add({ targets: start, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
+      this.input.once('pointerdown', () => { start.destroy(); begin(); });
+    }
     this.events.once('shutdown', () => this.stopAll(0));
   }
 
@@ -114,6 +122,8 @@ export class CutsceneScene extends Phaser.Scene {
     this.picture?.destroy();
     this.glows.forEach((g) => g.img.destroy());
     const s = this.def.shots[i];
+    this.black.setFillStyle(hex(s.fadeColor ?? '#000000'));
+    this.cameras.main.postFX?.clear();
     if (s.video) {
       const v = this.add.video(0, 0, key(s.video)).setOrigin(0).setDepth(0);
       v.setMute(true);
@@ -122,9 +132,17 @@ export class CutsceneScene extends Phaser.Scene {
     } else {
       this.picture = this.add.image(0, 0, key(s.image!)).setOrigin(0).setDepth(0);
     }
+    if (s.tone === 'memory') {
+      // Warm, faded memory (WebGL only; plain picture otherwise).
+      const cm = this.picture.postFX?.addColorMatrix();
+      cm?.sepia();
+      cm?.saturate(-0.25, true);
+      cm?.brightness(1.08, true);
+      this.cameras.main.postFX?.addVignette(0.5, 0.5, 0.95, 0.45);
+    }
     this.glows = (s.glows ?? []).map((g, k) => ({
       img: this.add.image(0, 0, GLOW_TEX).setTint(hex(g.color)).setBlendMode(Phaser.BlendModes.ADD).setDepth(5),
-      seed: i * 10 + k + 1, amount: g.flicker ?? 0.5, x: g.x, y: g.y, r: g.r,
+      seed: i * 10 + k + 1, amount: g.flicker ?? 0.5, x: g.x, y: g.y, r: g.r, until: g.until,
     }));
   }
 
@@ -140,9 +158,9 @@ export class CutsceneScene extends Phaser.Scene {
     for (const g of this.glows) {
       g.img.setPosition(r.x + dx + g.x * iw * r.scale, TOP + r.y + dy + g.y * ih * r.scale)
         .setDisplaySize(g.r * iw * r.scale * 2, g.r * iw * r.scale * 2)
-        .setAlpha(0.7 * flicker(this.t, g.seed, g.amount));
+        .setAlpha(glowAlive(g, local) ? 0.7 * flicker(this.t, g.seed, g.amount) : 0);
     }
-    this.shade.setAlpha(s.flicker ? 1 - flicker(this.t, this.shotIndex + 7, s.flicker) : 0);
+    this.shade.setAlpha(Math.max(s.flicker ? 1 - flicker(this.t, this.shotIndex + 7, s.flicker) : 0, dimAt(s, local)));
     let fade = 0;
     if (s.fadeIn && local < s.fadeIn) fade = 1 - local / s.fadeIn;
     if (s.fadeOut && local > s.duration - s.fadeOut) fade = Math.max(fade, 1 - (s.duration - local) / s.fadeOut);
@@ -193,7 +211,10 @@ export class CutsceneScene extends Phaser.Scene {
     this.stopAll(0);
     this.subtitle.setText('');
     this.cameras.main.fadeOut(400, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.next));
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      if (this.resumeKey) { this.scene.resume(this.resumeKey); this.scene.stop(); }
+      else this.scene.start(this.next);
+    });
   }
 
   /** Total length in ms (debug / tests). */

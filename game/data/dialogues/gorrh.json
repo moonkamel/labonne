@@ -3,24 +3,55 @@
   "actor": "gorrh",
   "greeting": [
     {
-      "say": "Sorr. Tu as la tête d'un homme qui doit de l'argent.",
+      "say": "Sorr. Ça faisait longtemps. Tu as une sale tête.",
       "by": "gorrh"
     }
   ],
   "topics": [
     {
-      "id": "vey",
-      "label": "Madame Vey",
+      "id": "lina",
+      "label": "Lina",
       "do": [
         {
-          "say": "Les gens de Vey me cherchent."
+          "say": "Tu te souviens de Lina ?"
         },
         {
-          "say": "Les gens de Vey cherchent tout le monde. Toi, ils t'ont trouvé.",
+          "say": "Ta petite. Elle dansait devant mon juke-box pendant que tu buvais ton café.",
           "by": "gorrh"
         },
         {
-          "say": "Et Dross, là, ne boit pas mon alcool pour le plaisir. Il te regarde dans mon miroir depuis que tu es entré.",
+          "say": "J'ai laissé sa chanson dedans. Je n'ai jamais eu le cœur de l'enlever.",
+          "by": "gorrh"
+        }
+      ]
+    },
+    {
+      "id": "homme",
+      "label": "L'homme au comptoir",
+      "do": [
+        {
+          "say": "Le type au comptoir. Tu le connais ?"
+        },
+        {
+          "say": "Jamais vu avant ce soir. Il ne boit pas. Il attend.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Et il te regarde dans mon miroir depuis que tu es entré.",
+          "by": "gorrh"
+        }
+      ]
+    },
+    {
+      "id": "nessa",
+      "label": "La femme du fond",
+      "do": [
+        {
+          "say": "Elle vient parfois. Elle paie en petites pièces et ne parle à personne.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Ce soir, elle a peur. Ça se voit d'ici.",
           "by": "gorrh"
         }
       ]
@@ -40,7 +71,7 @@
           "by": "gorrh"
         },
         {
-          "say": "Ici, tout finit par être volé.",
+          "say": "Des semaines que je demande qu'on me la répare. Personne ne vient.",
           "by": "gorrh"
         }
       ]
@@ -83,17 +114,22 @@
       ]
     },
     {
-      "id": "merci",
-      "label": "Ta clé",
+      "id": "guetteur",
+      "label": "Occuper l'homme au comptoir",
       "if": [
-        "jeton_donne"
+        "panneau_repare",
+        "!guetteur_aveugle"
       ],
       "do": [
         {
-          "say": "Merci pour la clé."
+          "say": "J'ai besoin que l'homme du comptoir regarde ailleurs. Juste un moment."
         },
         {
-          "say": "Ne me remercie pas. Je n'ai rien vu.",
+          "say": "Il te voit dans mon miroir. Il faudrait que quelqu'un se mette devant. Et qu'il ait une raison de regarder son verre.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Tu m'as réparé ma porte. Rends-moi ma clé, et on dira que c'est elle qui paie sa tournée.",
           "by": "gorrh"
         }
       ]
@@ -114,58 +150,6 @@
         },
         {
           "say": "Il reste toi. C'est dire.",
-          "by": "gorrh"
-        }
-      ]
-    },
-    {
-      "id": "cellule",
-      "label": "Cette cellule",
-      "if": [
-        "has:cellule"
-      ],
-      "do": [
-        {
-          "say": "Cette cellule... elle chauffe quand je la tiens. Comme si elle me reconnaissait."
-        },
-        {
-          "say": "...",
-          "by": "gorrh"
-        },
-        {
-          "say": "Ma mère racontait qu'autrefois, certains faisaient chanter les machines rien qu'en les touchant.",
-          "by": "gorrh"
-        },
-        {
-          "say": "Des contes de vieille femme."
-        },
-        {
-          "say": "On venait les chercher, ceux-là. Et on ne les revoyait pas. Range ça, Sorr.",
-          "by": "gorrh"
-        }
-      ]
-    },
-    {
-      "id": "dross",
-      "label": "Occuper Dross",
-      "if": [
-        "panneau_repare",
-        "!dross_occupe"
-      ],
-      "do": [
-        {
-          "say": "Il faut que je passe la porte de service sans que Dross me voie."
-        },
-        {
-          "say": "Il te voit dans mon miroir. Il faudrait que quelqu'un se mette devant. Et qu'il ait une bonne raison de regarder son verre.",
-          "by": "gorrh"
-        },
-        {
-          "say": "Dross ne refuse jamais rien de gratuit. Moi, je ne donne jamais rien.",
-          "by": "gorrh"
-        },
-        {
-          "say": "Rends-moi ma clé, et on dira que c'est elle qui a payé sa tournée.",
           "by": "gorrh"
         }
       ]

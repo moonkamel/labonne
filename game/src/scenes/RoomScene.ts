@@ -13,16 +13,24 @@ import { facingFor, walkFrame, type Facing } from '../engine/facing';
 import { runScript, type ScriptHost } from './ScriptRunner';
 import { Ambient } from './Ambient';
 import { ActorView } from './ActorView';
-import { involvedActors, actorPlacement } from '../engine/actors';
+import { involvedActors, actorPlacement, visibleActors } from '../engine/actors';
 import { evalConds } from '../engine/conditions';
 import { Subtitles } from '../ui/Subtitles';
 import { ActionMenu, type Verb } from '../ui/ActionMenu';
 import { Inventory } from '../ui/Inventory';
 import { DialogueBox } from '../ui/DialogueBox';
 import { GameMenu } from '../ui/GameMenu';
+import { HintButton } from '../ui/HintButton';
+import { nextHint } from '../engine/hints';
 import { ROOM_H, W, PALETTE, hex, textStyle } from '../ui/style';
 
 const FADE_MS = 300;
+/** Long press on the room: shows the hotspots instead of acting. */
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_SLOP = 10;
+const REVEAL_MS = 2000;
+
+interface Press { x: number; y: number; touch: boolean; right: boolean; long: boolean; timer: Phaser.Time.TimerEvent }
 
 export class RoomScene extends Phaser.Scene implements ScriptHost {
   readonly content: GameContent = content;
@@ -49,6 +57,12 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   private inventory!: Inventory;
   private dialogueBox!: DialogueBox;
   private caption: Phaser.GameObjects.Text | null = null;
+  /** Resolves the flashback being played (room paused under the cutscene). */
+  private onResume: (() => void) | null = null;
+  /** Hint texts already given per thread (this session). */
+  private hintShown: Record<string, number> = {};
+  private press: Press | null = null;
+  private reveal: Phaser.GameObjects.Graphics | null = null;
   /** Set by the debug editor: when true the room ignores game input. */
   editing = false;
 
@@ -64,6 +78,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
         if (a.idle) this.load.spritesheet(`actorIdle:${a.id}`, import.meta.env.BASE_URL + a.idle.sheet, { frameWidth: a.idle.frameWidth, frameHeight: a.idle.frameHeight });
       }
     }
+    for (const it of this.content.items) if (it.icon) this.load.image(`item:${it.id}`, import.meta.env.BASE_URL + it.icon);
     const sprites = this.content.game.player.sprites;
     if (sprites) for (const [view, path] of Object.entries(sprites)) this.load.image(`pl:${view}`, import.meta.env.BASE_URL + path);
     for (const [view, anim] of Object.entries(this.content.game.player.walk ?? {})) {
@@ -79,6 +94,10 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     this.path = [];
     this.arrive = null;
     this.selected = null;
+    this.hintShown = {};
+    this.press = null;
+    this.reveal = null;
+    if (this.onResume) { this.events.off('resume', this.onResume); this.onResume = null; }
     const loaded = loadGame();
     this.state = loaded && this.content.scenes[loaded.scene] ? loaded : newGame(this.content.game, this.content.scenes);
     // Nouvelle partie : la cinématique d'introduction passe d'abord (la partie est déjà enregistrée, elle ne rejoue pas ; pas en mode debug).
@@ -99,7 +118,9 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       onLook: (id) => this.onItemLook(id),
     });
     new GameMenu(this, this.content.game.texts.confirmNew, () => this.restartNewGame());
+    new HintButton(this, () => this.giveHint());
     this.input.on('pointerdown', this.onPointerDown, this);
+    this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointermove', this.onPointerMove, this);
     (window as unknown as { __game: RoomScene }).__game = this;
     this.ambient = new Ambient(this);
@@ -117,6 +138,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   playerPos(): Pt | null { return this.state.pos; }
   captionText(): string { return this.caption?.text ?? ''; }
   playerDepth(): number { return this.player?.depth ?? -1; }
+  revealActive(): boolean { return !!this.reveal; }
 
   // ---------- rendering ----------
   private buildRoom(): void {
@@ -143,7 +165,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     }
     this.ambient?.build((sc.ambient ?? []).filter((d) => evalConds(d.if, this.state)), keep);
     this.actorViews.clear();
-    for (const a of sc.actors) this.actorViews.set(a.id, new ActorView(this, a, actorPlacement(a, this.state), keep));
+    for (const a of visibleActors(sc.actors, this.state)) this.actorViews.set(a.id, new ActorView(this, a, actorPlacement(a, this.state), keep));
     if (sc.caption) {
       this.caption = keep(this.add.text(W / 2, ROOM_H * 0.72, sc.caption, textStyle(26, PALETTE.amber)).setOrigin(0.5).setDepth(9000));
     }
@@ -252,10 +274,27 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   private onPointerDown(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
     if (over.length > 0 || this.editing) return;
     if (this.busy > 0) { this.subtitles.skip(); return; }
+    if (pointer.worldY >= ROOM_H) return;
+    this.press?.timer.remove();
+    // The tap acts on release; held still for LONG_PRESS_MS it shows the hotspots instead.
+    const press: Press = {
+      x: pointer.worldX, y: pointer.worldY, touch: pointer.wasTouch, right: pointer.rightButtonDown(), long: false,
+      timer: this.time.delayedCall(LONG_PRESS_MS, () => { press.long = true; this.menu.hide(); this.revealHotspots(); }),
+    };
+    this.press = press;
+  }
+
+  private onPointerUp(): void {
+    const p = this.press;
+    this.press = null;
+    if (!p) return;
+    p.timer.remove();
+    if (p.long || this.editing || this.busy > 0) return;
+    this.onTap(p.x, p.y, p.touch, p.right);
+  }
+
+  private onTap(x: number, y: number, touch: boolean, right: boolean): void {
     this.menu.hide();
-    const x = pointer.worldX;
-    const y = pointer.worldY;
-    if (y >= ROOM_H) return;
     const h = this.hotspotAt(x, y);
     if (this.selected) {
       if (h) { const item = this.selected; this.selected = null; this.refreshInventory(); void this.useItemOn(item, h); }
@@ -263,18 +302,46 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       return;
     }
     if (h) {
-      if (pointer.wasTouch) {
+      if (touch) {
         this.updateHint(null);
         this.menu.show(x, y, h.name, (v: Verb) => void this.act(v, h));
       } else {
-        void this.act(pointer.rightButtonDown() ? 'use' : 'look', h);
+        void this.act(right ? 'use' : 'look', h);
       }
       return;
     }
     void this.walkTo([x, y]);
   }
 
+  /** Outlines every visible hotspot for a moment. */
+  private revealHotspots(): void {
+    this.reveal?.destroy();
+    const g = this.add.graphics().setDepth(18000);
+    for (const h of visibleHotspots(this.currentScene(), this.state)) {
+      g.lineStyle(4, 0x000000, 0.5).strokePoints(h.polygon.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+      g.lineStyle(2, PALETTE.highlight, 0.95).strokePoints(h.polygon.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+    }
+    this.reveal = g;
+    this.tweens.add({
+      targets: g, alpha: 0, delay: REVEAL_MS - 400, duration: 400,
+      onComplete: () => { g.destroy(); if (this.reveal === g) this.reveal = null; },
+    });
+  }
+
+  private giveHint(): void {
+    if (this.busy > 0 || this.editing) return;
+    this.menu.hide();
+    this.cancelWalk();
+    const h = nextHint(this.currentScene().hints ?? [], this.state, this.hintShown);
+    if (h) this.hintShown[h.id] = (this.hintShown[h.id] ?? 0) + 1;
+    const text = h?.text ?? this.content.game.texts.noHint;
+    if (text) void this.run([{ say: text }]);
+  }
+
   private onPointerMove(pointer: Phaser.Input.Pointer): void {
+    if (this.press && !this.press.long && Math.hypot(pointer.worldX - this.press.x, pointer.worldY - this.press.y) > LONG_PRESS_SLOP) {
+      this.press.timer.remove(); // a drag: no long press, the release still taps
+    }
     if (pointer.wasTouch || this.editing) return;
     this.updateHint(pointer.worldY < ROOM_H ? this.hotspotAt(pointer.worldX, pointer.worldY) : null);
   }
@@ -348,7 +415,8 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     return this.walkTo(closestWalkablePoint([cx, cy], sc.walk));
   }
 
-  private async run(effects: Effect[], hotspotId: string | null = null): Promise<void> {
+  /** Runs effects as one action (public for tests). */
+  async run(effects: Effect[], hotspotId: string | null = null): Promise<void> {
     const ids = involvedActors(effects, hotspotId, this.currentScene().actors.map((a) => a.id), this.content.dialogues);
     for (const id of ids) this.engaged.set(id, (this.engaged.get(id) ?? 0) + 1);
     this.busy++;
@@ -421,6 +489,22 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     }
   }
 
+  playCutscene(id: string): Promise<void> {
+    if (!this.content.cutscenes?.[id]) return Promise.resolve();
+    this.cancelWalk();
+    this.menu.hide();
+    return new Promise((resolve) => {
+      this.onResume = () => {
+        this.onResume = null;
+        this.cameras.main.fadeIn(FADE_MS, 0, 0, 0);
+        resolve();
+      };
+      this.events.once('resume', this.onResume);
+      this.scene.launch('cutscene', { id, resume: this.scene.key });
+      this.scene.pause();
+    });
+  }
+
   private enterScene(): void {
     const r = pickReaction(this.currentScene().onEnter, this.state);
     if (r) void this.run(r.do);
@@ -428,7 +512,10 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
 
   private persist(): void { saveGame(this.state); }
 
-  private restartNewGame(): void {
+  /** Public for tests. Also ends a flashback being played. */
+  restartNewGame(): void {
+    if (this.scene.isActive('cutscene') || this.scene.isPaused('cutscene')) this.scene.stop('cutscene');
+    if (this.onResume) { this.events.off('resume', this.onResume); this.onResume = null; }
     clearSave();
     this.state = newGame(this.content.game, this.content.scenes);
     this.persist();

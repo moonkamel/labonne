@@ -1,0 +1,30 @@
+{
+  "id": "flash_lina_1",
+  "speakers": {
+    "ilan": { "name": "Ilan", "color": "#e8e2d0" },
+    "lina": { "name": "Lina", "color": "#f2c48d" }
+  },
+  "shots": [
+    {
+      "image": "images/flash/atelier.jpg",
+      "duration": 7500,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeIn": 1400,
+      "camera": { "from": { "zoom": 1.05, "x": 0.45, "y": 0.5 }, "to": { "zoom": 1.25, "x": 0.6, "y": 0.5 } },
+      "glows": [{ "x": 0.12, "y": 0.2, "r": 0.18, "color": "#ffd27a", "flicker": 0.15 }]
+    },
+    {
+      "image": "images/flash/lina_oiseau.jpg",
+      "duration": 7500,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeOut": 1800,
+      "camera": { "from": { "zoom": 1.15, "x": 0.5, "y": 0.5 }, "to": { "zoom": 1.4, "x": 0.68, "y": 0.55 } }
+    }
+  ],
+  "cues": [
+    { "at": 600, "say": { "by": "ilan", "text": "Petite étoile des docks… dors, la lune veille…", "dur": 5500, "audio": "audio/flash/fredonne.mp3" } },
+    { "at": 6700, "say": { "by": "lina", "text": "Encore, papa ! Chante-la encore !", "dur": 3700, "audio": "audio/flash/lina1.mp3" } }
+  ]
+}

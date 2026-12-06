@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { shotAt, cameraAt, coverRect, cuesBetween, cutsceneLength, lineAt, validateCutscene } from '../src/engine/cutscene';
+import { shotAt, cameraAt, coverRect, cuesBetween, cutsceneLength, lineAt, validateCutscene, glowAlive, dimAt } from '../src/engine/cutscene';
 import type { CutsceneDef } from '../src/engine/types';
 
 const def: CutsceneDef = {
@@ -73,5 +73,20 @@ describe('cutscene timeline', () => {
     expect(errs.some((e) => e.includes('zz'))).toBe(true);
     expect(errs.some((e) => e.includes('4000'))).toBe(true);
     expect(errs.some((e) => e.includes('image'))).toBe(true);
+  });
+
+  test("un halo s'éteint à until", () => {
+    const g = { x: 0.5, y: 0.5, r: 0.1, color: '#ffffff', until: 2000 };
+    expect(glowAlive(g, 1999)).toBe(true);
+    expect(glowAlive(g, 2000)).toBe(false);
+    expect(glowAlive({ ...g, until: undefined }, 99999)).toBe(true);
+  });
+
+  test("l'image s'assombrit quand la lumière s'éteint", () => {
+    const shot = { image: 'a.jpg', duration: 5000, dim: { at: 2000, amount: 0.6 } };
+    expect(dimAt(shot, 1999)).toBe(0);
+    expect(dimAt(shot, 2200)).toBeGreaterThan(0.5);
+    expect(dimAt(shot, 4000)).toBeCloseTo(0.6);
+    expect(dimAt({ image: 'a.jpg', duration: 10 }, 5)).toBe(0);
   });
 });

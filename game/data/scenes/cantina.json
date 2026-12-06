@@ -648,21 +648,43 @@
       }
     },
     {
-      "id": "homme_vey",
-      "name": "Dross",
+      "id": "guetteur",
+      "name": "L'homme au comptoir",
       "color": "#4a2020",
       "textColor": "#c98a8a",
       "x": 214,
       "y": 206,
       "w": 50,
       "h": 140,
-      "sprite": "images/homme_vey.png",
+      "sprite": "images/guetteur.png",
       "idle": {
-        "sheet": "images/homme_vey_idle.png",
+        "sheet": "images/guetteur_idle.png",
         "frameWidth": 125,
         "frameHeight": 302,
         "frames": 6,
         "fps": 3,
+        "pingpong": false,
+        "rest": 0
+      }
+    },
+    {
+      "id": "nessa",
+      "name": "La femme encapuchonnée",
+      "color": "#2f4a3a",
+      "textColor": "#a9c4c9",
+      "x": 411,
+      "y": 182,
+      "w": 40,
+      "h": 110,
+      "if": [
+        "!boite_ouverte"
+      ],
+      "idle": {
+        "sheet": "images/nessa_idle.png",
+        "frameWidth": 126,
+        "frameHeight": 305,
+        "frames": 6,
+        "fps": 2,
         "pingpong": false,
         "rest": 0
       }
@@ -698,10 +720,10 @@
         {
           "do": [
             {
-              "say": "Les docks de Tessar Bas. Des cargos rouillés, des projecteurs, la pluie acide."
+              "say": "Les docks de Tessar Bas. Des cargos rouillés, des projecteurs, la pluie."
             },
             {
-              "say": "Mon vaisseau est quelque part là-dessous. Saisi, lui aussi."
+              "say": "Sept ans que je fouille ces quais. Sept ans qu'ils ne me rendent rien."
             }
           ]
         }
@@ -859,27 +881,34 @@
         {
           "do": [
             {
-              "say": "L'entrée principale. Dehors, deux gars de Vey attendent sous la pluie."
-            },
-            {
-              "say": "Par là, je ne ferais pas dix mètres."
+              "say": "L'entrée principale. Dehors, la pluie, et la route de l'atelier."
             }
           ]
         }
       ],
       "use": [
         {
+          "if": [
+            "!boite_ouverte"
+          ],
           "do": [
             {
-              "say": "Sortir par là ? Autant me livrer à Vey moi-même."
+              "say": "Rentrer ? Pas maintenant. Quelqu'un ici sait pour Lina."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Pas par là. Les docks sont de l'autre côté."
             }
           ]
         }
       ]
     },
     {
-      "id": "homme_vey",
-      "name": "Dross",
+      "id": "guetteur",
+      "name": "L'homme au comptoir",
       "polygon": [
         [
           190,
@@ -905,11 +934,11 @@
       "look": [
         {
           "if": [
-            "dross_occupe"
+            "guetteur_aveugle"
           ],
           "do": [
             {
-              "say": "Dross a le nez dans la bouteille du fond. Il ne regarde plus le miroir."
+              "say": "Il a le nez dans la bouteille du fond. Gorrh lui cache le miroir."
             },
             {
               "say": "Pour l'instant."
@@ -919,10 +948,10 @@
         {
           "do": [
             {
-              "say": "Dross. Le chien de garde de Madame Vey, accoudé au bar comme un client."
+              "say": "Manteau sombre, col relevé. Il ne boit pas."
             },
             {
-              "say": "Il fume, il ne se retourne pas. Mais dans le miroir derrière Gorrh, il ne me lâche pas des yeux."
+              "say": "Il ne se retourne pas. Mais dans le miroir derrière Gorrh, il surveille la femme du fond. Et moi."
             }
           ]
         }
@@ -931,22 +960,26 @@
         {
           "do": [
             {
-              "dialogue": "dross"
+              "dialogue": "guetteur"
             }
           ]
         }
       ],
       "useItem": {
-        "jeton": [
+        "boite": [
           {
             "do": [
               {
-                "say": "Vingt crédits ? Pour un acompte, c'est presque insultant.",
-                "by": "homme_vey"
-              },
+                "say": "Montrer la boîte à l'homme qui la cherche ? Non."
+              }
+            ]
+          }
+        ],
+        "boite_reparee": [
+          {
+            "do": [
               {
-                "say": "Garde-les. Tu en auras besoin pour ton cercueil.",
-                "by": "homme_vey"
+                "say": "Montrer la boîte à l'homme qui la cherche ? Non."
               }
             ]
           }
@@ -955,48 +988,20 @@
           {
             "do": [
               {
-                "say": "Tu me menaces avec une clé, Sorr ?",
-                "by": "homme_vey"
+                "say": "Range ça, monsieur Sorr.",
+                "by": "guetteur"
               },
               {
-                "say": "Non. Mauvaise idée. Très mauvaise idée."
+                "say": "Il connaît mon nom."
               }
             ]
           }
         ],
-        "cellule": [
+        "photo_lina": [
           {
             "do": [
               {
-                "say": "...Range ça.",
-                "by": "homme_vey"
-              },
-              {
-                "say": "Mon implant grésille dès que tu approches. Qu'est-ce que tu trafiques ?",
-                "by": "homme_vey"
-              },
-              {
-                "say": "Rien. Un vieux composant."
-              },
-              {
-                "say": "Il a raison. La cellule chauffe contre ma paume. Et sa diode clignote plus vite."
-              }
-            ]
-          }
-        ],
-        "cellule_recablee": [
-          {
-            "do": [
-              {
-                "say": "...Range ça.",
-                "by": "homme_vey"
-              },
-              {
-                "say": "Mon implant grésille dès que tu approches. Qu'est-ce que tu trafiques ?",
-                "by": "homme_vey"
-              },
-              {
-                "say": "Rien. Un vieux composant."
+                "say": "Non. Personne d'autre ne la verra."
               }
             ]
           }
@@ -1079,59 +1084,64 @@
           {
             "if": [
               "panneau_repare",
-              "!dross_occupe"
+              "!guetteur_aveugle"
             ],
             "do": [
               {
                 "say": "Ta clé. Comme promis."
               },
               {
-                "take": "outil"
-              },
-              {
-                "say": "Hm. Tu tiens parole. C'est rare, ici.",
+                "say": "Garde-la encore un peu. Tu as l'air d'en avoir besoin.",
                 "by": "gorrh"
               },
               {
-                "say": "Dross. La bouteille du fond. C'est la maison qui offre.",
+                "say": "L'homme au comptoir. La bouteille du fond. C'est la maison qui offre.",
                 "by": "gorrh"
               },
               {
-                "say": "...Gratuit ? Gorrh, tu vieillis.",
-                "by": "homme_vey"
+                "say": "…Je n'ai rien demandé.",
+                "by": "guetteur"
               },
               {
-                "set": "dross_occupe"
+                "say": "Au Puits, on ne refuse pas.",
+                "by": "gorrh"
               },
               {
-                "say": "Gorrh se place entre lui et le miroir. Dross ne voit plus que son verre. C'est maintenant ou jamais."
+                "set": "guetteur_aveugle"
+              },
+              {
+                "say": "Gorrh se plante devant le miroir. L'homme ne voit plus que son verre. C'est maintenant."
               }
             ]
           },
           {
             "do": [
               {
-                "say": "Garde-la. Tu me la rendras quand tu seras sorti d'ici. Si tu sors.",
+                "say": "Garde-la. Tu me la rendras quand tu en auras fini.",
                 "by": "gorrh"
               }
             ]
           }
         ],
-        "cellule": [
+        "boite": [
           {
             "do": [
               {
-                "say": "Ne me montre pas ça. Je ne veux pas savoir d'où ça vient.",
+                "say": "Je ne veux pas savoir ce qu'il y a dedans. Et toi, ne l'ouvre pas sous mon miroir.",
                 "by": "gorrh"
               }
             ]
           }
         ],
-        "cellule_recablee": [
+        "photo_lina": [
           {
             "do": [
               {
-                "say": "Ne me montre pas ça. Je ne veux pas savoir d'où ça vient.",
+                "say": "…C'est elle ? Elle a grandi.",
+                "by": "gorrh"
+              },
+              {
+                "say": "File, Sorr.",
                 "by": "gorrh"
               }
             ]
@@ -1168,21 +1178,43 @@
       "look": [
         {
           "if": [
-            "!jukebox_ouvert"
+            "code_connu"
           ],
           "do": [
             {
-              "say": "Un juke-box hors d'âge, muet depuis des mois."
+              "say": "La carte des titres. « Petite étoile des docks » : lune, étoile, rouage."
+            }
+          ]
+        },
+        {
+          "if": [
+            "nessa_parle"
+          ],
+          "do": [
+            {
+              "say": "La carte des titres, jaunie. Chaque chanson a son code : trois symboles."
             },
             {
-              "say": "Sa cellule d'énergie, elle, doit encore tenir."
+              "say": "« Petite étoile des docks »…"
+            },
+            {
+              "cutscene": "flash_lina_1"
+            },
+            {
+              "say": "Lune. Étoile. Rouage. Je le tapais pour elle, le soir, quand elle ne voulait pas dormir."
+            },
+            {
+              "set": "code_connu"
             }
           ]
         },
         {
           "do": [
             {
-              "say": "Le juke-box, éventré. Je lui ai pris son cœur."
+              "say": "Un juke-box hors d'âge, muet depuis des mois. Sur la carte des titres, une chanson que je n'ai pas entendue depuis sept ans."
+            },
+            {
+              "say": "Je ne peux pas la regarder longtemps."
             }
           ]
         }
@@ -1201,7 +1233,7 @@
         {
           "do": [
             {
-              "say": "Il n'y a plus rien à en tirer."
+              "say": "Sans cellule, il ne jouera plus rien."
             }
           ]
         }
@@ -1223,10 +1255,7 @@
                 "set": "jukebox_ouvert"
               },
               {
-                "say": "La cellule crépite au creux de ma main. Une décharge ? Non..."
-              },
-              {
-                "say": "C'était presque chaud. Presque vivant."
+                "say": "La cellule est encore chargée. Gorrh avait raison."
               }
             ]
           },
@@ -1272,7 +1301,7 @@
           ],
           "do": [
             {
-              "say": "La porte de service. Déverrouillée. Derrière : les docks, et peut-être une chance."
+              "say": "La porte de service. Déverrouillée. Derrière : les docks."
             }
           ]
         },
@@ -1290,12 +1319,11 @@
       "use": [
         {
           "if": [
-            "panneau_repare",
-            "dross_occupe"
+            "boite_ouverte"
           ],
           "do": [
             {
-              "say": "Adieu, Le Puits."
+              "say": "Dock quatorze. J'arrive, Lina."
             },
             {
               "goto": "fin"
@@ -1308,21 +1336,7 @@
           ],
           "do": [
             {
-              "say": "Tu vas quelque part, Sorr ?",
-              "by": "homme_vey"
-            },
-            {
-              "say": "Il ne s'est même pas retourné. Le miroir du bar."
-            },
-            {
-              "say": "Prendre l'air."
-            },
-            {
-              "say": "L'air est très bien ici. Reste où je peux te voir.",
-              "by": "homme_vey"
-            },
-            {
-              "say": "Tant qu'il me voit dans ce miroir, cette porte ne me sert à rien. Gorrh pourrait peut-être l'occuper."
+              "say": "Pas encore. Pas sans savoir ce qu'il y a dans cette boîte."
             }
           ]
         },
@@ -1434,6 +1448,206 @@
           }
         ]
       }
+    },
+    {
+      "id": "nessa",
+      "name": "La femme encapuchonnée",
+      "polygon": [
+        [
+          392,
+          72
+        ],
+        [
+          432,
+          72
+        ],
+        [
+          436,
+          182
+        ],
+        [
+          388,
+          182
+        ]
+      ],
+      "approach": [
+        405,
+        192
+      ],
+      "if": [
+        "!boite_ouverte"
+      ],
+      "look": [
+        {
+          "if": [
+            "nessa_parle"
+          ],
+          "do": [
+            {
+              "say": "Nessa. Elle ne quitte pas le miroir des yeux. Ses mains tremblent autour du verre."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Une femme encapuchonnée, seule à la table du fond. Elle a vu que je l'ai vue."
+            },
+            {
+              "say": "C'est elle qui a appelé. J'en suis sûr."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "nessa"
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "boite_reparee": [
+          {
+            "if": [
+              "!guetteur_aveugle"
+            ],
+            "do": [
+              {
+                "say": "Pas sous ses yeux.",
+                "by": "nessa"
+              },
+              {
+                "say": "Elle a raison. Il nous regarde dans le miroir."
+              }
+            ]
+          },
+          {
+            "if": [
+              "!code_connu"
+            ],
+            "do": [
+              {
+                "say": "Trois molettes… il me manque le code."
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Lune."
+              },
+              {
+                "say": "Étoile."
+              },
+              {
+                "say": "Rouage."
+              },
+              {
+                "say": "Le pêne glisse. La boîte s'ouvre."
+              },
+              {
+                "take": "boite_reparee"
+              },
+              {
+                "give": "photo_lina"
+              },
+              {
+                "give": "ticket"
+              },
+              {
+                "say": "Une photo. Une jeune fille, seize ans peut-être. Ces boucles… ce menton…"
+              },
+              {
+                "say": "Lina."
+              },
+              {
+                "say": "Elle est vivante."
+              },
+              {
+                "set": "boite_ouverte"
+              },
+              {
+                "say": "Quand Ilan relève la tête, la chaise est vide. Le verre est encore tiède.",
+                "by": "narrateur"
+              },
+              {
+                "say": "Sous la photo, un ticket de quai. Dock quatorze. Demain, à l'aube."
+              },
+              {
+                "say": "La porte de service. Les docks. Maintenant."
+              }
+            ]
+          }
+        ],
+        "boite": [
+          {
+            "do": [
+              {
+                "say": "La serrure est abîmée. Même avec le code, elle ne s'ouvrirait pas."
+              }
+            ]
+          }
+        ],
+        "oiseau": [
+          {
+            "do": [
+              {
+                "say": "Elle ne sait rien de l'oiseau. Personne ne sait, à part moi. Et Maëlle."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "table_vide",
+      "name": "Table du fond",
+      "polygon": [
+        [
+          380,
+          120
+        ],
+        [
+          440,
+          120
+        ],
+        [
+          440,
+          175
+        ],
+        [
+          380,
+          175
+        ]
+      ],
+      "approach": [
+        405,
+        192
+      ],
+      "if": [
+        "boite_ouverte"
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La chaise vide. Le verre encore tiède. Elle n'a même pas fini son verre."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Elle est partie. Elle a fait ce qu'on lui avait demandé."
+            }
+          ]
+        }
+      ]
     }
   ],
   "image": "images/cantina.jpg",
@@ -1703,23 +1917,107 @@
       ],
       "do": [
         {
-          "say": "Tessar Bas. La pluie acide ronge les docks depuis trois jours.",
+          "say": "Tessar Bas. Il pleut sur les docks depuis trois jours.",
           "by": "narrateur"
         },
         {
-          "say": "Ilan Sorr, mécanicien sans atelier, doit douze mille crédits à Madame Vey.",
+          "say": "Ilan Sorr répare des moteurs pour payer son loyer. Il y a sept ans, sa fille Lina a disparu.",
           "by": "narrateur"
         },
         {
-          "say": "Ce soir, elle a envoyé quelqu'un pour les réclamer.",
+          "say": "Ce soir, quelqu'un a appelé.",
           "by": "narrateur"
+        },
+        {
+          "give": "oiseau"
         },
         {
           "set": "intro_vue"
         },
         {
-          "say": "Dross, l'homme de Vey, est au bar. L'entrée est surveillée. Il me faut une autre sortie."
+          "say": "Le Puits. Quelqu'un ici sait pour Lina."
         }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "rencontre",
+      "solved": [
+        "nessa_parle"
+      ],
+      "texts": [
+        "Quelqu'un ici m'attend. Celui qui a appelé ne viendra pas me chercher.",
+        "La femme seule à la table du fond, près du hublot. Elle m'a vu entrer.",
+        "Parler à la femme encapuchonnée, au fond, près du hublot."
+      ]
+    },
+    {
+      "id": "ressort",
+      "if": [
+        "nessa_parle"
+      ],
+      "solved": [
+        "!has:boite"
+      ],
+      "texts": [
+        "La serrure de la boîte est abîmée. Il lui manque une toute petite pièce.",
+        "Un ressort très fin. Il n'y en a pas de pareil dans ce bar… sauf sur moi.",
+        "L'oiseau de Lina. Avec la clé de Gorrh, je peux en sortir le ressort, puis le mettre dans la boîte."
+      ]
+    },
+    {
+      "id": "code",
+      "if": [
+        "nessa_parle"
+      ],
+      "solved": [
+        "code_connu"
+      ],
+      "texts": [
+        "« Ce que tu lui chantais quand elle ne dormait pas. » Je n'ai jamais chanté qu'une chanson à Lina.",
+        "Sa berceuse. Elle passait sur le juke-box du Puits, autrefois. Gorrh s'en souvient peut-être.",
+        "Regarder la carte des titres du juke-box. Même si ça fait mal."
+      ]
+    },
+    {
+      "id": "guetteur",
+      "if": [
+        "nessa_parle"
+      ],
+      "solved": [
+        "guetteur_aveugle"
+      ],
+      "texts": [
+        "Tant que l'homme du comptoir me voit dans le miroir, je ne peux rien ouvrir. Gorrh, lui, connaît son miroir.",
+        "Gorrh veut d'abord que sa porte de service remarche. Et il ne prête rien sans être payé.",
+        "Le jeton de la banquette pour la clé de Gorrh ; la cellule du juke-box, recâblée, dans le panneau ; puis rendre la clé à Gorrh."
+      ]
+    },
+    {
+      "id": "ouvrir",
+      "if": [
+        "nessa_parle"
+      ],
+      "solved": [
+        "boite_ouverte"
+      ],
+      "texts": [
+        "Tout est prêt, ou presque. La boîte doit s'ouvrir devant elle.",
+        "Retourner voir la femme du fond, avec la boîte réparée.",
+        "Utiliser la boîte réparée sur la femme encapuchonnée."
+      ]
+    },
+    {
+      "id": "docks",
+      "if": [
+        "boite_ouverte"
+      ],
+      "solved": [],
+      "texts": [
+        "Dock quatorze. Demain, à l'aube.",
+        "La porte de service mène aux docks.",
+        "Passer la porte de service."
       ]
     }
   ]

@@ -1,0 +1,78 @@
+{
+  "id": "guetteur",
+  "actor": "guetteur",
+  "greeting": [
+    {
+      "say": "Belle soirée."
+    },
+    {
+      "say": "…",
+      "by": "guetteur"
+    },
+    {
+      "say": "Il ne s'est pas retourné. Dans le miroir du bar, il surveille la femme du fond. Et moi."
+    }
+  ],
+  "topics": [
+    {
+      "id": "qui",
+      "label": "On se connaît ?",
+      "do": [
+        {
+          "say": "Non.",
+          "by": "guetteur"
+        },
+        {
+          "say": "Vous ne buvez pas."
+        },
+        {
+          "say": "Je bois quand j'ai soif.",
+          "by": "guetteur"
+        }
+      ]
+    },
+    {
+      "id": "elle",
+      "label": "La femme du fond",
+      "if": [
+        "nessa_parle"
+      ],
+      "do": [
+        {
+          "say": "Quelle femme ?",
+          "by": "guetteur"
+        },
+        {
+          "say": "Il a répondu trop vite."
+        }
+      ]
+    },
+    {
+      "id": "lina",
+      "label": "Lina",
+      "do": [
+        {
+          "say": "Ce nom vous dit quelque chose ? Lina."
+        },
+        {
+          "say": "…",
+          "by": "guetteur"
+        },
+        {
+          "say": "Pas un mot. Mais sa main s'est fermée sur le comptoir."
+        }
+      ]
+    },
+    {
+      "id": "au_revoir",
+      "label": "Au revoir",
+      "end": true,
+      "do": [
+        {
+          "say": "Bonne soirée, monsieur Sorr.",
+          "by": "guetteur"
+        }
+      ]
+    }
+  ]
+}

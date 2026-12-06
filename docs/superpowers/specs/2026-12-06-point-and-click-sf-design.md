@@ -12,6 +12,8 @@ Le but de la V1 est de valider **le moteur et le gameplay** sur une seule scène
 
 ## Histoire (cadre)
 
+> **Remplacé** par `2026-12-06-recit-fille-disparue-design.md` : plus de pouvoir, de Madame Vey ni de dette. Ilan est un inventeur de génie qui répare des moteurs pour payer le loyer ; sa fille Lina a disparu il y a sept ans. Le texte ci-dessous décrit la V1 d'origine.
+
 - **Héros** (seul, pas de duo) : un mécanicien de vaisseaux criblé de dettes. Il porte sans le savoir un grand pouvoir, qu'il découvrira au fil du jeu, et en chemin il tombe sur une énigme puis sur un complot qui le dépasse.
 - Le pouvoir n'est **pas jouable en V1** : un seul indice (la cellule d'énergie crépite à son contact). Idée pour plus tard, non engagée : une 3ᵉ action « Pouvoir » sur les hotspots, débloquée par l'histoire.
 

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { idleFrame, involvedActors } from '../src/engine/actors';
+import { idleFrame, involvedActors, visibleActors } from '../src/engine/actors';
 import { content } from '../src/content';
 
 describe('idle loop', () => {
@@ -19,13 +19,13 @@ describe('idle loop', () => {
 });
 
 describe('involved actors', () => {
-  const ids = ['gorrh', 'homme_vey'];
+  const ids = ['gorrh', 'guetteur'];
   test('the actor whose hotspot is used is involved', () => {
     expect(involvedActors([{ say: 'Bonsoir.' }], 'gorrh', ids, content.dialogues)).toEqual(['gorrh']);
   });
   test('a dialogue involves its actor, a line involves its speaker', () => {
-    expect(involvedActors([{ dialogue: 'gorrh' }, { say: '...', by: 'homme_vey' }], 'table', ids, content.dialogues).sort())
-      .toEqual(['gorrh', 'homme_vey']);
+    expect(involvedActors([{ dialogue: 'gorrh' }, { say: '...', by: 'guetteur' }], 'table', ids, content.dialogues).sort())
+      .toEqual(['gorrh', 'guetteur']);
   });
   test('nobody is involved by the hero speaking about the room', () => {
     expect(involvedActors([{ say: 'Rien.' }, { say: 'Hm.', by: 'player' }], 'table', ids, content.dialogues)).toEqual([]);
@@ -47,5 +47,15 @@ describe('actor placement', () => {
   });
   test('uses the first alternative whose conditions hold', () => {
     expect(actorPlacement(a, { ...base, flags: { ...base.flags, parti: true } })).toEqual({ x: 100, y: 120 });
+  });
+});
+
+describe('présence des acteurs', () => {
+  test('un acteur avec une condition disparaît quand elle tombe', () => {
+    const actors = content.scenes.cantina.actors;
+    const st = (flags: Record<string, boolean>) => ({ version: 1 as const, scene: 'cantina', pos: null, flags, inventory: [] });
+    expect(visibleActors(actors, st({})).map((a) => a.id)).toContain('nessa');
+    expect(visibleActors(actors, st({ boite_ouverte: true })).map((a) => a.id)).not.toContain('nessa');
+    expect(visibleActors(actors, st({ boite_ouverte: true })).map((a) => a.id)).toContain('gorrh');
   });
 });

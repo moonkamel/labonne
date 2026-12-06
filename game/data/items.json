@@ -1,31 +1,203 @@
 {
   "items": [
     {
+      "id": "oiseau",
+      "name": "Oiseau mécanique",
+      "color": "#b08a3a",
+      "icon": "images/items/oiseau.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "L'oiseau de Lina. Je l'ai fabriqué pour ses six ans. Ses ailes battaient quand on le remontait."
+            },
+            {
+              "say": "Je le garde sur moi depuis sept ans. Son ressort est le plus fin que j'aie jamais taillé."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oiseau_demonte",
+      "name": "Oiseau démonté",
+      "color": "#8a6a2a",
+      "icon": "images/items/oiseau_demonte.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "L'oiseau, sans son ressort. Je le réparerai."
+            },
+            {
+              "say": "Je le lui rendrai. En main propre."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ressort",
+      "name": "Ressort d'horloger",
+      "color": "#a0a8b0",
+      "icon": "images/items/ressort.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un ressort d'horloger, plus fin qu'un cheveu. Il faisait battre des ailes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boite",
+      "name": "Boîte en laiton",
+      "color": "#c9a23a",
+      "icon": "images/items/boite.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Une boîte en laiton à trois molettes. Des symboles : lune, étoile, rouage, vague…"
+            },
+            {
+              "say": "Sur le couvercle, gravé : « Ce que tu lui chantais quand elle ne dormait pas. »"
+            },
+            {
+              "say": "Et la serrure est abîmée : il manque le ressort du pêne. Même avec le bon code, elle ne s'ouvrirait pas."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boite_reparee",
+      "name": "Boîte réparée",
+      "color": "#d9b36c",
+      "icon": "images/items/boite.png",
+      "look": [
+        {
+          "if": [
+            "code_connu"
+          ],
+          "do": [
+            {
+              "say": "La serrure tient, avec le ressort de l'oiseau. Lune, étoile, rouage."
+            },
+            {
+              "say": "Je ne l'ouvrirai pas sous les yeux de l'homme du comptoir. Ni sans elle."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "La serrure tient, avec le ressort de l'oiseau. Il ne me manque plus que le code."
+            },
+            {
+              "say": "« Ce que tu lui chantais quand elle ne dormait pas. »"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "photo_lina",
+      "name": "Photo de Lina",
+      "color": "#c8b8a0",
+      "icon": "images/items/photo_lina.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Lina. Seize ans, peut-être. Ses boucles, le menton de sa mère."
+            },
+            {
+              "say": "Quelqu'un l'a prise il n'y a pas longtemps. Elle est vivante."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ticket",
+      "name": "Ticket de quai",
+      "color": "#d8c898",
+      "icon": "images/items/ticket.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un ticket de quai, poinçonné. Dock quatorze, baie des cargos."
+            },
+            {
+              "say": "Un départ. Demain, à l'aube."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "jeton",
       "name": "Jeton de crédit",
       "color": "#c9a23a",
-      "look": [{ "do": [{ "say": "Un jeton de vingt crédits, rayé, encore valable. De quoi payer un service. Pas de quoi rembourser Vey." }] }]
+      "icon": "images/items/jeton.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un jeton de vingt crédits, rayé, encore valable. De quoi payer un service."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "outil",
       "name": "Clé hydraulique",
       "color": "#7d8b96",
-      "look": [{ "do": [{ "say": "La clé de Gorrh. Lourde, graisseuse, fiable. Comme les miennes, avant que Vey fasse saisir mon atelier." }] }]
+      "icon": "images/items/outil.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La clé de Gorrh. Lourde, graisseuse, fiable. Comme celles de mon établi."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "cellule",
       "name": "Cellule d'énergie",
       "color": "#3fa7b5",
-      "look": [{ "do": [
-        { "say": "Une cellule de juke-box, connecteurs arrachés." },
-        { "say": "Quand je la serre, elle crépite contre ma paume. Comme si elle me répondait." }
-      ] }]
+      "icon": "images/items/cellule.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Une cellule de juke-box, connecteurs arrachés. Encore chargée."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "cellule_recablee",
       "name": "Cellule recâblée",
       "color": "#58d1c0",
-      "look": [{ "do": [{ "say": "Connecteurs refaits à la main. Elle tiendra le temps d'ouvrir une porte." }] }]
+      "icon": "images/items/cellule.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Connecteurs refaits à la main. Elle tiendra le temps d'ouvrir une porte."
+            }
+          ]
+        }
+      ]
     }
   ],
   "combos": [
@@ -33,10 +205,60 @@
       "a": "cellule",
       "b": "outil",
       "do": [
-        { "say": "Je resserre les bornes, je recourbe les connecteurs." },
-        { "say": "Du travail de mécano. Le seul que je sache faire." },
-        { "take": "cellule" },
-        { "give": "cellule_recablee" }
+        {
+          "say": "Je resserre les bornes, je recourbe les connecteurs."
+        },
+        {
+          "say": "Du travail de mécano. Celui qui paie le loyer."
+        },
+        {
+          "take": "cellule"
+        },
+        {
+          "give": "cellule_recablee"
+        }
+      ]
+    },
+    {
+      "a": "oiseau",
+      "b": "outil",
+      "do": [
+        {
+          "say": "Le seul ressort assez fin dans tout le Puits…"
+        },
+        {
+          "say": "Pardon, Lina."
+        },
+        {
+          "take": "oiseau"
+        },
+        {
+          "give": "oiseau_demonte"
+        },
+        {
+          "give": "ressort"
+        },
+        {
+          "say": "Je le réparerai. Je te le promets."
+        }
+      ]
+    },
+    {
+      "a": "ressort",
+      "b": "boite",
+      "do": [
+        {
+          "say": "Je glisse le ressort sous le pêne. Il trouve sa place, comme s'il avait été taillé pour elle."
+        },
+        {
+          "take": "ressort"
+        },
+        {
+          "take": "boite"
+        },
+        {
+          "give": "boite_reparee"
+        }
       ]
     }
   ]

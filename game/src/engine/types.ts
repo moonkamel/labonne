@@ -9,7 +9,9 @@ export type Effect =
   | { take: string }
   | { dialogue: string }
   | { goto: string }
-  | { walk: Pt };
+  | { walk: Pt }
+  /** Plays a cutscene (e.g. a flashback) then gives the room back. */
+  | { cutscene: string };
 
 export interface Reaction { if?: Cond[]; do: Effect[] }
 
@@ -36,6 +38,8 @@ export interface ActorDef {
   idle?: { sheet: string; frameWidth: number; frameHeight: number; frames: number; fps: number; pingpong?: boolean; rest?: number };
   /** Other places the actor stands once conditions hold (first match wins), e.g. after a distraction. */
   alt?: { if: Cond[]; x: number; y: number }[];
+  /** The actor is only in the room while these conditions hold (e.g. gone once she has left). */
+  if?: Cond[];
 }
 
 export interface WalkArea { polygon: Pt[]; holes: Pt[][] }
@@ -64,7 +68,12 @@ export interface SceneDef {
   caption?: string;
   /** Ambient animations drawn over the background (rain, lights, smoke, diodes). */
   ambient?: AmbientDef[];
+  /** Graded hints, one per puzzle thread (see engine/hints). */
+  hints?: HintDef[];
 }
+
+/** A puzzle thread for the help button: solved once all `solved` conditions hold; three texts from a nudge to almost the answer. */
+export interface HintDef { id: string; solved: Cond[]; texts: [string, string, string]; if?: Cond[] }
 
 /**
  * - rain: falling streaks clipped to `polygon` (e.g. a window).
@@ -78,12 +87,13 @@ export type AmbientDef = ({ if?: Cond[] }) & (
   | { type: 'smoke'; x: number; y: number; color?: string }
   | { type: 'blink'; x: number; y: number; r: number; color: string; period: number; duty?: number; depth?: number });
 
-export interface ItemDef { id: string; name: string; color: string; look: Reaction[] }
+/** `icon`: picture drawn in the inventory slot (path relative to public/), else a square of `color`. */
+export interface ItemDef { id: string; name: string; color: string; icon?: string; look: Reaction[] }
 export interface ComboDef { a: string; b: string; do: Effect[] }
 export interface DialogueTopic { id: string; label: string; if?: Cond[]; do: Effect[]; end?: boolean }
 export interface DialogueDef { id: string; actor: string; greeting: Effect[]; topics: DialogueTopic[] }
 
-export interface GameTexts { cantDo: string; cantCombine: string; cantReach: string; rotate: string; newGame: string; menu: string; confirmNew: string; tapToStart?: string; skip?: string; loading?: string }
+export interface GameTexts { cantDo: string; cantCombine: string; cantReach: string; rotate: string; newGame: string; menu: string; confirmNew: string; tapToStart?: string; skip?: string; loading?: string; noHint?: string }
 
 export interface GameDef {
   startScene: string;
@@ -128,10 +138,16 @@ export interface CutShot {
   /** Camera shake intensity (fraction of the view). */
   shake?: number;
   /** Pulsing halos drawn over the image (image coordinates, 0..1). */
-  glows?: { x: number; y: number; r: number; color: string; flicker?: number }[];
+  glows?: { x: number; y: number; r: number; color: string; flicker?: number; until?: number }[];
+  /** The picture darkens from `at` (ms in the shot), e.g. a light switched off. */
+  dim?: { at: number; amount: number };
   /** Fade from black at the start / to black at the end, in ms. */
   fadeIn?: number;
   fadeOut?: number;
+  /** Colour of the fades (default black), e.g. white for a memory. */
+  fadeColor?: string;
+  /** 'memory': warm, faded picture with a vignette (flashbacks). */
+  tone?: 'memory';
 }
 
 export interface CutCue {

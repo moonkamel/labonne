@@ -64,3 +64,14 @@ export function validateCutscene(def: CutsceneDef): string[] {
   }
   return errors;
 }
+
+/** A halo with `until` (ms local to the shot) is switched off from that time. */
+export function glowAlive(glow: { until?: number }, local: number): boolean {
+  return glow.until === undefined || local < glow.until;
+}
+
+/** Darkness (0..1) added over the picture: 0 before `dim.at`, then reaches `amount` quickly (a light going out). */
+export function dimAt(shot: CutShot, local: number): number {
+  if (!shot.dim || local < shot.dim.at) return 0;
+  return shot.dim.amount * Math.min(1, (local - shot.dim.at) / 150);
+}

@@ -1,13 +1,15 @@
 {
   "startScene": "cantina",
   "initialFlags": {
+    "intro_vue": false,
+    "nessa_parle": false,
     "jeton_pris": false,
     "jeton_donne": false,
     "jukebox_ouvert": false,
     "panneau_repare": false,
-    "intro_vue": false,
-    "dross_parle": false,
-    "dross_occupe": false
+    "guetteur_aveugle": false,
+    "code_connu": false,
+    "boite_ouverte": false
   },
   "player": {
     "name": "Ilan Sorr",
@@ -55,7 +57,8 @@
     "confirmNew": "Effacer la partie en cours et recommencer ?",
     "tapToStart": "Toucher l'écran pour commencer",
     "skip": "Passer ›",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "noHint": "Je sais ce qu'il me reste à faire."
   },
   "intro": "intro"
 }

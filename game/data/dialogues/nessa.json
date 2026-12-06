@@ -1,0 +1,107 @@
+{
+  "id": "nessa",
+  "actor": "nessa",
+  "greeting": [
+    {
+      "say": "C'est vous qui avez appelé ?"
+    },
+    {
+      "say": "Pas si fort. Ne t'assieds pas. Fais comme si on ne se connaissait pas.",
+      "by": "nessa"
+    }
+  ],
+  "topics": [
+    {
+      "id": "lina",
+      "label": "Lina",
+      "if": [
+        "!nessa_parle"
+      ],
+      "do": [
+        {
+          "say": "Vous avez dit que quelqu'un savait ce qui est arrivé à ma fille."
+        },
+        {
+          "say": "Je ne sais pas où elle est. Mais on m'a confié ça. Pour toi.",
+          "by": "nessa"
+        },
+        {
+          "give": "boite"
+        },
+        {
+          "set": "nessa_parle"
+        },
+        {
+          "say": "Ouvre-la. Pas ici… Lui, au comptoir. Il me suit depuis les docks.",
+          "by": "nessa"
+        },
+        {
+          "say": "Ouvrir cette boîte. Sans que l'homme du comptoir me voie."
+        }
+      ]
+    },
+    {
+      "id": "qui",
+      "label": "Qui êtes-vous ?",
+      "do": [
+        {
+          "say": "Quelqu'un qui rend un service. Nessa, si tu veux un nom.",
+          "by": "nessa"
+        },
+        {
+          "say": "Ça ne t'avancera à rien.",
+          "by": "nessa"
+        }
+      ]
+    },
+    {
+      "id": "donneur",
+      "label": "Qui vous a donné la boîte ?",
+      "if": [
+        "nessa_parle"
+      ],
+      "do": [
+        {
+          "say": "Je n'ai pas vu son visage. On m'a payée pour te la remettre ce soir, ici. En main propre.",
+          "by": "nessa"
+        },
+        {
+          "say": "Et vous ne l'avez pas ouverte ?"
+        },
+        {
+          "say": "Je ne connais pas le code. On m'a dit que toi, tu le connaissais.",
+          "by": "nessa"
+        }
+      ]
+    },
+    {
+      "id": "homme",
+      "label": "L'homme au comptoir",
+      "if": [
+        "nessa_parle",
+        "!guetteur_aveugle"
+      ],
+      "do": [
+        {
+          "say": "Il était sur le quai quand j'ai pris la boîte. Il était dans la navette. Il est là.",
+          "by": "nessa"
+        },
+        {
+          "say": "Tant qu'il me regarde dans ce miroir, je ne bouge pas.",
+          "by": "nessa"
+        }
+      ]
+    },
+    {
+      "id": "au_revoir",
+      "label": "À tout à l'heure",
+      "end": true,
+      "do": [
+        {
+          "say": "Va. Et ne me regarde pas comme ça. Il regarde.",
+          "by": "nessa"
+        }
+      ]
+    }
+  ]
+}

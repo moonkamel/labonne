@@ -33,3 +33,8 @@ export function actorPlacement(a: ActorDef, state: GameState): { x: number; y: n
   const alt = (a.alt ?? []).find((p) => evalConds(p.if, state));
   return alt ? { x: alt.x, y: alt.y } : { x: a.x, y: a.y };
 }
+
+/** Actors present for the current state. */
+export function visibleActors(actors: ActorDef[], state: GameState): ActorDef[] {
+  return actors.filter((a) => evalConds(a.if, state));
+}
