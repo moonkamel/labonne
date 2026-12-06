@@ -10,9 +10,9 @@
     "name": "Ilan Sorr",
     "color": "#8a9bb0",
     "textColor": "#e8e2d0",
-    "width": 24,
-    "height": 78,
-    "speed": 110
+    "width": 28,
+    "height": 100,
+    "speed": 120
   },
   "texts": {
     "cantDo": "Ça ne mènera à rien.",

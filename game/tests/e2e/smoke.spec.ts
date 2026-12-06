@@ -27,7 +27,21 @@ async function open(page: Page, errors: string[] = []) {
     return g.dialogueBox.visible;
   }, null, { timeout: 30_000, polling: 50 });
   const state = () => page.evaluate(() => window.__game.getState());
-  return { tap, settle, untilChoices, state };
+  /** Centre of a hotspot of the current scene, read from the content. */
+  const centre = async (id: string): Promise<[number, number]> => page.evaluate((hid) => {
+    const poly: [number, number][] = window.__game.currentScene().hotspots.find((h: any) => h.id === hid).polygon;
+    return [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length];
+  }, id);
+  /** Taps a hotspot then the eye or hand icon of the touch menu (same placement rule as ActionMenu). */
+  const verb = async (id: string, v: 'look' | 'use') => {
+    const [x, y] = await centre(id);
+    await tap(x, y);
+    const mx = Math.min(Math.max(x, 56), 584);
+    const my = Math.min(Math.max(y - 44, 64), 308);
+    await tap(mx + (v === 'use' ? 28 : -28), my);
+  };
+  const tapHs = async (id: string) => { const [x, y] = await centre(id); await tap(x, y); };
+  return { tap, settle, untilChoices, state, verb, tapHs };
 }
 
 const slot = (i: number): [number, number] => [34 + 58 * i, 369];
@@ -66,23 +80,23 @@ test('a corrupted save still starts the game', async ({ page }) => {
 
 test('walkthrough complet au doigt', async ({ page }) => {
   const errors: string[] = [];
-  const { tap, settle, untilChoices, state } = await open(page, errors);
+  const { tap, settle, untilChoices, state, verb, tapHs } = await open(page, errors);
 
   // Parler à Gorrh puis lui dire au revoir.
-  await tap(126, 120); await tap(154, 76);
+  await verb('gorrh', 'use');
   await untilChoices();
   await tap(320, 312); // dernier sujet : Au revoir
   await settle();
 
-  await tap(120, 290); await tap(148, 246); // banquette → utiliser
+  await verb('banquette', 'use');
   await settle();
   expect((await state()).inventory).toEqual(['jeton']);
 
-  await tap(...slot(0)); await tap(126, 120); // jeton sur Gorrh
+  await tap(...slot(0)); await tapHs('gorrh'); // jeton sur Gorrh
   await settle();
   expect((await state()).inventory).toEqual(['outil']);
 
-  await tap(...slot(0)); await tap(495, 150); // outil sur juke-box
+  await tap(...slot(0)); await tapHs('jukebox'); // outil sur juke-box
   await settle();
   expect((await state()).inventory).toEqual(['outil', 'cellule']);
 
@@ -90,11 +104,11 @@ test('walkthrough complet au doigt', async ({ page }) => {
   await settle();
   expect((await state()).inventory).toEqual(['outil', 'cellule_recablee']);
 
-  await tap(...slot(1)); await tap(540, 124); // cellule recâblée sur panneau
+  await tap(...slot(1)); await tapHs('panneau'); // cellule recâblée sur panneau
   await settle();
   expect((await state()).flags.panneau_repare).toBe(true);
 
-  await tap(590, 150); await tap(612, 106); // porte de service → utiliser
+  await verb('porte_service', 'use');
   await settle();
   expect((await state()).scene).toBe('fin');
   expect(await page.evaluate(() => window.__game.captionText())).toBe('Fin de la démo');
@@ -125,20 +139,21 @@ test('nouvelle partie pendant une réplique : le jeu reste jouable', async ({ pa
     }
   }, [SAVE]);
   page.on('dialog', (d) => d.accept());
-  const { tap, settle, state } = await open(page);
+  const { tap, settle, state, verb } = await open(page);
   await page.waitForFunction(() => window.__game.isBusy());
   await tap(616, 24); // ≡ → Nouvelle partie pendant la narration
   await page.waitForFunction(() => window.__game.getState().scene === 'cantina');
-  await tap(120, 290); await tap(148, 246); // banquette → utiliser
+  await verb('banquette', 'use');
   await settle();
   expect((await state()).inventory).toEqual(['jeton']);
 });
 
 test("regarder pendant la marche annule l'action en attente", async ({ page }) => {
-  const { tap, settle, state } = await open(page);
-  await tap(495, 150); await tap(523, 106); // juke-box → utiliser (le héros part)
+  const { settle, state, verb } = await open(page);
+  await verb('jukebox', 'use'); // le héros part vers le juke-box
   await page.waitForTimeout(250);
-  await tap(390, 75); await tap(362, 64); // hublot → regarder
+  await verb('hublot', 'look');
   await settle();
-  expect((await state()).pos).not.toEqual([495, 214]);
+  const approach = await page.evaluate(() => window.__game.currentScene().hotspots.find((h: any) => h.id === 'jukebox').approach);
+  expect((await state()).pos).not.toEqual(approach);
 });

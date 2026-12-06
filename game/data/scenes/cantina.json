@@ -3,171 +3,1210 @@
   "name": "Le Puits",
   "background": "#0b0f18",
   "shapes": [
-    { "color": "#141a26", "points": [[0, 0], [640, 0], [640, 195], [0, 195]] },
-    { "color": "#221a16", "points": [[0, 195], [640, 195], [640, 336], [0, 336]] },
-    { "color": "#1b1512", "points": [[0, 300], [640, 290], [640, 336], [0, 336]] },
-    { "color": "#3a2c22", "points": [[30, 70], [230, 70], [230, 76], [30, 76]] },
-    { "color": "#3a2c22", "points": [[30, 105], [230, 105], [230, 111], [30, 111]] },
-    { "color": "#4f6b5a", "points": [[45, 52], [53, 52], [53, 70], [45, 70]] },
-    { "color": "#7a3b2e", "points": [[62, 56], [70, 56], [70, 70], [62, 70]] },
-    { "color": "#c9a23a", "points": [[190, 88], [198, 88], [198, 105], [190, 105]] },
-    { "color": "#4f6b5a", "points": [[205, 92], [212, 92], [212, 105], [205, 105]] },
-    { "color": "#2a2418", "points": [[143, 50], [163, 50], [215, 150], [91, 150]] },
-    { "color": "#d9b36c", "points": [[135, 40], [171, 40], [163, 50], [143, 50]] },
-    { "color": "#d9b36c", "points": [[152, 0], [154, 0], [154, 40], [152, 40]] },
-    { "color": "#2a3242", "points": [[250, 64], [320, 64], [320, 195], [250, 195]] },
-    { "color": "#07090d", "points": [[256, 70], [314, 70], [314, 195], [256, 195]] },
-    { "color": "#2a3242", "points": [[356, 47], [424, 47], [424, 103], [356, 103]] },
-    { "color": "#0a1622", "points": [[362, 53], [418, 53], [418, 97], [362, 97]] },
-    { "color": "#1d3a4a", "points": [[368, 80], [395, 70], [414, 76], [414, 92], [368, 92]] },
-    { "color": "#d9b36c", "points": [[398, 60], [401, 60], [401, 63], [398, 63]] },
-    { "color": "#2b3138", "points": [[560, 65], [620, 65], [620, 195], [560, 195]] },
-    { "color": "#8a6a20", "points": [[560, 65], [620, 65], [620, 73], [560, 73]] },
-    { "color": "#1c2127", "points": [[588, 80], [592, 80], [592, 190], [588, 190]] },
-    { "color": "#3b2a20", "points": [[15, 150], [235, 150], [245, 215], [15, 228]] },
-    { "color": "#5a4030", "points": [[15, 150], [235, 150], [237, 158], [15, 158]] },
-    { "color": "#4a3a30", "points": [[330, 226], [412, 226], [412, 236], [330, 236]] },
-    { "color": "#2e241e", "points": [[365, 236], [377, 236], [377, 262], [365, 262]] },
-    { "color": "#5a262c", "points": [[40, 250], [200, 250], [200, 266], [40, 266]] },
-    { "color": "#4a1f24", "points": [[38, 266], [202, 266], [206, 320], [34, 320]] }
+    {
+      "color": "#141a26",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          640,
+          0
+        ],
+        [
+          640,
+          195
+        ],
+        [
+          0,
+          195
+        ]
+      ]
+    },
+    {
+      "color": "#221a16",
+      "points": [
+        [
+          0,
+          195
+        ],
+        [
+          640,
+          195
+        ],
+        [
+          640,
+          336
+        ],
+        [
+          0,
+          336
+        ]
+      ]
+    },
+    {
+      "color": "#1b1512",
+      "points": [
+        [
+          0,
+          300
+        ],
+        [
+          640,
+          290
+        ],
+        [
+          640,
+          336
+        ],
+        [
+          0,
+          336
+        ]
+      ]
+    },
+    {
+      "color": "#3a2c22",
+      "points": [
+        [
+          30,
+          70
+        ],
+        [
+          230,
+          70
+        ],
+        [
+          230,
+          76
+        ],
+        [
+          30,
+          76
+        ]
+      ]
+    },
+    {
+      "color": "#3a2c22",
+      "points": [
+        [
+          30,
+          105
+        ],
+        [
+          230,
+          105
+        ],
+        [
+          230,
+          111
+        ],
+        [
+          30,
+          111
+        ]
+      ]
+    },
+    {
+      "color": "#4f6b5a",
+      "points": [
+        [
+          45,
+          52
+        ],
+        [
+          53,
+          52
+        ],
+        [
+          53,
+          70
+        ],
+        [
+          45,
+          70
+        ]
+      ]
+    },
+    {
+      "color": "#7a3b2e",
+      "points": [
+        [
+          62,
+          56
+        ],
+        [
+          70,
+          56
+        ],
+        [
+          70,
+          70
+        ],
+        [
+          62,
+          70
+        ]
+      ]
+    },
+    {
+      "color": "#c9a23a",
+      "points": [
+        [
+          190,
+          88
+        ],
+        [
+          198,
+          88
+        ],
+        [
+          198,
+          105
+        ],
+        [
+          190,
+          105
+        ]
+      ]
+    },
+    {
+      "color": "#4f6b5a",
+      "points": [
+        [
+          205,
+          92
+        ],
+        [
+          212,
+          92
+        ],
+        [
+          212,
+          105
+        ],
+        [
+          205,
+          105
+        ]
+      ]
+    },
+    {
+      "color": "#2a2418",
+      "points": [
+        [
+          143,
+          50
+        ],
+        [
+          163,
+          50
+        ],
+        [
+          215,
+          150
+        ],
+        [
+          91,
+          150
+        ]
+      ]
+    },
+    {
+      "color": "#d9b36c",
+      "points": [
+        [
+          135,
+          40
+        ],
+        [
+          171,
+          40
+        ],
+        [
+          163,
+          50
+        ],
+        [
+          143,
+          50
+        ]
+      ]
+    },
+    {
+      "color": "#d9b36c",
+      "points": [
+        [
+          152,
+          0
+        ],
+        [
+          154,
+          0
+        ],
+        [
+          154,
+          40
+        ],
+        [
+          152,
+          40
+        ]
+      ]
+    },
+    {
+      "color": "#2a3242",
+      "points": [
+        [
+          250,
+          64
+        ],
+        [
+          320,
+          64
+        ],
+        [
+          320,
+          195
+        ],
+        [
+          250,
+          195
+        ]
+      ]
+    },
+    {
+      "color": "#07090d",
+      "points": [
+        [
+          256,
+          70
+        ],
+        [
+          314,
+          70
+        ],
+        [
+          314,
+          195
+        ],
+        [
+          256,
+          195
+        ]
+      ]
+    },
+    {
+      "color": "#2a3242",
+      "points": [
+        [
+          356,
+          47
+        ],
+        [
+          424,
+          47
+        ],
+        [
+          424,
+          103
+        ],
+        [
+          356,
+          103
+        ]
+      ]
+    },
+    {
+      "color": "#0a1622",
+      "points": [
+        [
+          362,
+          53
+        ],
+        [
+          418,
+          53
+        ],
+        [
+          418,
+          97
+        ],
+        [
+          362,
+          97
+        ]
+      ]
+    },
+    {
+      "color": "#1d3a4a",
+      "points": [
+        [
+          368,
+          80
+        ],
+        [
+          395,
+          70
+        ],
+        [
+          414,
+          76
+        ],
+        [
+          414,
+          92
+        ],
+        [
+          368,
+          92
+        ]
+      ]
+    },
+    {
+      "color": "#d9b36c",
+      "points": [
+        [
+          398,
+          60
+        ],
+        [
+          401,
+          60
+        ],
+        [
+          401,
+          63
+        ],
+        [
+          398,
+          63
+        ]
+      ]
+    },
+    {
+      "color": "#2b3138",
+      "points": [
+        [
+          560,
+          65
+        ],
+        [
+          620,
+          65
+        ],
+        [
+          620,
+          195
+        ],
+        [
+          560,
+          195
+        ]
+      ]
+    },
+    {
+      "color": "#8a6a20",
+      "points": [
+        [
+          560,
+          65
+        ],
+        [
+          620,
+          65
+        ],
+        [
+          620,
+          73
+        ],
+        [
+          560,
+          73
+        ]
+      ]
+    },
+    {
+      "color": "#1c2127",
+      "points": [
+        [
+          588,
+          80
+        ],
+        [
+          592,
+          80
+        ],
+        [
+          592,
+          190
+        ],
+        [
+          588,
+          190
+        ]
+      ]
+    },
+    {
+      "color": "#3b2a20",
+      "points": [
+        [
+          15,
+          150
+        ],
+        [
+          235,
+          150
+        ],
+        [
+          245,
+          215
+        ],
+        [
+          15,
+          228
+        ]
+      ]
+    },
+    {
+      "color": "#5a4030",
+      "points": [
+        [
+          15,
+          150
+        ],
+        [
+          235,
+          150
+        ],
+        [
+          237,
+          158
+        ],
+        [
+          15,
+          158
+        ]
+      ]
+    },
+    {
+      "color": "#4a3a30",
+      "points": [
+        [
+          330,
+          226
+        ],
+        [
+          412,
+          226
+        ],
+        [
+          412,
+          236
+        ],
+        [
+          330,
+          236
+        ]
+      ]
+    },
+    {
+      "color": "#2e241e",
+      "points": [
+        [
+          365,
+          236
+        ],
+        [
+          377,
+          236
+        ],
+        [
+          377,
+          262
+        ],
+        [
+          365,
+          262
+        ]
+      ]
+    },
+    {
+      "color": "#5a262c",
+      "points": [
+        [
+          40,
+          250
+        ],
+        [
+          200,
+          250
+        ],
+        [
+          200,
+          266
+        ],
+        [
+          40,
+          266
+        ]
+      ]
+    },
+    {
+      "color": "#4a1f24",
+      "points": [
+        [
+          38,
+          266
+        ],
+        [
+          202,
+          266
+        ],
+        [
+          206,
+          320
+        ],
+        [
+          34,
+          320
+        ]
+      ]
+    }
   ],
   "walk": {
-    "polygon": [[15, 330], [625, 330], [625, 197], [245, 197], [245, 222], [15, 238]],
-    "holes": [
-      [[34, 268], [206, 268], [206, 322], [34, 322]],
-      [[328, 238], [414, 238], [414, 262], [328, 262]]
-    ]
+    "polygon": [
+      [
+        190,
+        336
+      ],
+      [
+        310,
+        336
+      ],
+      [
+        310,
+        224
+      ],
+      [
+        615,
+        222
+      ],
+      [
+        615,
+        203
+      ],
+      [
+        190,
+        203
+      ]
+    ],
+    "holes": []
   },
-  "scale": { "yFar": 197, "sFar": 0.72, "yNear": 330, "sNear": 1.05 },
-  "spawn": [300, 292],
+  "scale": {
+    "yFar": 203,
+    "sFar": 0.95,
+    "yNear": 336,
+    "sNear": 1.35
+  },
+  "spawn": [
+    250,
+    280
+  ],
   "actors": [
-    { "id": "gorrh", "name": "Gorrh", "color": "#5d6b3a", "textColor": "#b7c98a", "x": 126, "y": 150, "w": 36, "h": 70 },
-    { "id": "homme_vey", "name": "Homme de Vey", "color": "#4a2020", "textColor": "#c98a8a", "x": 334, "y": 197, "w": 24, "h": 62 }
+    {
+      "id": "gorrh",
+      "name": "Gorrh",
+      "color": "#5d6b3a",
+      "textColor": "#b7c98a",
+      "x": 76,
+      "y": 130,
+      "w": 40,
+      "h": 72
+    },
+    {
+      "id": "homme_vey",
+      "name": "Homme de Vey",
+      "color": "#4a2020",
+      "textColor": "#c98a8a",
+      "x": 238,
+      "y": 200,
+      "w": 28,
+      "h": 92
+    }
   ],
   "hotspots": [
     {
       "id": "hublot",
       "name": "Hublot",
-      "polygon": [[356, 45], [424, 45], [424, 105], [356, 105]],
-      "approach": [390, 210],
-      "look": [{ "do": [{ "say": "Les docks de Tessar Bas. Des cargos rouillés, des projecteurs, la pluie acide." }, { "say": "Mon vaisseau est quelque part là-dessous. Saisi, lui aussi." }] }],
-      "use": [{ "do": [{ "say": "Verre blindé. Personne ne sort du Puits par là." }] }]
+      "polygon": [
+        [
+          270,
+          6
+        ],
+        [
+          480,
+          6
+        ],
+        [
+          480,
+          128
+        ],
+        [
+          270,
+          128
+        ]
+      ],
+      "approach": [
+        380,
+        212
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Les docks de Tessar Bas. Des cargos rouillés, des projecteurs, la pluie acide."
+            },
+            {
+              "say": "Mon vaisseau est quelque part là-dessous. Saisi, lui aussi."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Verre blindé. Personne ne sort du Puits par là."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "table",
       "name": "Table",
-      "polygon": [[328, 222], [414, 222], [414, 262], [328, 262]],
-      "approach": [370, 282],
-      "look": [{ "do": [{ "say": "Des verres vides, une odeur de carburant. Personne ne s'assoit ici longtemps." }] }],
-      "use": [{ "do": [{ "say": "Rien d'utile. Rien de propre non plus." }] }]
+      "polygon": [
+        [
+          355,
+          236
+        ],
+        [
+          532,
+          236
+        ],
+        [
+          532,
+          292
+        ],
+        [
+          355,
+          292
+        ]
+      ],
+      "approach": [
+        300,
+        282
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Des verres vides, une odeur de carburant. Personne ne s'assoit ici longtemps."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Rien d'utile. Rien de propre non plus."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "banquette",
       "name": "Banquette",
-      "polygon": [[34, 250], [206, 250], [206, 320], [34, 320]],
-      "approach": [120, 246],
+      "polygon": [
+        [
+          0,
+          198
+        ],
+        [
+          186,
+          198
+        ],
+        [
+          186,
+          336
+        ],
+        [
+          0,
+          336
+        ]
+      ],
+      "approach": [
+        200,
+        250
+      ],
       "look": [
-        { "if": ["!jeton_pris"], "do": [{ "say": "Une banquette éventrée. Quelque chose brille entre les coussins." }] },
-        { "do": [{ "say": "Une banquette éventrée. Elle a connu des jours meilleurs. Moi aussi." }] }
+        {
+          "if": [
+            "!jeton_pris"
+          ],
+          "do": [
+            {
+              "say": "Une banquette éventrée. Quelque chose brille entre les coussins."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Une banquette éventrée. Elle a connu des jours meilleurs. Moi aussi."
+            }
+          ]
+        }
       ],
       "use": [
-        { "if": ["!jeton_pris"], "do": [{ "give": "jeton" }, { "set": "jeton_pris" }, { "say": "Un jeton de crédit. Quelqu'un l'a perdu. Moi, je le trouve." }] },
-        { "do": [{ "say": "Il n'y a plus rien entre ces coussins." }] }
+        {
+          "if": [
+            "!jeton_pris"
+          ],
+          "do": [
+            {
+              "give": "jeton"
+            },
+            {
+              "set": "jeton_pris"
+            },
+            {
+              "say": "Un jeton de crédit. Quelqu'un l'a perdu. Moi, je le trouve."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Il n'y a plus rien entre ces coussins."
+            }
+          ]
+        }
       ]
     },
     {
       "id": "entree",
       "name": "Entrée principale",
-      "polygon": [[250, 64], [350, 64], [350, 197], [250, 197]],
-      "approach": [290, 212],
-      "look": [{ "do": [{ "say": "L'entrée principale. L'homme de Vey s'y adosse." }, { "say": "Il ne m'a pas quitté des yeux depuis que je suis entré." }] }],
-      "use": [{ "do": [{ "say": "Passer devant lui ? Autant me livrer à Vey moi-même." }] }]
+      "polygon": [
+        [
+          165,
+          56
+        ],
+        [
+          254,
+          56
+        ],
+        [
+          254,
+          200
+        ],
+        [
+          165,
+          200
+        ]
+      ],
+      "approach": [
+        215,
+        212
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "L'entrée principale. L'homme de Vey s'y adosse."
+            },
+            {
+              "say": "Il ne m'a pas quitté des yeux depuis que je suis entré."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Passer devant lui ? Autant me livrer à Vey moi-même."
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "gorrh",
       "name": "Gorrh",
-      "polygon": [[104, 76], [148, 76], [148, 152], [104, 152]],
-      "approach": [150, 242],
-      "look": [{ "do": [{ "say": "Gorrh. Quatre bras, aucun sourire. Il tenait déjà Le Puits avant ma naissance." }] }],
-      "use": [{ "do": [{ "dialogue": "gorrh" }] }],
+      "polygon": [
+        [
+          50,
+          58
+        ],
+        [
+          102,
+          58
+        ],
+        [
+          102,
+          132
+        ],
+        [
+          50,
+          132
+        ]
+      ],
+      "approach": [
+        202,
+        212
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Gorrh. Quatre bras, aucun sourire. Il tenait déjà Le Puits avant ma naissance."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "gorrh"
+            }
+          ]
+        }
+      ],
       "useItem": {
         "jeton": [
-          { "if": ["!jeton_donne"], "do": [
-            { "say": "Vingt crédits. Pour ta clé hydraulique." },
-            { "say": "...Tu me la rendras. Et tu n'es jamais venu ici.", "by": "gorrh" },
-            { "take": "jeton" },
-            { "give": "outil" },
-            { "set": "jeton_donne" }
-          ] }
+          {
+            "if": [
+              "!jeton_donne"
+            ],
+            "do": [
+              {
+                "say": "Vingt crédits. Pour ta clé hydraulique."
+              },
+              {
+                "say": "...Tu me la rendras. Et tu n'es jamais venu ici.",
+                "by": "gorrh"
+              },
+              {
+                "take": "jeton"
+              },
+              {
+                "give": "outil"
+              },
+              {
+                "set": "jeton_donne"
+              }
+            ]
+          }
         ],
-        "outil": [{ "do": [{ "say": "Garde-la. Tu me la rendras quand tu seras sorti d'ici. Si tu sors.", "by": "gorrh" }] }],
-        "cellule": [{ "do": [{ "say": "Ne me montre pas ça. Je ne veux pas savoir d'où ça vient.", "by": "gorrh" }] }]
+        "outil": [
+          {
+            "do": [
+              {
+                "say": "Garde-la. Tu me la rendras quand tu seras sorti d'ici. Si tu sors.",
+                "by": "gorrh"
+              }
+            ]
+          }
+        ],
+        "cellule": [
+          {
+            "do": [
+              {
+                "say": "Ne me montre pas ça. Je ne veux pas savoir d'où ça vient.",
+                "by": "gorrh"
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "id": "jukebox",
       "name": "Juke-box",
       "draw": "#5a2a3a",
-      "polygon": [[468, 100], [522, 100], [522, 194], [468, 194]],
-      "approach": [495, 214],
+      "polygon": [
+        [
+          465,
+          92
+        ],
+        [
+          543,
+          92
+        ],
+        [
+          543,
+          206
+        ],
+        [
+          465,
+          206
+        ]
+      ],
+      "approach": [
+        505,
+        214
+      ],
       "look": [
-        { "if": ["!jukebox_ouvert"], "do": [{ "say": "Un juke-box hors d'âge, muet depuis des mois." }, { "say": "Sa cellule d'énergie, elle, doit encore tenir." }] },
-        { "do": [{ "say": "Le juke-box, éventré. Je lui ai pris son cœur." }] }
+        {
+          "if": [
+            "!jukebox_ouvert"
+          ],
+          "do": [
+            {
+              "say": "Un juke-box hors d'âge, muet depuis des mois."
+            },
+            {
+              "say": "Sa cellule d'énergie, elle, doit encore tenir."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le juke-box, éventré. Je lui ai pris son cœur."
+            }
+          ]
+        }
       ],
       "use": [
-        { "if": ["!jukebox_ouvert"], "do": [{ "say": "Le capot est vissé. Il me faudrait un outil." }] },
-        { "do": [{ "say": "Il n'y a plus rien à en tirer." }] }
+        {
+          "if": [
+            "!jukebox_ouvert"
+          ],
+          "do": [
+            {
+              "say": "Le capot est vissé. Il me faudrait un outil."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Il n'y a plus rien à en tirer."
+            }
+          ]
+        }
       ],
       "useItem": {
         "outil": [
-          { "if": ["!jukebox_ouvert"], "do": [
-            { "say": "Quatre vis. Le capot cède." },
-            { "give": "cellule" },
-            { "set": "jukebox_ouvert" },
-            { "say": "La cellule crépite au creux de ma main. Une décharge ? Non..." },
-            { "say": "C'était presque chaud. Presque vivant." }
-          ] },
-          { "do": [{ "say": "Il n'y a plus rien à en tirer." }] }
+          {
+            "if": [
+              "!jukebox_ouvert"
+            ],
+            "do": [
+              {
+                "say": "Quatre vis. Le capot cède."
+              },
+              {
+                "give": "cellule"
+              },
+              {
+                "set": "jukebox_ouvert"
+              },
+              {
+                "say": "La cellule crépite au creux de ma main. Une décharge ? Non..."
+              },
+              {
+                "say": "C'était presque chaud. Presque vivant."
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Il n'y a plus rien à en tirer."
+              }
+            ]
+          }
         ]
       }
     },
     {
       "id": "porte_service",
       "name": "Porte de service",
-      "polygon": [[560, 65], [620, 65], [620, 197], [560, 197]],
-      "approach": [590, 212],
+      "polygon": [
+        [
+          582,
+          24
+        ],
+        [
+          640,
+          24
+        ],
+        [
+          640,
+          206
+        ],
+        [
+          582,
+          206
+        ]
+      ],
+      "approach": [
+        605,
+        214
+      ],
       "look": [
-        { "if": ["panneau_repare"], "do": [{ "say": "La porte de service. Déverrouillée. Derrière : les docks, et peut-être une chance." }] },
-        { "do": [{ "say": "La porte de service, vers les docks. Verrouillée." }, { "say": "Le panneau à côté est mort." }] }
+        {
+          "if": [
+            "panneau_repare"
+          ],
+          "do": [
+            {
+              "say": "La porte de service. Déverrouillée. Derrière : les docks, et peut-être une chance."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "La porte de service, vers les docks. Verrouillée."
+            },
+            {
+              "say": "Le panneau à côté est mort."
+            }
+          ]
+        }
       ],
       "use": [
-        { "if": ["panneau_repare"], "do": [{ "say": "Adieu, Le Puits." }, { "goto": "fin" }] },
-        { "do": [{ "say": "Verrouillée. Il faut d'abord remettre le panneau en marche." }] }
+        {
+          "if": [
+            "panneau_repare"
+          ],
+          "do": [
+            {
+              "say": "Adieu, Le Puits."
+            },
+            {
+              "goto": "fin"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Verrouillée. Il faut d'abord remettre le panneau en marche."
+            }
+          ]
+        }
       ]
     },
     {
       "id": "panneau",
       "name": "Panneau électrique",
       "draw": "#3a4048",
-      "polygon": [[526, 106], [554, 106], [554, 142], [526, 142]],
-      "approach": [540, 212],
+      "polygon": [
+        [
+          525,
+          44
+        ],
+        [
+          563,
+          44
+        ],
+        [
+          563,
+          97
+        ],
+        [
+          525,
+          97
+        ]
+      ],
+      "approach": [
+        560,
+        214
+      ],
       "look": [
-        { "if": ["!panneau_repare"], "do": [{ "say": "Le panneau de la porte de service. Le logement de la cellule est vide." }, { "say": "Quelqu'un s'est servi." }] },
-        { "do": [{ "say": "Le panneau ronronne. Le voyant est vert." }] }
+        {
+          "if": [
+            "!panneau_repare"
+          ],
+          "do": [
+            {
+              "say": "Le panneau de la porte de service. Le logement de la cellule est vide."
+            },
+            {
+              "say": "Quelqu'un s'est servi."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le panneau ronronne. Le voyant est vert."
+            }
+          ]
+        }
       ],
       "use": [
-        { "if": ["!panneau_repare"], "do": [{ "say": "Sans cellule d'énergie, ce panneau est mort." }] },
-        { "do": [{ "say": "Il fonctionne. Inutile d'y toucher." }] }
+        {
+          "if": [
+            "!panneau_repare"
+          ],
+          "do": [
+            {
+              "say": "Sans cellule d'énergie, ce panneau est mort."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Il fonctionne. Inutile d'y toucher."
+            }
+          ]
+        }
       ],
       "useItem": {
-        "cellule": [{ "do": [{ "say": "Les connecteurs sont arrachés. Elle ne fera pas contact sans être recâblée." }] }],
-        "cellule_recablee": [{ "if": ["!panneau_repare"], "do": [
-          { "say": "Je l'enclenche dans son logement..." },
-          { "take": "cellule_recablee" },
-          { "set": "panneau_repare" },
-          { "say": "Le voyant passe au vert. La porte de service est déverrouillée." }
-        ] }]
+        "cellule": [
+          {
+            "do": [
+              {
+                "say": "Les connecteurs sont arrachés. Elle ne fera pas contact sans être recâblée."
+              }
+            ]
+          }
+        ],
+        "cellule_recablee": [
+          {
+            "if": [
+              "!panneau_repare"
+            ],
+            "do": [
+              {
+                "say": "Je l'enclenche dans son logement..."
+              },
+              {
+                "take": "cellule_recablee"
+              },
+              {
+                "set": "panneau_repare"
+              },
+              {
+                "say": "Le voyant passe au vert. La porte de service est déverrouillée."
+              }
+            ]
+          }
+        ]
       }
     }
-  ]
+  ],
+  "image": "images/cantina.jpg"
 }
