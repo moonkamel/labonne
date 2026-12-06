@@ -1,0 +1,68 @@
+export type Pt = [number, number];
+/** "flag" | "!flag" | "has:item" | "!has:item" */
+export type Cond = string;
+
+export type Effect =
+  | { say: string; by?: string }
+  | { set: string; value?: boolean | number }
+  | { give: string }
+  | { take: string }
+  | { dialogue: string }
+  | { goto: string }
+  | { walk: Pt };
+
+export interface Reaction { if?: Cond[]; do: Effect[] }
+
+export interface HotspotDef {
+  id: string;
+  name: string;
+  polygon: Pt[];
+  approach?: Pt;
+  if?: Cond[];
+  draw?: string;
+  look: Reaction[];
+  use: Reaction[];
+  useItem?: Record<string, Reaction[]>;
+}
+
+export interface ActorDef { id: string; name: string; color: string; x: number; y: number; w: number; h: number; textColor: string }
+
+export interface WalkArea { polygon: Pt[]; holes: Pt[][] }
+
+export interface SceneScale { yFar: number; sFar: number; yNear: number; sNear: number }
+
+export interface SceneDef {
+  id: string;
+  name: string;
+  background: string;
+  image?: string;
+  shapes: { color: string; points: Pt[] }[];
+  walk: WalkArea | null;
+  scale: SceneScale;
+  spawn: Pt;
+  actors: ActorDef[];
+  hotspots: HotspotDef[];
+  onEnter?: Reaction[];
+}
+
+export interface ItemDef { id: string; name: string; color: string; look: Reaction[] }
+export interface ComboDef { a: string; b: string; do: Effect[] }
+export interface DialogueTopic { id: string; label: string; if?: Cond[]; do: Effect[]; end?: boolean }
+export interface DialogueDef { id: string; actor: string; greeting: Effect[]; topics: DialogueTopic[] }
+
+export interface GameTexts { cantDo: string; cantCombine: string; cantReach: string; rotate: string; newGame: string; menu: string; confirmNew: string }
+
+export interface GameDef {
+  startScene: string;
+  initialFlags: Record<string, boolean | number>;
+  player: { name: string; color: string; textColor: string; width: number; height: number; speed: number };
+  texts: GameTexts;
+}
+
+export interface GameContent {
+  game: GameDef;
+  items: ItemDef[];
+  combos: ComboDef[];
+  scenes: Record<string, SceneDef>;
+  dialogues: Record<string, DialogueDef>;
+}
