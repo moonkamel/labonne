@@ -1,0 +1,43 @@
+{
+  "items": [
+    {
+      "id": "jeton",
+      "name": "Jeton de crédit",
+      "color": "#c9a23a",
+      "look": [{ "do": [{ "say": "Un jeton de vingt crédits, rayé, encore valable. De quoi payer un service. Pas de quoi rembourser Vey." }] }]
+    },
+    {
+      "id": "outil",
+      "name": "Clé hydraulique",
+      "color": "#7d8b96",
+      "look": [{ "do": [{ "say": "La clé de Gorrh. Lourde, graisseuse, fiable. Comme les miennes, avant que Vey fasse saisir mon atelier." }] }]
+    },
+    {
+      "id": "cellule",
+      "name": "Cellule d'énergie",
+      "color": "#3fa7b5",
+      "look": [{ "do": [
+        { "say": "Une cellule de juke-box, connecteurs arrachés." },
+        { "say": "Quand je la serre, elle crépite contre ma paume. Comme si elle me répondait." }
+      ] }]
+    },
+    {
+      "id": "cellule_recablee",
+      "name": "Cellule recâblée",
+      "color": "#58d1c0",
+      "look": [{ "do": [{ "say": "Connecteurs refaits à la main. Elle tiendra le temps d'ouvrir une porte." }] }]
+    }
+  ],
+  "combos": [
+    {
+      "a": "cellule",
+      "b": "outil",
+      "do": [
+        { "say": "Je resserre les bornes, je recourbe les connecteurs." },
+        { "say": "Du travail de mécano. Le seul que je sache faire." },
+        { "take": "cellule" },
+        { "give": "cellule_recablee" }
+      ]
+    }
+  ]
+}

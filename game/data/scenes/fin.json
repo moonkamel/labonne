@@ -1,0 +1,22 @@
+{
+  "id": "fin",
+  "name": "Les docks",
+  "background": "#05070c",
+  "shapes": [
+    { "color": "#0d1420", "points": [[0, 220], [640, 200], [640, 336], [0, 336]] },
+    { "color": "#1a2433", "points": [[60, 120], [220, 90], [240, 200], [70, 215]] },
+    { "color": "#141c28", "points": [[380, 70], [600, 50], [620, 190], [400, 205]] },
+    { "color": "#d9b36c", "points": [[300, 60], [306, 60], [306, 66], [300, 66]] }
+  ],
+  "walk": null,
+  "scale": { "yFar": 0, "sFar": 1, "yNear": 336, "sNear": 1 },
+  "spawn": [320, 300],
+  "actors": [],
+  "hotspots": [],
+  "onEnter": [
+    { "do": [
+      { "say": "Les docks. La pluie. Et quelque part dans l'ombre, quelqu'un qui sait déjà ce que je suis.", "by": "narrateur" },
+      { "say": "Fin de la démo. Merci d'avoir joué.", "by": "narrateur" }
+    ] }
+  ]
+}

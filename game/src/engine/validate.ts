@@ -1,0 +1,56 @@
+import type { Effect, GameContent, Reaction } from './types';
+import { isWalkable } from './geometry';
+
+export const NARRATOR = 'narrateur';
+
+/** Cross-reference checks on the content; returns human readable errors. */
+export function validateContent(c: GameContent): string[] {
+  const errors: string[] = [];
+  const items = new Set(c.items.map((i) => i.id));
+  const actors = new Set(Object.values(c.scenes).flatMap((s) => s.actors.map((a) => a.id)));
+
+  const checkEffects = (where: string, fx: Effect[]) => {
+    for (const e of fx) {
+      if ('give' in e && !items.has(e.give)) errors.push(`${where}: objet inconnu « ${e.give} »`);
+      if ('take' in e && !items.has(e.take)) errors.push(`${where}: objet inconnu « ${e.take} »`);
+      if ('goto' in e && !c.scenes[e.goto]) errors.push(`${where}: scène inconnue « ${e.goto} »`);
+      if ('dialogue' in e && !c.dialogues[e.dialogue]) errors.push(`${where}: dialogue inconnu « ${e.dialogue} »`);
+      if ('say' in e && e.by && e.by !== 'player' && e.by !== NARRATOR && !actors.has(e.by)) {
+        errors.push(`${where}: locuteur inconnu « ${e.by} »`);
+      }
+      if ('set' in e && !(e.set in c.game.initialFlags)) errors.push(`${where}: flag non déclaré « ${e.set} »`);
+    }
+  };
+  const checkReactions = (where: string, rs: Reaction[] | undefined) => (rs ?? []).forEach((r, i) => checkEffects(`${where}[${i}]`, r.do));
+
+  if (!c.scenes[c.game.startScene]) errors.push(`scène de départ inconnue « ${c.game.startScene} »`);
+  for (const it of c.items) checkReactions(`objet ${it.id}`, it.look);
+  for (const k of c.combos) {
+    if (!items.has(k.a) || !items.has(k.b)) errors.push(`combinaison ${k.a}+${k.b}: objet inconnu`);
+    checkEffects(`combinaison ${k.a}+${k.b}`, k.do);
+  }
+  for (const d of Object.values(c.dialogues)) {
+    if (!actors.has(d.actor)) errors.push(`dialogue ${d.id}: acteur inconnu « ${d.actor} »`);
+    checkEffects(`dialogue ${d.id} accueil`, d.greeting);
+    for (const t of d.topics) checkEffects(`dialogue ${d.id}.${t.id}`, t.do);
+  }
+  for (const s of Object.values(c.scenes)) {
+    if (s.walk) {
+      if (s.walk.polygon.length < 3) errors.push(`scène ${s.id}: zone marchable < 3 points`);
+      if (!isWalkable(s.spawn, s.walk)) errors.push(`scène ${s.id}: point d'apparition hors zone marchable`);
+    }
+    checkReactions(`scène ${s.id} onEnter`, s.onEnter);
+    for (const h of s.hotspots) {
+      const w = `scène ${s.id} hotspot ${h.id}`;
+      if (h.polygon.length < 3) errors.push(`${w}: polygone < 3 points`);
+      if (h.approach && s.walk && !isWalkable(h.approach, s.walk)) errors.push(`${w}: point d'approche hors zone marchable`);
+      checkReactions(`${w} look`, h.look);
+      checkReactions(`${w} use`, h.use);
+      for (const [item, rs] of Object.entries(h.useItem ?? {})) {
+        if (!items.has(item)) errors.push(`${w}: useItem objet inconnu « ${item} »`);
+        checkReactions(`${w} useItem ${item}`, rs);
+      }
+    }
+  }
+  return errors;
+}

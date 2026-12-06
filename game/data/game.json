@@ -1,0 +1,26 @@
+{
+  "startScene": "cantina",
+  "initialFlags": {
+    "jeton_pris": false,
+    "jeton_donne": false,
+    "jukebox_ouvert": false,
+    "panneau_repare": false
+  },
+  "player": {
+    "name": "Ilan Sorr",
+    "color": "#8a9bb0",
+    "textColor": "#e8e2d0",
+    "width": 24,
+    "height": 78,
+    "speed": 110
+  },
+  "texts": {
+    "cantDo": "Ça ne mènera à rien.",
+    "cantCombine": "Ces deux-là ne vont pas ensemble.",
+    "cantReach": "Je ne peux pas aller là.",
+    "rotate": "Tournez votre appareil à l'horizontale.",
+    "newGame": "Nouvelle partie",
+    "menu": "Menu",
+    "confirmNew": "Effacer la partie en cours et recommencer ?"
+  }
+}
