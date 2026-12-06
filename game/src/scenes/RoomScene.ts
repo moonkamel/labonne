@@ -78,6 +78,8 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
         if (a.idle) this.load.spritesheet(`actorIdle:${a.id}`, import.meta.env.BASE_URL + a.idle.sheet, { frameWidth: a.idle.frameWidth, frameHeight: a.idle.frameHeight });
       }
     }
+    const props = new Set(Object.values(this.content.scenes).flatMap((sc) => (sc.props ?? []).map((p) => p.image)));
+    for (const img of props) this.load.image(`prop:${img}`, import.meta.env.BASE_URL + img);
     for (const it of this.content.items) if (it.icon) this.load.image(`item:${it.id}`, import.meta.env.BASE_URL + it.icon);
     const sprites = this.content.game.player.sprites;
     if (sprites) for (const [view, path] of Object.entries(sprites)) this.load.image(`pl:${view}`, import.meta.env.BASE_URL + path);
@@ -162,6 +164,9 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     } else {
       for (const shape of sc.shapes) keep(this.poly(shape.points, shape.color).setDepth(-1));
       for (const h of visibleHotspots(sc, this.state)) if (h.draw) keep(this.poly(h.polygon, h.draw).setDepth(-1));
+    }
+    for (const p of (sc.props ?? []).filter((d) => evalConds(d.if, this.state))) {
+      if (this.textures.exists(`prop:${p.image}`)) keep(this.add.image(p.x, p.y, `prop:${p.image}`).setOrigin(0).setDisplaySize(p.w, p.h).setDepth(p.depth ?? -1.5));
     }
     this.ambient?.build((sc.ambient ?? []).filter((d) => evalConds(d.if, this.state)), keep);
     this.actorViews.clear();

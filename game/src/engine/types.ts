@@ -1,5 +1,5 @@
 export type Pt = [number, number];
-/** "flag" | "!flag" | "has:item" | "!has:item" */
+/** "flag" | "!flag" | "has:item" | "!has:item" | "flag==3" | "!flag==3" */
 export type Cond = string;
 
 export type Effect =
@@ -66,11 +66,18 @@ export interface SceneDef {
   occluders?: { polygon: Pt[]; y: number }[];
   /** Permanent centred text (e.g. end screen). */
   caption?: string;
+  /**
+   * Pictures laid on the background while their conditions hold (an open locker, a lamp switched off,
+   * the symbol shown by a lock ring): top-left x, y and size in room pixels; `depth` defaults to just above the background.
+   */
+  props?: PropDef[];
   /** Ambient animations drawn over the background (rain, lights, smoke, diodes). */
   ambient?: AmbientDef[];
   /** Graded hints, one per puzzle thread (see engine/hints). */
   hints?: HintDef[];
 }
+
+export interface PropDef { image: string; x: number; y: number; w: number; h: number; depth?: number; if?: Cond[] }
 
 /** A puzzle thread for the help button: solved once all `solved` conditions hold; three texts from a nudge to almost the answer. */
 export interface HintDef { id: string; solved: Cond[]; texts: [string, string, string]; if?: Cond[] }

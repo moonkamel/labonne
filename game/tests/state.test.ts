@@ -21,6 +21,13 @@ describe('conditions', () => {
     expect(evalCond('inconnu', s0)).toBe(false);
     expect(evalCond('n', s0)).toBe(true);
   });
+  test('numeric value', () => {
+    expect(evalCond('n==2', s0)).toBe(true);
+    expect(evalCond('n==1', s0)).toBe(false);
+    expect(evalCond('!n==1', s0)).toBe(true);
+    expect(evalCond('inconnu==0', s0)).toBe(true); // absent counts as 0
+    expect(evalCond('porte==0', s0)).toBe(true); // false counts as 0
+  });
   test('inventory', () => {
     expect(evalCond('has:jeton', s0)).toBe(true);
     expect(evalCond('!has:jeton', s0)).toBe(false);

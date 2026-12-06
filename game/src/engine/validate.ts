@@ -1,6 +1,7 @@
 import type { Cond, Effect, GameContent, Reaction } from './types';
 import { isWalkable } from './geometry';
 import { validateCutscene } from './cutscene';
+import { condFlag } from './conditions';
 
 export const NARRATOR = 'narrateur';
 
@@ -28,7 +29,7 @@ export function validateContent(c: GameContent): string[] {
     for (const raw of cs ?? []) {
       const c = raw.startsWith('!') ? raw.slice(1) : raw;
       if (c.startsWith('has:')) { if (!items.has(c.slice(4))) errors.push(`${where}: condition sur un objet inconnu « ${c.slice(4)} »`); }
-      else if (!(c in c_flags)) errors.push(`${where}: condition sur un flag non déclaré « ${c} »`);
+      else if (!(condFlag(c)! in c_flags)) errors.push(`${where}: condition sur un flag non déclaré « ${c} »`);
     }
   };
   const checkReactions = (where: string, rs: Reaction[] | undefined) => (rs ?? []).forEach((r, i) => {
@@ -65,6 +66,10 @@ export function validateContent(c: GameContent): string[] {
     }
     for (const a of s.actors) checkConds(`scène ${s.id} acteur ${a.id}`, a.if);
     for (const a of s.actors) (a.alt ?? []).forEach((p, i) => checkConds(`scène ${s.id} acteur ${a.id} position ${i}`, p.if));
+    (s.props ?? []).forEach((p, i) => {
+      checkConds(`scène ${s.id} image posée ${i}`, p.if);
+      if (!(p.w > 0 && p.h > 0)) errors.push(`scène ${s.id}: image posée ${i} sans taille`);
+    });
     (s.ambient ?? []).forEach((a, i) => {
       const w = `scène ${s.id} ambiance ${i} (${a.type})`;
       checkConds(w, a.if);

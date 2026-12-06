@@ -41,3 +41,23 @@ describe('ambient', () => {
     expect(validateContent(broken).join()).toContain('couleur');
   });
 });
+
+describe('props', () => {
+  test('validation accepts a numeric condition on a declared flag', () => {
+    const c = structuredClone(content);
+    c.scenes.cantina.props = [{ image: 'images/cantina.jpg', x: 0, y: 0, w: 10, h: 10, if: ['intro_vue==0'] }];
+    expect(validateContent(c)).toEqual([]);
+  });
+
+  test('validation detects an undeclared flag in a prop condition', () => {
+    const c = structuredClone(content);
+    c.scenes.cantina.props = [{ image: 'images/cantina.jpg', x: 0, y: 0, w: 10, h: 10, if: ['bague9==1'] }];
+    expect(validateContent(c).join()).toContain('bague9');
+  });
+
+  test('validation detects a prop without size', () => {
+    const c = structuredClone(content);
+    c.scenes.cantina.props = [{ image: 'images/cantina.jpg', x: 0, y: 0, w: 0, h: 10 }];
+    expect(validateContent(c).join()).toContain('image posée');
+  });
+});
