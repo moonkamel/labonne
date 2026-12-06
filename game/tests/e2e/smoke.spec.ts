@@ -4,7 +4,7 @@ declare global { interface Window { __game: any } }
 
 const SAVE = 'lepuits-save-v1';
 
-async function open(page: Page, errors: string[] = []) {
+async function open(page: Page, errors: string[] = [], { skipIntro = true } = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('./');
@@ -41,6 +41,8 @@ async function open(page: Page, errors: string[] = []) {
     await tap(mx + (v === 'use' ? 28 : -28), my);
   };
   const tapHs = async (id: string) => { const [x, y] = await centre(id); await tap(x, y); };
+  // La première entrée dans la cantina joue une introduction : on la fait défiler.
+  if (skipIntro) await settle();
   return { tap, settle, untilChoices, state, verb, tapHs };
 }
 
@@ -108,6 +110,14 @@ test('walkthrough complet au doigt', async ({ page }) => {
   await settle();
   expect((await state()).flags.panneau_repare).toBe(true);
 
+  await verb('porte_service', 'use'); // Dross surveille : refusé
+  await settle();
+  expect((await state()).scene).toBe('cantina');
+
+  await tap(...slot(0)); await tapHs('gorrh'); // rendre la clé : Gorrh occupe Dross
+  await settle();
+  expect((await state()).flags.dross_occupe).toBe(true);
+
   await verb('porte_service', 'use');
   await settle();
   expect((await state()).scene).toBe('fin');
@@ -140,10 +150,11 @@ test('nouvelle partie pendant une réplique : le jeu reste jouable', async ({ pa
     }
   }, [SAVE]);
   page.on('dialog', (d) => d.accept());
-  const { tap, settle, state, verb } = await open(page);
+  const { tap, settle, state, verb } = await open(page, [], { skipIntro: false });
   await page.waitForFunction(() => window.__game.isBusy());
   await tap(616, 24); // ≡ → Nouvelle partie pendant la narration
   await page.waitForFunction(() => window.__game.getState().scene === 'cantina');
+  await settle(); // introduction
   await verb('banquette', 'use');
   await settle();
   expect((await state()).inventory).toEqual(['jeton']);
@@ -157,4 +168,24 @@ test("regarder pendant la marche annule l'action en attente", async ({ page }) =
   await settle();
   const approach = await page.evaluate(() => window.__game.currentScene().hotspots.find((h: any) => h.id === 'jukebox').approach);
   expect((await state()).pos).not.toEqual(approach);
+});
+
+test("les personnages bouclent leur animation jusqu'à ce qu'on leur parle", async ({ page }) => {
+  const { tap, settle, untilChoices, verb } = await open(page);
+  const frame = () => page.evaluate(() => String(window.__game.actorViews.get('homme_vey').img.frame.name));
+  const seen = new Set<string>();
+  for (let i = 0; i < 12; i++) { seen.add(await frame()); await page.waitForTimeout(150); }
+  expect(seen.size).toBeGreaterThan(1); // la boucle tourne
+
+  await verb('homme_vey', 'use');
+  await untilChoices();
+  const during = new Set<string>();
+  for (let i = 0; i < 6; i++) { during.add(await frame()); await page.waitForTimeout(150); }
+  expect([...during]).toEqual(['0']); // pose de repos pendant le dialogue
+
+  await tap(320, 312); // Au revoir
+  await settle();
+  const after = new Set<string>();
+  for (let i = 0; i < 12; i++) { after.add(await frame()); await page.waitForTimeout(150); }
+  expect(after.size).toBeGreaterThan(1); // la boucle reprend
 });

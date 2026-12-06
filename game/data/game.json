@@ -4,7 +4,10 @@
     "jeton_pris": false,
     "jeton_donne": false,
     "jukebox_ouvert": false,
-    "panneau_repare": false
+    "panneau_repare": false,
+    "intro_vue": false,
+    "dross_parle": false,
+    "dross_occupe": false
   },
   "player": {
     "name": "Ilan Sorr",

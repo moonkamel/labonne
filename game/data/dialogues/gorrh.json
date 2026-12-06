@@ -2,54 +2,168 @@
   "id": "gorrh",
   "actor": "gorrh",
   "greeting": [
-    { "say": "Sorr. Tu as la tête d'un homme qui doit de l'argent.", "by": "gorrh" }
+    {
+      "say": "Sorr. Tu as la tête d'un homme qui doit de l'argent.",
+      "by": "gorrh"
+    }
   ],
   "topics": [
     {
       "id": "vey",
       "label": "Madame Vey",
       "do": [
-        { "say": "Les gens de Vey me cherchent." },
-        { "say": "Les gens de Vey cherchent tout le monde. Toi, ils t'ont trouvé.", "by": "gorrh" },
-        { "say": "Celui de l'entrée ne t'a pas quitté des yeux depuis que tu es assis.", "by": "gorrh" }
+        {
+          "say": "Les gens de Vey me cherchent."
+        },
+        {
+          "say": "Les gens de Vey cherchent tout le monde. Toi, ils t'ont trouvé.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Dross ne t'a pas quitté des yeux depuis que tu es entré.",
+          "by": "gorrh"
+        }
       ]
     },
     {
       "id": "porte",
       "label": "La porte de service",
-      "if": ["!panneau_repare"],
+      "if": [
+        "!panneau_repare"
+      ],
       "do": [
-        { "say": "Ta porte de service. Elle donne sur les docks ?" },
-        { "say": "Elle y donnerait, si le panneau marchait. Quelqu'un a volé la cellule.", "by": "gorrh" },
-        { "say": "Ici, tout finit par être volé.", "by": "gorrh" }
+        {
+          "say": "Ta porte de service. Elle donne sur les docks ?"
+        },
+        {
+          "say": "Elle y donnerait, si le panneau marchait. Quelqu'un a volé la cellule.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Ici, tout finit par être volé.",
+          "by": "gorrh"
+        }
       ]
     },
     {
       "id": "jukebox",
       "label": "Le juke-box",
       "do": [
-        { "say": "Ton juke-box ne joue plus." },
-        { "say": "Plus depuis la dernière coupure. Sa cellule est bonne, pourtant.", "by": "gorrh" },
-        { "say": "Mais le capot est vissé, et je n'ai pas de temps pour les antiquités.", "by": "gorrh" }
+        {
+          "say": "Ton juke-box ne joue plus."
+        },
+        {
+          "say": "Plus depuis la dernière coupure. Sa cellule est bonne, pourtant.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Mais le capot est vissé, et je n'ai pas de temps pour les antiquités.",
+          "by": "gorrh"
+        }
       ]
     },
     {
       "id": "outil",
       "label": "Me prêter un outil",
-      "if": ["!jeton_donne"],
+      "if": [
+        "!jeton_donne"
+      ],
       "do": [
-        { "say": "Tu as une clé hydraulique derrière ton comptoir ?" },
-        { "say": "J'en ai une. Rien n'est gratuit au Puits, Sorr.", "by": "gorrh" },
-        { "say": "Pas même pour toi.", "by": "gorrh" }
+        {
+          "say": "Tu as une clé hydraulique derrière ton comptoir ?"
+        },
+        {
+          "say": "J'en ai une. Rien n'est gratuit au Puits, Sorr.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Pas même pour toi.",
+          "by": "gorrh"
+        }
       ]
     },
     {
       "id": "merci",
       "label": "Ta clé",
-      "if": ["jeton_donne"],
+      "if": [
+        "jeton_donne"
+      ],
       "do": [
-        { "say": "Merci pour la clé." },
-        { "say": "Ne me remercie pas. Je n'ai rien vu.", "by": "gorrh" }
+        {
+          "say": "Merci pour la clé."
+        },
+        {
+          "say": "Ne me remercie pas. Je n'ai rien vu.",
+          "by": "gorrh"
+        }
+      ]
+    },
+    {
+      "id": "puits",
+      "label": "Le Puits",
+      "do": [
+        {
+          "say": "Tu tiens ce bar depuis combien de temps ?"
+        },
+        {
+          "say": "Depuis que les docks avaient encore des grues. Et des honnêtes gens pour les faire tourner.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Il n'en reste plus ?"
+        },
+        {
+          "say": "Il reste toi. C'est dire.",
+          "by": "gorrh"
+        }
+      ]
+    },
+    {
+      "id": "cellule",
+      "label": "Cette cellule",
+      "if": [
+        "has:cellule"
+      ],
+      "do": [
+        {
+          "say": "Cette cellule... elle chauffe quand je la tiens. Comme si elle me reconnaissait."
+        },
+        {
+          "say": "...",
+          "by": "gorrh"
+        },
+        {
+          "say": "Ma mère racontait qu'autrefois, certains faisaient chanter les machines rien qu'en les touchant.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Des contes de vieille femme."
+        },
+        {
+          "say": "On venait les chercher, ceux-là. Et on ne les revoyait pas. Range ça, Sorr.",
+          "by": "gorrh"
+        }
+      ]
+    },
+    {
+      "id": "dross",
+      "label": "Occuper Dross",
+      "if": [
+        "panneau_repare",
+        "!dross_occupe"
+      ],
+      "do": [
+        {
+          "say": "Il faut que je passe la porte de service sans que Dross me voie."
+        },
+        {
+          "say": "Dross ne refuse jamais rien de gratuit. Moi, je ne donne jamais rien.",
+          "by": "gorrh"
+        },
+        {
+          "say": "Rends-moi ma clé, et on dira que c'est elle qui a payé sa tournée.",
+          "by": "gorrh"
+        }
       ]
     },
     {
@@ -57,7 +171,10 @@
       "label": "Au revoir",
       "end": true,
       "do": [
-        { "say": "Fais attention à toi.", "by": "gorrh" }
+        {
+          "say": "Fais attention à toi.",
+          "by": "gorrh"
+        }
       ]
     }
   ]

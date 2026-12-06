@@ -12,6 +12,9 @@ import { NARRATOR } from '../engine/validate';
 import { facingFor, walkFrame, type Facing } from '../engine/facing';
 import { runScript, type ScriptHost } from './ScriptRunner';
 import { Ambient } from './Ambient';
+import { ActorView } from './ActorView';
+import { involvedActors, actorPlacement } from '../engine/actors';
+import { evalConds } from '../engine/conditions';
 import { Subtitles } from '../ui/Subtitles';
 import { ActionMenu, type Verb } from '../ui/ActionMenu';
 import { Inventory } from '../ui/Inventory';
@@ -27,6 +30,10 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   /** Everything drawn for the current room (destroyed on rebuild). Depth = y for sorting. */
   private roomObjects: Phaser.GameObjects.GameObject[] = [];
   private ambient: Ambient | null = null;
+  private actorViews = new Map<string, ActorView>();
+  /** Actors interrupted by an interaction (count of running scripts involving them). */
+  private engaged = new Map<string, number>();
+  private speaking: string | null = null;
   private player: Phaser.GameObjects.Container | null = null;
   private playerImg: Phaser.GameObjects.Image | null = null;
   private facing: Facing = { view: 'front', flip: false };
@@ -52,7 +59,10 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       if (sc.image) this.load.image(`bg:${sc.id}`, import.meta.env.BASE_URL + sc.image);
     }
     for (const sc of Object.values(this.content.scenes)) {
-      for (const a of sc.actors) if (a.sprite) this.load.image(`actor:${a.id}`, import.meta.env.BASE_URL + a.sprite);
+      for (const a of sc.actors) {
+        if (a.sprite) this.load.image(`actor:${a.id}`, import.meta.env.BASE_URL + a.sprite);
+        if (a.idle) this.load.spritesheet(`actorIdle:${a.id}`, import.meta.env.BASE_URL + a.idle.sheet, { frameWidth: a.idle.frameWidth, frameHeight: a.idle.frameHeight });
+      }
     }
     const sprites = this.content.game.player.sprites;
     if (sprites) for (const [view, path] of Object.entries(sprites)) this.load.image(`pl:${view}`, import.meta.env.BASE_URL + path);
@@ -64,6 +74,8 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   create(): void {
     // scene.restart() reuses this instance: drop anything left by the previous run.
     this.busy = 0;
+    this.engaged.clear();
+    this.speaking = null;
     this.path = [];
     this.arrive = null;
     this.selected = null;
@@ -121,19 +133,9 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       for (const shape of sc.shapes) keep(this.poly(shape.points, shape.color).setDepth(-1));
       for (const h of visibleHotspots(sc, this.state)) if (h.draw) keep(this.poly(h.polygon, h.draw).setDepth(-1));
     }
-    this.ambient?.build(sc.ambient ?? [], keep);
-    for (const a of sc.actors) {
-      const c = keep(this.add.container(a.x, a.y).setDepth(a.y));
-      if (a.sprite && this.textures.exists(`actor:${a.id}`)) {
-        const img = this.add.image(0, 0, `actor:${a.id}`).setOrigin(0.5, 1).setFlipX(!!a.flip);
-        img.setDisplaySize((img.width / img.height) * a.h, a.h);
-        c.add(img);
-        this.ambient?.breathe(img);
-        continue;
-      }
-      c.add(this.add.rectangle(0, 0, a.w, a.h * 0.78, hex(a.color)).setOrigin(0.5, 1));
-      c.add(this.add.circle(0, -a.h * 0.78 - a.h * 0.11, a.h * 0.11, hex(a.color)).setStrokeStyle(1, 0x000000, 0.5));
-    }
+    this.ambient?.build((sc.ambient ?? []).filter((d) => evalConds(d.if, this.state)), keep);
+    this.actorViews.clear();
+    for (const a of sc.actors) this.actorViews.set(a.id, new ActorView(this, a, actorPlacement(a, this.state), keep));
     if (sc.caption) {
       this.caption = keep(this.add.text(W / 2, ROOM_H * 0.72, sc.caption, textStyle(26, PALETTE.amber)).setOrigin(0.5).setDepth(9000));
     }
@@ -208,6 +210,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   // ---------- frame update ----------
   update(t: number, dtMs: number): void {
     this.ambient?.update(t, dtMs);
+    for (const [id, v] of this.actorViews) v.update(t, (this.engaged.get(id) ?? 0) > 0, this.speaking === id);
     if (!this.path.length || !this.state.pos) return;
     const sc = this.currentScene();
     let budget = (this.content.game.player.speed * scaleAt(this.state.pos[1], sc.scale) * dtMs) / 1000;
@@ -318,14 +321,14 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
 
   private async act(verb: Verb, h: HotspotDef): Promise<void> {
     this.cancelWalk();
-    if (verb === 'look') return this.run(resolveHotspot('look', h, this.state, this.content));
+    if (verb === 'look') return this.run(resolveHotspot('look', h, this.state, this.content), h.id);
     if (!(await this.approach(h))) return;
-    return this.run(resolveHotspot('use', h, this.state, this.content));
+    return this.run(resolveHotspot('use', h, this.state, this.content), h.id);
   }
 
   private async useItemOn(item: string, h: HotspotDef): Promise<void> {
     if (!(await this.approach(h))) return;
-    return this.run(resolveItemOnHotspot(item, h, this.state, this.content));
+    return this.run(resolveItemOnHotspot(item, h, this.state, this.content), h.id);
   }
 
   private approach(h: HotspotDef): Promise<boolean> {
@@ -337,9 +340,14 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     return this.walkTo(closestWalkablePoint([cx, cy], sc.walk));
   }
 
-  private async run(effects: Effect[]): Promise<void> {
+  private async run(effects: Effect[], hotspotId: string | null = null): Promise<void> {
+    const ids = involvedActors(effects, hotspotId, this.currentScene().actors.map((a) => a.id), this.content.dialogues);
+    for (const id of ids) this.engaged.set(id, (this.engaged.get(id) ?? 0) + 1);
     this.busy++;
-    try { await runScript(this, effects); } finally { this.busy = Math.max(0, this.busy - 1); }
+    try { await runScript(this, effects); } finally {
+      this.busy = Math.max(0, this.busy - 1);
+      for (const id of ids) this.engaged.set(id, Math.max(0, (this.engaged.get(id) ?? 0) - 1));
+    }
   }
 
   // ---------- ScriptHost ----------
@@ -356,7 +364,12 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     const sc = this.currentScene();
     if (by && by !== 'player') {
       const a = sc.actors.find((x) => x.id === by);
-      if (a) return this.subtitles.say(text, a.x, a.y - a.h - 6, a.textColor);
+      if (a) {
+        this.speaking = a.id;
+        const at = actorPlacement(a, this.state);
+        return this.subtitles.say(text, at.x, at.y - a.h - 6, a.textColor)
+          .finally(() => { if (this.speaking === a.id) this.speaking = null; });
+      }
       if (by !== NARRATOR) console.warn('Locuteur absent de la scène :', by);
       return this.subtitles.say(text, W / 2, ROOM_H / 2, PALETTE.amber);
     }

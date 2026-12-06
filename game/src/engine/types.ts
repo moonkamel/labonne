@@ -32,6 +32,10 @@ export interface ActorDef {
   /** Drawing of the character, path relative to public/. Without it a placeholder shape is drawn. */
   sprite?: string;
   flip?: boolean;
+  /** Loop played while nobody interacts with the character (frames in one row, figure 300 px tall); `rest` is the frame held during an interaction. */
+  idle?: { sheet: string; frameWidth: number; frameHeight: number; frames: number; fps: number; pingpong?: boolean; rest?: number };
+  /** Other places the actor stands once conditions hold (first match wins), e.g. after a distraction. */
+  alt?: { if: Cond[]; x: number; y: number }[];
 }
 
 export interface WalkArea { polygon: Pt[]; holes: Pt[][] }
@@ -68,11 +72,11 @@ export interface SceneDef {
  * - smoke: thin wisps rising from (x, y).
  * - blink: small light switched on `duty` of each `period` ms.
  */
-export type AmbientDef =
+export type AmbientDef = ({ if?: Cond[] }) & (
   | { type: 'rain'; polygon: Pt[]; density?: number; color?: string }
   | { type: 'glow'; x: number; y: number; r: number; color: string; flicker?: number; depth?: number }
   | { type: 'smoke'; x: number; y: number; color?: string }
-  | { type: 'blink'; x: number; y: number; r: number; color: string; period: number; duty?: number; depth?: number };
+  | { type: 'blink'; x: number; y: number; r: number; color: string; period: number; duty?: number; depth?: number });
 
 export interface ItemDef { id: string; name: string; color: string; look: Reaction[] }
 export interface ComboDef { a: string; b: string; do: Effect[] }

@@ -78,8 +78,26 @@ describe('content', () => {
     expect(s.flags.panneau_repare).toBe(true);
     expect(s.inventory).not.toContain('cellule_recablee');
 
+    // Dross surveille encore : la porte reste inutilisable.
+    fx = resolveHotspot('use', hs('porte_service'), s, content);
+    expect(hasGoto(fx, 'fin')).toBe(false);
+
+    // Rendre la clé à Gorrh : il offre un verre à Dross.
+    s = apply(s, resolveItemOnHotspot('outil', hs('gorrh'), s, content));
+    expect(s.flags.dross_occupe).toBe(true);
+    expect(s.inventory).not.toContain('outil');
+
     fx = resolveHotspot('use', hs('porte_service'), s, content);
     expect(hasGoto(fx, 'fin')).toBe(true);
+  });
+
+  test('giving the key back before the panel is fixed does not distract Dross', () => {
+    let s = newGame(content.game, content.scenes);
+    s = apply(s, resolveHotspot('use', hs('banquette'), s, content));
+    s = apply(s, resolveItemOnHotspot('jeton', hs('gorrh'), s, content));
+    s = apply(s, resolveItemOnHotspot('outil', hs('gorrh'), s, content));
+    expect(s.flags.dross_occupe).toBeFalsy();
+    expect(s.inventory).toContain('outil');
   });
 
   test('unplanned item use gives the generic line and keeps the item', () => {
@@ -100,5 +118,18 @@ describe('content', () => {
     scene.hotspots[0].if = ['cache'];
     const s = newGame(content.game, content.scenes);
     expect(visibleHotspots(scene, s).map((h) => h.id)).not.toContain(scene.hotspots[0].id);
+  });
+});
+
+describe('condition checks', () => {
+  test('validation detects a condition on an undeclared flag', () => {
+    const broken = structuredClone(content);
+    broken.scenes.cantina.hotspots[0].look.unshift({ if: ['flag_fantome'], do: [{ say: '...' }] });
+    expect(validateContent(broken).join()).toContain('flag_fantome');
+  });
+  test('validation detects a condition on an unknown item', () => {
+    const broken = structuredClone(content);
+    broken.scenes.cantina.hotspots[0].look.unshift({ if: ['!has:objet_fantome'], do: [{ say: '...' }] });
+    expect(validateContent(broken).join()).toContain('objet_fantome');
   });
 });

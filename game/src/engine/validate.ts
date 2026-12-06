@@ -1,4 +1,4 @@
-import type { Effect, GameContent, Reaction } from './types';
+import type { Cond, Effect, GameContent, Reaction } from './types';
 import { isWalkable } from './geometry';
 
 export const NARRATOR = 'narrateur';
@@ -7,6 +7,7 @@ export const NARRATOR = 'narrateur';
 export function validateContent(c: GameContent): string[] {
   const errors: string[] = [];
   const items = new Set(c.items.map((i) => i.id));
+  const c_flags = c.game.initialFlags;
   const actors = new Set(Object.values(c.scenes).flatMap((s) => s.actors.map((a) => a.id)));
 
   const checkEffects = (where: string, fx: Effect[]) => {
@@ -21,7 +22,17 @@ export function validateContent(c: GameContent): string[] {
       if ('set' in e && !(e.set in c.game.initialFlags)) errors.push(`${where}: flag non déclaré « ${e.set} »`);
     }
   };
-  const checkReactions = (where: string, rs: Reaction[] | undefined) => (rs ?? []).forEach((r, i) => checkEffects(`${where}[${i}]`, r.do));
+  const checkConds = (where: string, cs: Cond[] | undefined) => {
+    for (const raw of cs ?? []) {
+      const c = raw.startsWith('!') ? raw.slice(1) : raw;
+      if (c.startsWith('has:')) { if (!items.has(c.slice(4))) errors.push(`${where}: condition sur un objet inconnu « ${c.slice(4)} »`); }
+      else if (!(c in c_flags)) errors.push(`${where}: condition sur un flag non déclaré « ${c} »`);
+    }
+  };
+  const checkReactions = (where: string, rs: Reaction[] | undefined) => (rs ?? []).forEach((r, i) => {
+    checkConds(`${where}[${i}]`, r.if);
+    checkEffects(`${where}[${i}]`, r.do);
+  });
 
   if (!c.scenes[c.game.startScene]) errors.push(`scène de départ inconnue « ${c.game.startScene} »`);
   for (const it of c.items) checkReactions(`objet ${it.id}`, it.look);
@@ -32,7 +43,7 @@ export function validateContent(c: GameContent): string[] {
   for (const d of Object.values(c.dialogues)) {
     if (!actors.has(d.actor)) errors.push(`dialogue ${d.id}: acteur inconnu « ${d.actor} »`);
     checkEffects(`dialogue ${d.id} accueil`, d.greeting);
-    for (const t of d.topics) checkEffects(`dialogue ${d.id}.${t.id}`, t.do);
+    for (const t of d.topics) { checkConds(`dialogue ${d.id}.${t.id}`, t.if); checkEffects(`dialogue ${d.id}.${t.id}`, t.do); }
   }
   for (const s of Object.values(c.scenes)) {
     if (s.walk) {
@@ -43,14 +54,17 @@ export function validateContent(c: GameContent): string[] {
     (s.occluders ?? []).forEach((o, i) => {
       if (o.polygon.length < 3) errors.push(`scène ${s.id}: premier plan ${i} < 3 points`);
     });
+    for (const a of s.actors) (a.alt ?? []).forEach((p, i) => checkConds(`scène ${s.id} acteur ${a.id} position ${i}`, p.if));
     (s.ambient ?? []).forEach((a, i) => {
       const w = `scène ${s.id} ambiance ${i} (${a.type})`;
+      checkConds(w, a.if);
       if (a.type === 'rain' && a.polygon.length < 3) errors.push(`${w}: zone < 3 points`);
       const color = 'color' in a ? a.color : undefined;
       if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(color)) errors.push(`${w}: couleur invalide « ${color} »`);
     });
     for (const h of s.hotspots) {
       const w = `scène ${s.id} hotspot ${h.id}`;
+      checkConds(w, h.if);
       if (h.polygon.length < 3) errors.push(`${w}: polygone < 3 points`);
       if (h.approach && s.walk && !isWalkable(h.approach, s.walk)) errors.push(`${w}: point d'approche hors zone marchable`);
       checkReactions(`${w} look`, h.look);

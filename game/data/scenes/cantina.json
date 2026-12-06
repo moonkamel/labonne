@@ -633,21 +633,48 @@
       "color": "#5d6b3a",
       "textColor": "#b7c98a",
       "x": 95,
-      "y": 200,
-      "w": 105,
-      "h": 135,
-      "sprite": "images/gorrh.png"
+      "y": 208,
+      "w": 85,
+      "h": 158,
+      "sprite": "images/gorrh.png",
+      "idle": {
+        "sheet": "images/gorrh_idle.png",
+        "frameWidth": 162,
+        "frameHeight": 302,
+        "frames": 6,
+        "fps": 4,
+        "pingpong": false,
+        "rest": 0
+      }
     },
     {
       "id": "homme_vey",
-      "name": "Homme de Vey",
+      "name": "Dross",
       "color": "#4a2020",
       "textColor": "#c98a8a",
       "x": 200,
       "y": 154,
       "w": 43,
       "h": 116,
-      "sprite": "images/homme_vey.png"
+      "sprite": "images/homme_vey.png",
+      "idle": {
+        "sheet": "images/homme_vey_idle.png",
+        "frameWidth": 113,
+        "frameHeight": 302,
+        "frames": 6,
+        "fps": 3,
+        "pingpong": false,
+        "rest": 0
+      },
+      "alt": [
+        {
+          "if": [
+            "dross_occupe"
+          ],
+          "x": 214,
+          "y": 176
+        }
+      ]
     }
   ],
   "hotspots": [
@@ -839,9 +866,19 @@
       ],
       "look": [
         {
+          "if": [
+            "dross_occupe"
+          ],
           "do": [
             {
-              "say": "L'entrée principale. L'homme de Vey s'y adosse."
+              "say": "L'entrée principale. Libre, pour une fois. Mais la rue grouille des gens de Vey."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "L'entrée principale. Dross, l'homme de Vey, s'y adosse."
             },
             {
               "say": "Il ne m'a pas quitté des yeux depuis que je suis entré."
@@ -850,6 +887,16 @@
         }
       ],
       "use": [
+        {
+          "if": [
+            "dross_occupe"
+          ],
+          "do": [
+            {
+              "say": "Dehors, d'autres m'attendent. Les docks, par la porte de service. C'est plus sûr."
+            }
+          ]
+        },
         {
           "do": [
             {
@@ -860,23 +907,149 @@
       ]
     },
     {
+      "id": "homme_vey",
+      "name": "Dross",
+      "polygon": [
+        [
+          182,
+          40
+        ],
+        [
+          224,
+          40
+        ],
+        [
+          224,
+          154
+        ],
+        [
+          182,
+          154
+        ]
+      ],
+      "approach": [
+        245,
+        195
+      ],
+      "look": [
+        {
+          "if": [
+            "dross_occupe"
+          ],
+          "do": [
+            {
+              "say": "Dross, accoudé au comptoir, le nez dans un verre gratuit."
+            },
+            {
+              "say": "Il ne me regarde plus. Pour l'instant."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Dross. Le chien de garde de Madame Vey."
+            },
+            {
+              "say": "Long manteau, implant à la tempe. Il fume sans quitter la salle des yeux."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "dross"
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "jeton": [
+          {
+            "do": [
+              {
+                "say": "Vingt crédits ? Pour un acompte, c'est presque insultant.",
+                "by": "homme_vey"
+              },
+              {
+                "say": "Garde-les. Tu en auras besoin pour ton cercueil.",
+                "by": "homme_vey"
+              }
+            ]
+          }
+        ],
+        "outil": [
+          {
+            "do": [
+              {
+                "say": "Tu me menaces avec une clé, Sorr ?",
+                "by": "homme_vey"
+              },
+              {
+                "say": "Non. Mauvaise idée. Très mauvaise idée."
+              }
+            ]
+          }
+        ],
+        "cellule": [
+          {
+            "do": [
+              {
+                "say": "...Range ça.",
+                "by": "homme_vey"
+              },
+              {
+                "say": "Mon implant grésille dès que tu approches. Qu'est-ce que tu trafiques ?",
+                "by": "homme_vey"
+              },
+              {
+                "say": "Rien. Un vieux composant."
+              },
+              {
+                "say": "Il a raison. La cellule chauffe contre ma paume. Et sa diode clignote plus vite."
+              }
+            ]
+          }
+        ],
+        "cellule_recablee": [
+          {
+            "do": [
+              {
+                "say": "...Range ça.",
+                "by": "homme_vey"
+              },
+              {
+                "say": "Mon implant grésille dès que tu approches. Qu'est-ce que tu trafiques ?",
+                "by": "homme_vey"
+              },
+              {
+                "say": "Rien. Un vieux composant."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": "gorrh",
       "name": "Gorrh",
       "polygon": [
         [
-          48,
-          62
+          52,
+          50
         ],
         [
-          142,
-          62
+          138,
+          50
         ],
         [
-          142,
+          138,
           124
         ],
         [
-          48,
+          52,
           124
         ]
       ],
@@ -889,6 +1062,9 @@
           "do": [
             {
               "say": "Gorrh. Quatre bras, aucun sourire. Il tenait déjà Le Puits avant ma naissance."
+            },
+            {
+              "say": "Il essuie le même verre depuis une heure."
             }
           ]
         }
@@ -930,6 +1106,38 @@
         ],
         "outil": [
           {
+            "if": [
+              "panneau_repare",
+              "!dross_occupe"
+            ],
+            "do": [
+              {
+                "say": "Ta clé. Comme promis."
+              },
+              {
+                "take": "outil"
+              },
+              {
+                "say": "Hm. Tu tiens parole. C'est rare, ici.",
+                "by": "gorrh"
+              },
+              {
+                "say": "Dross ! La bouteille du fond. C'est la maison qui offre.",
+                "by": "gorrh"
+              },
+              {
+                "say": "...Gratuit ? Gorrh, tu vieillis.",
+                "by": "homme_vey"
+              },
+              {
+                "set": "dross_occupe"
+              },
+              {
+                "say": "Il s'accoude au comptoir. Il me tourne le dos. C'est maintenant ou jamais."
+              }
+            ]
+          },
+          {
             "do": [
               {
                 "say": "Garde-la. Tu me la rendras quand tu seras sorti d'ici. Si tu sors.",
@@ -939,6 +1147,16 @@
           }
         ],
         "cellule": [
+          {
+            "do": [
+              {
+                "say": "Ne me montre pas ça. Je ne veux pas savoir d'où ça vient.",
+                "by": "gorrh"
+              }
+            ]
+          }
+        ],
+        "cellule_recablee": [
           {
             "do": [
               {
@@ -1101,7 +1319,8 @@
       "use": [
         {
           "if": [
-            "panneau_repare"
+            "panneau_repare",
+            "dross_occupe"
           ],
           "do": [
             {
@@ -1109,6 +1328,27 @@
             },
             {
               "goto": "fin"
+            }
+          ]
+        },
+        {
+          "if": [
+            "panneau_repare"
+          ],
+          "do": [
+            {
+              "say": "Tu vas quelque part, Sorr ?",
+              "by": "homme_vey"
+            },
+            {
+              "say": "Prendre l'air."
+            },
+            {
+              "say": "L'air est très bien ici. Rassieds-toi.",
+              "by": "homme_vey"
+            },
+            {
+              "say": "Tant qu'il me surveille, cette porte ne me sert à rien. Gorrh pourrait peut-être l'occuper."
             }
           ]
         },
@@ -1483,6 +1723,9 @@
     },
     {
       "type": "blink",
+      "if": [
+        "!dross_occupe"
+      ],
       "x": 205,
       "y": 44,
       "r": 1.2,
@@ -1490,6 +1733,46 @@
       "period": 1600,
       "duty": 0.18,
       "depth": 200
+    },
+    {
+      "type": "blink",
+      "if": [
+        "dross_occupe"
+      ],
+      "x": 219,
+      "y": 66,
+      "r": 1.2,
+      "color": "#ff3b30",
+      "period": 1600,
+      "duty": 0.18,
+      "depth": 250
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!intro_vue"
+      ],
+      "do": [
+        {
+          "say": "Tessar Bas. La pluie acide ronge les docks depuis trois jours.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Ilan Sorr, mécanicien sans atelier, doit douze mille crédits à Madame Vey.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Ce soir, elle a envoyé quelqu'un pour les réclamer.",
+          "by": "narrateur"
+        },
+        {
+          "set": "intro_vue"
+        },
+        {
+          "say": "L'entrée est gardée. Il me faut une autre sortie."
+        }
+      ]
     }
   ]
 }

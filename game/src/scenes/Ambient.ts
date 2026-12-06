@@ -9,7 +9,6 @@ interface Drop { x: number; y: number; len: number; speed: number }
 interface Rain { g: Phaser.GameObjects.Graphics; drops: Drop[]; box: Phaser.Geom.Rectangle; color: number }
 interface Glow { img: Phaser.GameObjects.Image; seed: number; amount: number; base: number }
 interface Blink { objs: Phaser.GameObjects.Image[]; period: number; duty: number; phase: number }
-interface Breath { img: Phaser.GameObjects.Image; base: number; phase: number }
 
 const GLOW_TEX = 'fx:glow';
 const DOT_TEX = 'fx:dot';
@@ -19,7 +18,6 @@ export class Ambient {
   private rains: Rain[] = [];
   private glows: Glow[] = [];
   private blinks: Blink[] = [];
-  private breaths: Breath[] = [];
 
   constructor(private scene: Phaser.Scene) {
     Ambient.makeTextures(scene);
@@ -52,7 +50,6 @@ export class Ambient {
     this.rains = [];
     this.glows = [];
     this.blinks = [];
-    this.breaths = [];
   }
 
   build(defs: AmbientDef[], keep: Keep): void {
@@ -78,11 +75,6 @@ export class Ambient {
         this.blinks.push({ objs: [core, halo], period: d.period, duty: d.duty ?? 0.15, phase: i * 397 });
       }
     });
-  }
-
-  /** Subtle idle breathing for a character drawing. */
-  breathe(img: Phaser.GameObjects.Image): void {
-    this.breaths.push({ img, base: img.scaleY, phase: Math.random() * 6.28 });
   }
 
   private addRain(polygon: Pt[], density: number, color: string, keep: Keep): void {
@@ -123,6 +115,5 @@ export class Ambient {
       const on = pulse(t + b.phase, b.period, b.duty);
       b.objs.forEach((o) => o.setVisible(on));
     }
-    for (const br of this.breaths) br.img.scaleY = br.base * (1 + 0.012 * Math.sin(t / 700 + br.phase));
   }
 }
