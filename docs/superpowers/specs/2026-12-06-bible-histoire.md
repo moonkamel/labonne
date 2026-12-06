@@ -56,11 +56,11 @@ Chaque chapitre est un lieu en forme d'escape game (plusieurs pistes qui converg
 **1. Le Puits** (fait). La boîte s'ouvre : une photo récente de Lina, 16 ans, la main sur la poitrine, une cicatrice au ras du col ; et un ticket des docks.
 - Twist : elle est vivante.
 
-**2. Les docks, quai 9.** Le ticket mène à une consigne. Dedans : un billet de passage enfant, daté de la nuit de la disparition, rempli de **l'écriture de Maëlle**. Un cylindre de souvenir montre Maëlle emmener Lina vers les docks, la nuit.
+**2. Les docks, dock quatorze** (fait). Le ticket mène à une consigne. Dedans : un billet de passage enfant, daté de la nuit de la disparition, rempli de **l'écriture de Maëlle**. Un cylindre de souvenir montre Maëlle emmener Lina vers les docks, la nuit.
 - Fausse piste : le joueur croit que Maëlle a vendu ou livré leur fille.
 - Fin de chapitre : Abel se montre. « Je vous attendais depuis sept ans, monsieur Sorr. »
 
-**3. L'appartement.** Ilan rentre affronter Maëlle. Elle se tait. Huis clos dans l'appartement : la chambre de Lina, intacte depuis sept ans, le tiroir verrouillé, la lampe. Énigmes du « dialogue muet » : Maëlle répond en déplaçant des objets, en laissant des mots.
+**3. L'appartement** (fait). Ilan rentre affronter Maëlle. Elle se tait. Huis clos dans l'appartement : la chambre de Lina, intacte depuis sept ans, le tiroir verrouillé, la lampe. Énigmes du « dialogue muet » : Maëlle répond en déplaçant des objets, en laissant des mots.
 - Dans le tiroir : des lettres de Lina jamais montrées. « Maman, est-ce que papa se souvient de moi ? »
 - **Milieu du jeu.** Ilan remet le ressort dans l'oiseau. L'oiseau chante, puis parle avec **la voix d'Ilan**, celle d'il y a sept ans : « Si tu entends ça, c'est que tu as tout oublié. C'est moi qui l'ai fait partir. Et c'est moi qui ai choisi de t'oublier. Ne cherche pas. … Sauf si elle t'appelle. »
 - Tout bascule : le chercheur est celui qui a caché.

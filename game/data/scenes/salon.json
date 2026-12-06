@@ -1,0 +1,1009 @@
+{
+  "id": "salon",
+  "name": "L'appartement",
+  "background": "#0a0806",
+  "image": "images/salon.jpg",
+  "shapes": [],
+  "walk": {
+    "polygon": [
+      [
+        118,
+        214
+      ],
+      [
+        318,
+        214
+      ],
+      [
+        318,
+        246
+      ],
+      [
+        402,
+        246
+      ],
+      [
+        402,
+        336
+      ],
+      [
+        118,
+        336
+      ]
+    ],
+    "holes": []
+  },
+  "scale": {
+    "yFar": 214,
+    "sFar": 1.0,
+    "yNear": 336,
+    "sNear": 1.5
+  },
+  "spawn": [
+    270,
+    226
+  ],
+  "actors": [
+    {
+      "id": "maelle",
+      "name": "Maëlle",
+      "color": "#3a3440",
+      "textColor": "#e6d2b8",
+      "x": 360,
+      "y": 232,
+      "w": 58,
+      "h": 88,
+      "sprite": "images/maelle.png"
+    }
+  ],
+  "props": [
+    {
+      "image": "images/props/salon_sans_chaise.png",
+      "x": 396,
+      "y": 189,
+      "w": 135,
+      "h": 147,
+      "if": [
+        "chaise_prise"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "glow",
+      "x": 249,
+      "y": 22,
+      "r": 30,
+      "color": "#ffc070",
+      "flicker": 0.05
+    },
+    {
+      "type": "glow",
+      "x": 605,
+      "y": 142,
+      "r": 22,
+      "color": "#ffd890",
+      "flicker": 0.35,
+      "if": [
+        "!lampe_reparee"
+      ]
+    },
+    {
+      "type": "glow",
+      "x": 603,
+      "y": 140,
+      "r": 46,
+      "color": "#ffd890",
+      "flicker": 0.1,
+      "if": [
+        "lampe_reparee"
+      ]
+    },
+    {
+      "type": "rain",
+      "polygon": [
+        [
+          486,
+          0
+        ],
+        [
+          640,
+          0
+        ],
+        [
+          640,
+          170
+        ],
+        [
+          486,
+          170
+        ]
+      ],
+      "density": 0.5
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!arrive_salon"
+      ],
+      "do": [
+        {
+          "set": "arrive_salon"
+        },
+        {
+          "say": "Je suis rentré à pied, sous la pluie. Abel ne m'a pas suivi. Ou alors il sait déjà où j'habite.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Maëlle ne dort pas. Elle ne dort jamais avant que sa lampe ait fini.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Elle est là, tournée vers la fenêtre. Comme tous les soirs depuis sept ans."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "fenetre",
+      "name": "Fenêtre",
+      "polygon": [
+        [
+          480,
+          0
+        ],
+        [
+          640,
+          0
+        ],
+        [
+          640,
+          120
+        ],
+        [
+          480,
+          120
+        ]
+      ],
+      "approach": [
+        395,
+        250
+      ],
+      "look": [
+        {
+          "if": [
+            "signal"
+          ],
+          "do": [
+            {
+              "say": "Au bout de la coupole, le phare a répondu. Une lumière, puis plus rien."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "La pluie du cycle. Et là-bas, au bord de la coupole, le vieux phare. Il ne sert plus à rien depuis vingt ans."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je n'ouvre pas. Maëlle déteste l'odeur de la pluie."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "name": "Table",
+      "polygon": [
+        [
+          430,
+          196
+        ],
+        [
+          640,
+          196
+        ],
+        [
+          640,
+          336
+        ],
+        [
+          520,
+          336
+        ],
+        [
+          430,
+          250
+        ]
+      ],
+      "approach": [
+        395,
+        290
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Notre table. Deux tasses. Je ne me souviens pas de la dernière fois qu'on y a mangé ensemble."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je n'ai pas faim."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cafetiere",
+      "name": "Cafetière",
+      "polygon": [
+        [
+          57,
+          113
+        ],
+        [
+          116,
+          113
+        ],
+        [
+          116,
+          228
+        ],
+        [
+          57,
+          228
+        ]
+      ],
+      "approach": [
+        132,
+        236
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le vieux percolateur. Je l'ai réparé onze fois. Il fait le pire café des docks."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "cafe_fait"
+          ],
+          "do": [
+            {
+              "say": "Le café est fait."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Je fais chauffer le café. L'odeur remplit l'appartement, comme avant."
+            },
+            {
+              "say": "Je sors deux tasses. Sept ans, et je sors toujours deux tasses."
+            },
+            {
+              "give": "tasse"
+            },
+            {
+              "set": "cafe_fait"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "liege",
+      "name": "Tableau de liège",
+      "polygon": [
+        [
+          142,
+          70
+        ],
+        [
+          211,
+          70
+        ],
+        [
+          211,
+          126
+        ],
+        [
+          142,
+          126
+        ]
+      ],
+      "approach": [
+        178,
+        222
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Des factures, des mots de Maëlle pour elle-même. « Lampe : vingt-deux heures. » Tous les jours, la même heure."
+            },
+            {
+              "say": "Pas un mot pour moi. Pas un seul en sept ans."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je n'y touche pas. C'est son tableau."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "horloge",
+      "name": "Horloge",
+      "polygon": [
+        [
+          172,
+          32
+        ],
+        [
+          205,
+          32
+        ],
+        [
+          205,
+          64
+        ],
+        [
+          172,
+          64
+        ]
+      ],
+      "approach": [
+        190,
+        220
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Vingt-deux heures moins cinq. Maëlle la regarde toutes les trente secondes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "porte_chambre",
+      "name": "Chambre de Lina",
+      "polygon": [
+        [
+          240,
+          60
+        ],
+        [
+          314,
+          60
+        ],
+        [
+          314,
+          210
+        ],
+        [
+          240,
+          210
+        ]
+      ],
+      "approach": [
+        278,
+        220
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La chambre de Lina. Son étoile au crayon est toujours punaisée sur la porte."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "chambre"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chaise",
+      "name": "Chaise de Lina",
+      "polygon": [
+        [
+          405,
+          205
+        ],
+        [
+          525,
+          205
+        ],
+        [
+          525,
+          336
+        ],
+        [
+          405,
+          336
+        ]
+      ],
+      "approach": [
+        395,
+        290
+      ],
+      "if": [
+        "!chaise_prise"
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La chaise de Lina. Je l'ai fabriquée pour ses cinq ans, solide comme un établi."
+            },
+            {
+              "say": "Maëlle n'a jamais voulu qu'on la range."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "signal"
+          ],
+          "do": [
+            {
+              "say": "Maëlle a les deux mains sur sa lampe. Elle ne me retient pas."
+            },
+            {
+              "say": "Pardon, ma grande. Je te l'emprunte."
+            },
+            {
+              "give": "chaise"
+            },
+            {
+              "set": "chaise_prise"
+            }
+          ]
+        },
+        {
+          "if": [
+            "carnet"
+          ],
+          "do": [
+            {
+              "say": "Je pose la main sur le dossier. Maëlle se retourne à moitié, et pose sa main à côté de la mienne."
+            },
+            {
+              "say": "« Pas celle-là. »",
+              "by": "maelle"
+            },
+            {
+              "say": "Je n'insiste pas."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Je pose la main sur le dossier. Maëlle se raidit, sans se retourner. Je retire ma main."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lampe",
+      "name": "Lampe de Maëlle",
+      "polygon": [
+        [
+          578,
+          120
+        ],
+        [
+          625,
+          120
+        ],
+        [
+          625,
+          190
+        ],
+        [
+          578,
+          190
+        ]
+      ],
+      "approach": [
+        395,
+        250
+      ],
+      "look": [
+        {
+          "if": [
+            "lampe_reparee"
+          ],
+          "do": [
+            {
+              "say": "Sa lampe brûle, tournée vers le phare. Le volet claque doucement sous ses doigts."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Sa lampe. Elle l'allume chaque nuit à la même heure, tournée vers la fenêtre."
+            },
+            {
+              "say": "Ce soir, elle grésille. Le fil est dénudé au pied."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "lampe_reparee"
+          ],
+          "do": [
+            {
+              "say": "Je n'y touche plus. C'est la sienne."
+            }
+          ]
+        },
+        {
+          "if": [
+            "carnet"
+          ],
+          "do": [
+            {
+              "say": "Le fil est dénudé. Il me faudrait un outil."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Maëlle pose la main sur la lampe. Pas la tienne, dit sa main."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "outil": [
+          {
+            "if": [
+              "lampe_reparee"
+            ],
+            "do": [
+              {
+                "say": "Elle marche. Je n'y touche plus."
+              }
+            ]
+          },
+          {
+            "if": [
+              "carnet"
+            ],
+            "do": [
+              {
+                "say": "Elle me laisse faire. Je dénude, je retorsade, je serre la borne."
+              },
+              {
+                "set": "lampe_reparee"
+              },
+              {
+                "say": "La lampe s'allume franc. Maëlle regarde l'horloge."
+              },
+              {
+                "say": "Elle prend la lampe sur ses genoux, tournée vers la vitre, et saisit le volet à deux mains."
+              },
+              {
+                "say": "Long. Court. Court. Long. Elle envoie quelque chose, vers le phare."
+              },
+              {
+                "say": "Là-bas, au bout de la coupole, une lumière répond."
+              },
+              {
+                "set": "signal"
+              },
+              {
+                "say": "Elle ne me voit plus. Elle ne voit plus que cette lumière."
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Maëlle pose la main sur la lampe. Pas la tienne, dit sa main."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "canape",
+      "name": "Canapé",
+      "polygon": [
+        [
+          400,
+          140
+        ],
+        [
+          450,
+          140
+        ],
+        [
+          450,
+          200
+        ],
+        [
+          400,
+          200
+        ]
+      ],
+      "approach": [
+        395,
+        250
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le canapé où je dors depuis sept ans. Elle ne me l'a jamais demandé. Je ne lui ai jamais demandé non plus."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maelle",
+      "name": "Maëlle",
+      "polygon": [
+        [
+          330,
+          144
+        ],
+        [
+          390,
+          144
+        ],
+        [
+          390,
+          232
+        ],
+        [
+          330,
+          232
+        ]
+      ],
+      "approach": [
+        300,
+        250
+      ],
+      "look": [
+        {
+          "if": [
+            "signal"
+          ],
+          "do": [
+            {
+              "say": "Elle parle à la nuit, avec sa lampe. Elle n'a jamais cessé de parler. Pas à moi."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Maëlle. Elle a coupé ses cheveux, l'an dernier. Je ne le lui ai pas dit, que ça lui allait."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "carnet"
+          ],
+          "do": [
+            {
+              "dialogue": "maelle"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Maëlle."
+            },
+            {
+              "say": "Elle ne se retourne pas. Elle regarde la pluie, et le phare, au bout de la coupole."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "tasse": [
+          {
+            "if": [
+              "!carnet"
+            ],
+            "do": [
+              {
+                "say": "Je pose la tasse près d'elle. Elle ne la regarde pas."
+              },
+              {
+                "take": "tasse"
+              },
+              {
+                "say": "Puis sa main glisse sur la table, et pousse vers moi un carnet et un crayon."
+              },
+              {
+                "set": "carnet"
+              },
+              {
+                "say": "Elle ne parlera pas. Mais elle répondra."
+              }
+            ]
+          }
+        ],
+        "billet_passage": [
+          {
+            "if": [
+              "carnet"
+            ],
+            "do": [
+              {
+                "say": "Ton écriture, Maëlle. Le billet de passage de Lina. La nuit où elle a disparu."
+              },
+              {
+                "say": "« Oui. »",
+                "by": "maelle"
+              },
+              {
+                "say": "« Je ne l'ai pas vendue. »",
+                "by": "maelle"
+              },
+              {
+                "say": "Alors tu l'as emmenée où ?"
+              },
+              {
+                "say": "« Là où ils ne la trouveraient pas. »",
+                "by": "maelle"
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Elle ne se retourne même pas."
+              }
+            ]
+          }
+        ],
+        "photo_lina": [
+          {
+            "if": [
+              "carnet"
+            ],
+            "do": [
+              {
+                "say": "Je pose la photo à côté de sa tasse."
+              },
+              {
+                "say": "Sa main tremble. Son doigt effleure la cicatrice, au ras du col."
+              },
+              {
+                "say": "« Elle a grandi. »",
+                "by": "maelle"
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Elle ne se retourne même pas."
+              }
+            ]
+          }
+        ],
+        "lettres": [
+          {
+            "do": [
+              {
+                "say": "Je pose les lettres sur la table, devant elle."
+              },
+              {
+                "say": "« Je n'avais pas le droit. »",
+                "by": "maelle"
+              },
+              {
+                "say": "« Si tu savais, tu la cherchais. Si tu la cherchais, ils la trouvaient. »",
+                "by": "maelle"
+              },
+              {
+                "say": "Qui, ils ?"
+              },
+              {
+                "say": "Elle lève le crayon vers la fenêtre. Vers le haut de la coupole. La Couronne."
+              }
+            ]
+          }
+        ],
+        "oiseau_repare": [
+          {
+            "if": [
+              "lettres_lues"
+            ],
+            "do": [
+              {
+                "say": "Je pose l'oiseau devant elle."
+              },
+              {
+                "say": "Maëlle le regarde longtemps. Puis elle tourne la clé. Trois tours, pas un de plus. Comme si elle l'avait toujours su."
+              },
+              {
+                "take": "oiseau_repare"
+              },
+              {
+                "cutscene": "flash_oiseau"
+              },
+              {
+                "set": "oiseau_entendu"
+              },
+              {
+                "say": "Ma voix. C'est ma voix."
+              },
+              {
+                "say": "C'est moi qui l'ai fait partir. Et c'est moi qui ai choisi d'oublier."
+              },
+              {
+                "say": "Maëlle."
+              },
+              {
+                "say": "« Tu me l'as fait promettre. »",
+                "by": "maelle"
+              },
+              {
+                "say": "« J'ai tenu sept ans. »",
+                "by": "maelle"
+              },
+              {
+                "goto": "fin"
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Je pose l'oiseau devant elle. Elle le repousse doucement vers moi."
+              },
+              {
+                "say": "« Le tiroir d'abord. »",
+                "by": "maelle"
+              }
+            ]
+          }
+        ],
+        "oiseau_demonte": [
+          {
+            "do": [
+              {
+                "say": "Elle regarde l'oiseau ouvert, et détourne les yeux."
+              }
+            ]
+          }
+        ],
+        "chaise": [
+          {
+            "do": [
+              {
+                "say": "Je ne vais pas la lui rendre maintenant. Elle comprendrait."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "id": "carnet",
+      "solved": [
+        "carnet"
+      ],
+      "texts": [
+        "Maëlle ne me répondra pas. Pas avec des mots.",
+        "Un geste d'avant. Ce qu'on faisait chaque soir, tous les deux.",
+        "Faire du café à la cafetière, puis poser une tasse devant Maëlle."
+      ]
+    },
+    {
+      "id": "lampe",
+      "if": [
+        "carnet"
+      ],
+      "solved": [
+        "signal"
+      ],
+      "texts": [
+        "Sa lampe grésille, et Maëlle n'arrête pas de regarder l'horloge.",
+        "Elle me laisse approcher, maintenant. Le fil de la lampe est abîmé.",
+        "Utiliser la clé de Gorrh sur la lampe."
+      ]
+    },
+    {
+      "id": "mobile",
+      "if": [
+        "entre_chambre"
+      ],
+      "solved": [
+        "etoile_prise"
+      ],
+      "texts": [
+        "Dans la chambre, l'étoile du milieu du mobile a un pas de vis. Mais le mobile est trop haut.",
+        "Il me faut quelque chose de solide pour monter. Pas la chaise fendue du bureau.",
+        "Prendre la chaise de Lina au salon pendant que Maëlle est à sa lampe, la poser sous le mobile, puis prendre l'étoile."
+      ]
+    },
+    {
+      "id": "tiroir",
+      "if": [
+        "etoile_prise"
+      ],
+      "solved": [
+        "tiroir_ouvert"
+      ],
+      "texts": [
+        "Une étoile qui se dévisse… Drôle d'étoile.",
+        "Regarde bien sa pointe du bas.",
+        "Utiliser l'étoile-clé sur le tiroir du bureau."
+      ]
+    },
+    {
+      "id": "oiseau",
+      "if": [
+        "entre_chambre"
+      ],
+      "solved": [
+        "oiseau_entendu"
+      ],
+      "texts": [
+        "L'oiseau de Lina est démonté depuis le Puits. Il lui manque un ressort.",
+        "Le mobile jouait la berceuse. Il y a un ressort dans son boîtier.",
+        "Ouvrir le boîtier du mobile avec la clé de Gorrh, mettre le ressort dans l'oiseau, lire les lettres, puis donner l'oiseau à Maëlle."
+      ]
+    }
+  ]
+}

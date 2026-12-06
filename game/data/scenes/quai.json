@@ -486,7 +486,7 @@
                 "by": "guetteur"
               },
               {
-                "goto": "fin"
+                "goto": "salon"
               }
             ]
           },
@@ -620,7 +620,7 @@
                 "by": "guetteur"
               },
               {
-                "goto": "fin"
+                "goto": "salon"
               }
             ]
           },

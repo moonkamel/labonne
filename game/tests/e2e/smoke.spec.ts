@@ -194,6 +194,39 @@ test('walkthrough complet au doigt', async ({ page }) => {
   await verb('sortie', 'use'); await settle();
   await tap(...await item('cylindre')); await tapHs('guerite'); // le souvenir, puis le guetteur
   await settle();
+  expect((await state()).scene).toBe('salon');
+
+  // Chapitre 3 : l'appartement. Maëlle ne parle pas ; elle écrit.
+  /** Appui long sur un objet de l'inventaire : le regarder. */
+  const lookItem = async (id: string) => {
+    const [x, y] = await item(id);
+    await page.mouse.move(box.x + (x * box.width) / 640, box.y + (y * box.height) / 400);
+    await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+    await settle();
+  };
+  const box = (await page.locator('canvas').boundingBox())!;
+  await verb('cafetiere', 'use'); await settle();
+  await tap(...await item('tasse')); await tapHs('maelle'); await settle();
+  expect(await flag('carnet')).toBe(true);
+  await tap(...await item('outil')); await tapHs('lampe'); await settle();
+  expect(await flag('signal')).toBe(true);
+  await verb('chaise', 'use'); await settle();
+  expect(await inv()).toContain('chaise');
+  await verb('porte_chambre', 'use'); await settle();
+  expect((await state()).scene).toBe('chambre');
+  await tap(...await item('chaise')); await tapHs('mobile'); await settle();
+  await verb('mobile', 'use'); await settle();
+  await tap(...await item('outil')); await tapHs('mobile'); await settle();
+  await tap(...await item('etoile_cle')); await tapHs('tiroir'); await settle();
+  expect(await inv()).toEqual(expect.arrayContaining(['lettres', 'ressort_mobile']));
+  await tap(...await item('oiseau_demonte')); await tap(...await item('ressort_mobile')); await settle();
+  expect(await inv()).toContain('oiseau_repare');
+  await lookItem('lettres');
+  expect(await flag('lettres_lues')).toBe(true);
+  await verb('sortie', 'use'); await settle();
+  await tap(...await item('oiseau_repare')); await tapHs('maelle'); // l'oiseau parle avec la voix d'Ilan
+  await settle();
+  expect(await flag('oiseau_entendu')).toBe(true);
   expect((await state()).scene).toBe('fin');
   expect(await page.evaluate(() => window.__game.captionText())).toBe('À suivre');
   expect(errors).toEqual([]);

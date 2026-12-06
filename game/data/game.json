@@ -21,7 +21,20 @@
     "souvenir_quai": false,
     "bague1": 4,
     "bague2": 5,
-    "bague3": 2
+    "bague3": 2,
+    "arrive_salon": false,
+    "cafe_fait": false,
+    "carnet": false,
+    "lampe_reparee": false,
+    "signal": false,
+    "chaise_prise": false,
+    "entre_chambre": false,
+    "chaise_posee": false,
+    "etoile_prise": false,
+    "ressort_pris": false,
+    "tiroir_ouvert": false,
+    "lettres_lues": false,
+    "oiseau_entendu": false
   },
   "player": {
     "name": "Ilan Sorr",

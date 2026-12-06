@@ -261,6 +261,117 @@
           ]
         }
       ]
+    },
+    {
+      "id": "tasse",
+      "name": "Tasse de café",
+      "color": "#e8e0d0",
+      "icon": "images/items/tasse.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Noir, sans sucre. Comme elle l'aimait. Comme elle l'aime, peut-être encore."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chaise",
+      "name": "Chaise de Lina",
+      "color": "#2a4a8a",
+      "icon": "images/items/chaise.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Petite, et plus solide que tout ce qu'il y a dans cet appartement. Moi compris."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "etoile_cle",
+      "name": "Étoile-clé",
+      "color": "#d8a840",
+      "icon": "images/items/etoile_cle.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Une étoile de laiton dont la pointe du bas est taillée en clé."
+            },
+            {
+              "say": "Une astuce de père. Je ne me souviens pas de l'avoir faite."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lettres",
+      "name": "Lettres de Lina",
+      "color": "#e8d8b0",
+      "icon": "images/items/lettres.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Des lettres de Lina, pour Maëlle. Les dates courent sur sept ans. La dernière est du mois dernier."
+            },
+            {
+              "say": "« Maman, est-ce que papa se souvient de moi ? »"
+            },
+            {
+              "say": "« Mon cœur fait encore du bruit la nuit. Les Lanternes disent que c'est normal. »"
+            },
+            {
+              "say": "« Dis-lui que je chante encore notre chanson. Même si lui chantait faux. »"
+            },
+            {
+              "set": "lettres_lues"
+            },
+            {
+              "say": "Elle est vivante. Elle écrit. Et Maëlle les a toutes gardées."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ressort_mobile",
+      "name": "Ressort du mobile",
+      "color": "#a0a8b0",
+      "icon": "images/items/ressort.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le ressort du mobile d'étoiles. Assez fin pour un oiseau."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oiseau_repare",
+      "name": "Oiseau réparé",
+      "color": "#b08a3a",
+      "icon": "images/items/oiseau.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "L'oiseau de Lina, réparé. Il est prêt."
+            },
+            {
+              "say": "Mais je n'ose pas le remonter seul."
+            }
+          ]
+        }
+      ]
     }
   ],
   "combos": [
@@ -321,6 +432,27 @@
         },
         {
           "give": "boite_reparee"
+        }
+      ]
+    },
+    {
+      "a": "oiseau_demonte",
+      "b": "ressort_mobile",
+      "do": [
+        {
+          "say": "Le ressort du mobile. Je le cale, je le tends, je referme le ventre de l'oiseau."
+        },
+        {
+          "take": "oiseau_demonte"
+        },
+        {
+          "take": "ressort_mobile"
+        },
+        {
+          "give": "oiseau_repare"
+        },
+        {
+          "say": "Les ailes frémissent. Il y a quelque chose dans son ventre que je n'ai pas mis là. Un petit tambour de cire."
         }
       ]
     }

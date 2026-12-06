@@ -1,0 +1,96 @@
+{
+  "id": "flash_oiseau",
+  "speakers": {
+    "ilan": {
+      "name": "Ilan, il y a sept ans",
+      "color": "#d9c7a0"
+    }
+  },
+  "shots": [
+    {
+      "image": "images/flash/oiseau.jpg",
+      "duration": 7500,
+      "fadeIn": 1000,
+      "camera": {
+        "from": {
+          "zoom": 1.05,
+          "x": 0.5,
+          "y": 0.5
+        },
+        "to": {
+          "zoom": 1.35,
+          "x": 0.45,
+          "y": 0.55
+        }
+      }
+    },
+    {
+      "image": "images/flash/enregistrement.jpg",
+      "duration": 14000,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeIn": 1400,
+      "fadeOut": 2200,
+      "camera": {
+        "from": {
+          "zoom": 1.1,
+          "x": 0.5,
+          "y": 0.45
+        },
+        "to": {
+          "zoom": 1.5,
+          "x": 0.55,
+          "y": 0.4
+        }
+      }
+    }
+  ],
+  "cues": [
+    {
+      "at": 600,
+      "sound": "audio/flash/fredonne.mp3",
+      "volume": 0.8
+    },
+    {
+      "at": 7900,
+      "say": {
+        "by": "ilan",
+        "text": "Si tu entends ça… c'est que tu as tout oublié.",
+        "dur": 3300,
+        "audio": "audio/flash/oiseau_voix.mp3"
+      }
+    },
+    {
+      "at": 11650,
+      "say": {
+        "by": "ilan",
+        "text": "C'est moi qui l'ai fait partir.",
+        "dur": 1700
+      }
+    },
+    {
+      "at": 13400,
+      "say": {
+        "by": "ilan",
+        "text": "Et c'est moi qui ai choisi de t'oublier.",
+        "dur": 2100
+      }
+    },
+    {
+      "at": 15700,
+      "say": {
+        "by": "ilan",
+        "text": "Ne cherche pas.",
+        "dur": 1400
+      }
+    },
+    {
+      "at": 18100,
+      "say": {
+        "by": "ilan",
+        "text": "… Sauf si elle t'appelle.",
+        "dur": 2400
+      }
+    }
+  ]
+}

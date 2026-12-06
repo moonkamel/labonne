@@ -1,6 +1,6 @@
 {
   "id": "fin",
-  "name": "Fin du chapitre 2",
+  "name": "Fin du chapitre 3",
   "background": "#05070c",
   "shapes": [
     {
@@ -105,15 +105,19 @@
     {
       "do": [
         {
-          "say": "Il connaît mon nom. Il connaît Lina. Il attendait que je trouve ce casier.",
+          "say": "Je l'ai cachée. Et j'ai choisi de l'oublier.",
           "by": "narrateur"
         },
         {
-          "say": "Et Maëlle… Maëlle savait.",
+          "say": "Pendant sept ans, j'ai cherché la personne qui me l'avait prise. Je la croisais dans chaque miroir.",
           "by": "narrateur"
         },
         {
-          "say": "Fin du chapitre 2. Merci d'avoir joué.",
+          "say": "Sauf si elle t'appelle… Elle a appelé.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Fin du chapitre 3. Merci d'avoir joué.",
           "by": "narrateur"
         }
       ]

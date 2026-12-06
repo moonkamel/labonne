@@ -11,7 +11,7 @@ Plan V1 : `../docs/superpowers/plans/2026-12-06-point-and-click-v1.md`
 - Un appel anonyme (Nessa) l'attire au Puits : quelqu'un sait pour Lina. L'histoire s'affine au fil des **flashbacks** (effet `{ "cutscene": "flash_…" }`, plans `"tone": "memory"`).
 - Gameplay d'**escape game** : énigmes en plusieurs pistes parallèles qui convergent ; accessible mais pas trop facile (aide graduée « ? » en trois niveaux par piste, `hints` dans la scène ; appui long sur le décor = zones visibles).
 - Spec du récit : `../docs/superpowers/specs/2026-12-06-recit-fille-disparue-design.md` ; **bible de l'histoire** (six chapitres, fins, personnages) : `../docs/superpowers/specs/2026-12-06-bible-histoire.md`.
-- Chapitre 1 : la cantina du Puits. Chapitre 2 (`../docs/superpowers/specs/2026-12-06-chapitre-2-docks.md`) : le **dock quatorze** (scènes `quai`, `consigne`, `cadenas`), Prosper le gardien de nuit, le cadenas à la berceuse, le cylindre de mémoire. La scène `fin` clôt le dernier chapitre écrit.
+- Chapitre 1 : la cantina du Puits. Chapitre 2 (`../docs/superpowers/specs/2026-12-06-chapitre-2-docks.md`) : le **dock quatorze** (scènes `quai`, `consigne`, `cadenas`), Prosper le gardien de nuit, le cadenas à la berceuse, le cylindre de mémoire. Chapitre 3 (`../docs/superpowers/specs/2026-12-06-chapitre-3-appartement.md`) : l'**appartement** (scènes `salon`, `chambre`), Maëlle qui ne parle jamais (ses répliques sont écrites, entre « », testé), l'oiseau qui parle avec la voix d'Ilan (`flash_oiseau`). La scène `fin` clôt le dernier chapitre écrit.
 - Inspiration : l'esprit graphique et le gameplay des point & click européens des années 90.
 
 ## Règles absolues

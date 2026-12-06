@@ -1,0 +1,738 @@
+{
+  "id": "chambre",
+  "name": "La chambre de Lina",
+  "background": "#08070c",
+  "image": "images/chambre.jpg",
+  "shapes": [],
+  "walk": {
+    "polygon": [
+      [
+        104,
+        218
+      ],
+      [
+        250,
+        212
+      ],
+      [
+        400,
+        214
+      ],
+      [
+        540,
+        232
+      ],
+      [
+        456,
+        240
+      ],
+      [
+        440,
+        336
+      ],
+      [
+        120,
+        336
+      ],
+      [
+        104,
+        282
+      ]
+    ],
+    "holes": []
+  },
+  "scale": {
+    "yFar": 212,
+    "sFar": 1.05,
+    "yNear": 336,
+    "sNear": 1.55
+  },
+  "spawn": [
+    120,
+    240
+  ],
+  "actors": [],
+  "props": [
+    {
+      "image": "images/props/tiroir_ouvert.png",
+      "x": 238,
+      "y": 111,
+      "w": 144,
+      "h": 102,
+      "if": [
+        "tiroir_ouvert"
+      ]
+    },
+    {
+      "image": "images/props/chaise_chambre.png",
+      "x": 418,
+      "y": 166,
+      "w": 47,
+      "h": 60,
+      "if": [
+        "chaise_posee"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "glow",
+      "x": 287,
+      "y": 98,
+      "r": 22,
+      "color": "#ffc070",
+      "flicker": 0.05
+    },
+    {
+      "type": "glow",
+      "x": 52,
+      "y": 70,
+      "r": 30,
+      "color": "#ffb060",
+      "flicker": 0.05
+    },
+    {
+      "type": "rain",
+      "polygon": [
+        [
+          272,
+          8
+        ],
+        [
+          396,
+          8
+        ],
+        [
+          396,
+          130
+        ],
+        [
+          272,
+          130
+        ]
+      ],
+      "density": 0.4
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!entre_chambre"
+      ],
+      "do": [
+        {
+          "set": "entre_chambre"
+        },
+        {
+          "say": "La chambre de Lina. Rien n'a bougé."
+        },
+        {
+          "say": "Maëlle fait la poussière autour des choses, sans jamais les déplacer."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "dessins",
+      "name": "Dessins",
+      "polygon": [
+        [
+          520,
+          0
+        ],
+        [
+          640,
+          0
+        ],
+        [
+          640,
+          128
+        ],
+        [
+          520,
+          128
+        ]
+      ],
+      "approach": [
+        440,
+        232
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Ses dessins. Des moteurs, des engrenages, une machine volante."
+            },
+            {
+              "say": "Et celui-là… un cœur. Un cœur avec des rouages dedans."
+            },
+            {
+              "say": "Elle avait neuf ans. Où a-t-elle vu une chose pareille ?"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lit",
+      "name": "Lit",
+      "polygon": [
+        [
+          415,
+          128
+        ],
+        [
+          590,
+          128
+        ],
+        [
+          590,
+          228
+        ],
+        [
+          470,
+          228
+        ],
+        [
+          415,
+          200
+        ]
+      ],
+      "approach": [
+        440,
+        232
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Son lit. Maëlle change les draps chaque mois, comme si elle allait rentrer ce soir."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je m'assieds au bord. Le lit grince exactement comme avant."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "chaise": [
+          {
+            "do": [
+              {
+                "say": "Je pose la chaise de Lina sous le mobile."
+              },
+              {
+                "take": "chaise"
+              },
+              {
+                "set": "chaise_posee"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fenetre",
+      "name": "Fenêtre",
+      "polygon": [
+        [
+          272,
+          8
+        ],
+        [
+          396,
+          8
+        ],
+        [
+          396,
+          112
+        ],
+        [
+          272,
+          112
+        ]
+      ],
+      "approach": [
+        330,
+        222
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "D'ici aussi, on voit le phare. Elle s'endormait en le regardant clignoter."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "etageres",
+      "name": "Étagères",
+      "polygon": [
+        [
+          125,
+          0
+        ],
+        [
+          250,
+          0
+        ],
+        [
+          250,
+          203
+        ],
+        [
+          125,
+          203
+        ]
+      ],
+      "approach": [
+        190,
+        222
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Les jouets que je lui ai faits. Je me souviens de chacun."
+            },
+            {
+              "say": "Presque chacun."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je n'y touche pas. Ils sont rangés dans l'ordre qu'elle aimait."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chaise_bureau",
+      "name": "Chaise du bureau",
+      "polygon": [
+        [
+          266,
+          140
+        ],
+        [
+          320,
+          140
+        ],
+        [
+          320,
+          210
+        ],
+        [
+          266,
+          210
+        ]
+      ],
+      "approach": [
+        292,
+        224
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Sa chaise de bureau. Un pied fendu sur toute la longueur. Elle se balançait toujours dessus."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Elle ne tiendrait pas mon poids. Et je n'ose pas y toucher."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tiroir",
+      "name": "Tiroir du bureau",
+      "polygon": [
+        [
+          322,
+          130
+        ],
+        [
+          368,
+          130
+        ],
+        [
+          368,
+          166
+        ],
+        [
+          322,
+          166
+        ]
+      ],
+      "approach": [
+        345,
+        222
+      ],
+      "look": [
+        {
+          "if": [
+            "tiroir_ouvert"
+          ],
+          "do": [
+            {
+              "say": "Le tiroir est ouvert. Il n'y avait que les lettres."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le tiroir du bureau, fermé à clé."
+            },
+            {
+              "say": "La serrure… c'est mon travail. Ma façon de tailler les pênes, en dents de scie."
+            },
+            {
+              "say": "Je n'ai aucun souvenir de l'avoir posée."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "tiroir_ouvert"
+          ],
+          "do": [
+            {
+              "say": "Vide, maintenant."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Fermé à clé."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "etoile_cle": [
+          {
+            "do": [
+              {
+                "say": "La pointe de l'étoile entre dans la serrure. Un tour."
+              },
+              {
+                "take": "etoile_cle"
+              },
+              {
+                "set": "tiroir_ouvert"
+              },
+              {
+                "say": "Des lettres. Des dizaines. Toutes adressées à Maëlle."
+              },
+              {
+                "give": "lettres"
+              }
+            ]
+          }
+        ],
+        "outil": [
+          {
+            "do": [
+              {
+                "say": "Crocheter ma propre serrure ? Je l'ai faite pour qu'on ne puisse pas."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mobile",
+      "name": "Mobile d'étoiles",
+      "polygon": [
+        [
+          436,
+          0
+        ],
+        [
+          520,
+          0
+        ],
+        [
+          520,
+          78
+        ],
+        [
+          436,
+          78
+        ]
+      ],
+      "approach": [
+        440,
+        232
+      ],
+      "look": [
+        {
+          "if": [
+            "etoile_prise"
+          ],
+          "do": [
+            {
+              "say": "Le mobile, sans son étoile du milieu. Il penche un peu."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le mobile d'étoiles. Je le remontais chaque soir, et il jouait la berceuse."
+            },
+            {
+              "say": "L'étoile du milieu est plus grosse que les autres. Et elle a un pas de vis."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "!chaise_posee"
+          ],
+          "do": [
+            {
+              "say": "Trop haut. Même pour moi."
+            }
+          ]
+        },
+        {
+          "if": [
+            "!etoile_prise"
+          ],
+          "do": [
+            {
+              "say": "Je monte sur la chaise. J'attrape l'étoile du milieu… elle se dévisse."
+            },
+            {
+              "say": "Ce n'est pas une étoile. C'est une clé."
+            },
+            {
+              "give": "etoile_cle"
+            },
+            {
+              "set": "etoile_prise"
+            }
+          ]
+        },
+        {
+          "if": [
+            "!ressort_pris"
+          ],
+          "do": [
+            {
+              "say": "Le boîtier à musique est fermé par quatre vis minuscules."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Il n'y a plus rien à prendre."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "chaise": [
+          {
+            "do": [
+              {
+                "say": "Je pose la chaise de Lina sous le mobile."
+              },
+              {
+                "take": "chaise"
+              },
+              {
+                "set": "chaise_posee"
+              }
+            ]
+          }
+        ],
+        "outil": [
+          {
+            "if": [
+              "!chaise_posee"
+            ],
+            "do": [
+              {
+                "say": "Trop haut. Même pour moi."
+              }
+            ]
+          },
+          {
+            "if": [
+              "ressort_pris"
+            ],
+            "do": [
+              {
+                "say": "C'est fait."
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Quatre vis minuscules. J'ouvre le boîtier à musique."
+              },
+              {
+                "say": "Un ressort, fin comme un cheveu. Il chantait pour elle tous les soirs."
+              },
+              {
+                "give": "ressort_mobile"
+              },
+              {
+                "set": "ressort_pris"
+              },
+              {
+                "say": "Il va chanter encore."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sortie",
+      "name": "Salon",
+      "polygon": [
+        [
+          0,
+          20
+        ],
+        [
+          100,
+          20
+        ],
+        [
+          100,
+          218
+        ],
+        [
+          0,
+          218
+        ]
+      ],
+      "approach": [
+        112,
+        240
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le couloir. Maëlle, au bout."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "salon"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "carnet",
+      "solved": [
+        "carnet"
+      ],
+      "texts": [
+        "Maëlle ne me répondra pas. Pas avec des mots.",
+        "Un geste d'avant. Ce qu'on faisait chaque soir, tous les deux.",
+        "Faire du café à la cafetière, puis poser une tasse devant Maëlle."
+      ]
+    },
+    {
+      "id": "lampe",
+      "if": [
+        "carnet"
+      ],
+      "solved": [
+        "signal"
+      ],
+      "texts": [
+        "Sa lampe grésille, et Maëlle n'arrête pas de regarder l'horloge.",
+        "Elle me laisse approcher, maintenant. Le fil de la lampe est abîmé.",
+        "Utiliser la clé de Gorrh sur la lampe."
+      ]
+    },
+    {
+      "id": "mobile",
+      "if": [
+        "entre_chambre"
+      ],
+      "solved": [
+        "etoile_prise"
+      ],
+      "texts": [
+        "Dans la chambre, l'étoile du milieu du mobile a un pas de vis. Mais le mobile est trop haut.",
+        "Il me faut quelque chose de solide pour monter. Pas la chaise fendue du bureau.",
+        "Prendre la chaise de Lina au salon pendant que Maëlle est à sa lampe, la poser sous le mobile, puis prendre l'étoile."
+      ]
+    },
+    {
+      "id": "tiroir",
+      "if": [
+        "etoile_prise"
+      ],
+      "solved": [
+        "tiroir_ouvert"
+      ],
+      "texts": [
+        "Une étoile qui se dévisse… Drôle d'étoile.",
+        "Regarde bien sa pointe du bas.",
+        "Utiliser l'étoile-clé sur le tiroir du bureau."
+      ]
+    },
+    {
+      "id": "oiseau",
+      "if": [
+        "entre_chambre"
+      ],
+      "solved": [
+        "oiseau_entendu"
+      ],
+      "texts": [
+        "L'oiseau de Lina est démonté depuis le Puits. Il lui manque un ressort.",
+        "Le mobile jouait la berceuse. Il y a un ressort dans son boîtier.",
+        "Ouvrir le boîtier du mobile avec la clé de Gorrh, mettre le ressort dans l'oiseau, lire les lettres, puis donner l'oiseau à Maëlle."
+      ]
+    }
+  ]
+}

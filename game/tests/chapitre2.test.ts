@@ -70,7 +70,7 @@ describe('chapitre 2 : le dock quatorze', () => {
     expect(fx).toContainEqual({ cutscene: 'flash_quai' });
     s = apply(s, fx);
     expect(s.flags.souvenir_quai).toBe(true);
-    expect(s.scene).toBe('fin');
+    expect(s.scene).toBe('salon'); // Ilan rentre affronter Maëlle (chapitre 3)
   });
 
   test('une mauvaise combinaison ne fait rien', () => {

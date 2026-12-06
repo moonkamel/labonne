@@ -1,0 +1,108 @@
+{
+  "id": "maelle",
+  "actor": "maelle",
+  "greeting": [
+    {
+      "say": "Maëlle."
+    },
+    {
+      "say": "Elle tourne une page du carnet."
+    }
+  ],
+  "topics": [
+    {
+      "id": "silence",
+      "label": "Sept ans",
+      "do": [
+        {
+          "say": "Sept ans sans un mot. Je croyais que tu me détestais."
+        },
+        {
+          "say": "« Jamais. »",
+          "by": "maelle"
+        },
+        {
+          "say": "« Pas un seul jour. »",
+          "by": "maelle"
+        }
+      ]
+    },
+    {
+      "id": "billet",
+      "label": "Le billet",
+      "if": [
+        "has:billet_passage"
+      ],
+      "do": [
+        {
+          "say": "Ton écriture, Maëlle. Le billet de passage de Lina. La nuit où elle a disparu."
+        },
+        {
+          "say": "« Oui. »",
+          "by": "maelle"
+        },
+        {
+          "say": "« Je ne l'ai pas vendue. »",
+          "by": "maelle"
+        },
+        {
+          "say": "Alors tu l'as emmenée où ?"
+        },
+        {
+          "say": "« Là où ils ne la trouveraient pas. »",
+          "by": "maelle"
+        }
+      ]
+    },
+    {
+      "id": "abel",
+      "label": "L'homme du dock",
+      "do": [
+        {
+          "say": "Un homme m'attendait au dock. Abel Vasko."
+        },
+        {
+          "say": "Son crayon s'arrête au milieu d'un mot."
+        },
+        {
+          "say": "« Il t'a suivi ? »",
+          "by": "maelle"
+        },
+        {
+          "say": "Jusqu'ici, sûrement."
+        },
+        {
+          "say": "« Alors on n'a plus beaucoup de temps. »",
+          "by": "maelle"
+        }
+      ]
+    },
+    {
+      "id": "chambre",
+      "label": "Lina",
+      "do": [
+        {
+          "say": "Où est-elle, Maëlle ?"
+        },
+        {
+          "say": "« Va dans sa chambre. »",
+          "by": "maelle"
+        },
+        {
+          "say": "« Tout ce que je n'ai pas le droit de te dire, elle l'a écrit. »",
+          "by": "maelle"
+        }
+      ]
+    },
+    {
+      "id": "revoir",
+      "label": "Plus tard",
+      "end": true,
+      "do": [
+        {
+          "say": "Elle referme le carnet. Sa main reste posée dessus."
+        }
+      ]
+    }
+  ]
+}
