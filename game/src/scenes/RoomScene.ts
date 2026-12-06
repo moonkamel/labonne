@@ -33,6 +33,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   private menu!: ActionMenu;
   private inventory!: Inventory;
   private dialogueBox!: DialogueBox;
+  private caption: Phaser.GameObjects.Text | null = null;
   /** Set by the debug editor: when true the room ignores game input. */
   editing = false;
 
@@ -67,11 +68,13 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   redrawScene(): void { this.buildRoom(); }
   isBusy(): boolean { return this.busy > 0; }
   playerPos(): Pt | null { return this.state.pos; }
+  captionText(): string { return this.caption?.text ?? ''; }
 
   // ---------- rendering ----------
   private buildRoom(): void {
     this.room.removeAll(true);
     this.player = null;
+    this.caption = null;
     const sc = this.currentScene();
     this.room.add(this.add.rectangle(0, 0, W, ROOM_H, hex(sc.background)).setOrigin(0).setDepth(-2));
     if (sc.image && this.textures.exists(sc.image)) this.room.add(this.add.image(0, 0, sc.image).setOrigin(0));
@@ -82,6 +85,10 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       c.add(this.add.rectangle(0, 0, a.w, a.h * 0.78, hex(a.color)).setOrigin(0.5, 1));
       c.add(this.add.circle(0, -a.h * 0.78 - a.h * 0.11, a.h * 0.11, hex(a.color)).setStrokeStyle(1, 0x000000, 0.5));
       this.room.add(c);
+    }
+    if (sc.caption) {
+      this.caption = this.add.text(W / 2, ROOM_H * 0.72, sc.caption, textStyle(26, PALETTE.amber)).setOrigin(0.5);
+      this.room.add(this.caption);
     }
     if (sc.walk && this.state.pos) {
       const p = this.content.game.player;

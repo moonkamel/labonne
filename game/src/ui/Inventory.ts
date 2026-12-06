@@ -30,22 +30,22 @@ export class Inventory {
       const id = inventory[i];
       const c = this.scene.add.container(x, y).setDepth(15001);
       const isSel = id !== undefined && id === selected;
-      c.add(this.scene.add.rectangle(0, 0, SLOT, SLOT, 0x141a26).setOrigin(0)
-        .setStrokeStyle(isSel ? 3 : 1, isSel ? PALETTE.highlight : PALETTE.panelEdge));
+      const bg = this.scene.add.rectangle(0, 0, SLOT, SLOT, 0x141a26).setOrigin(0)
+        .setStrokeStyle(isSel ? 3 : 1, isSel ? PALETTE.highlight : PALETTE.panelEdge);
+      c.add(bg);
       if (id !== undefined) {
         const def = this.items.find((it) => it.id === id);
         c.add(this.scene.add.rectangle(SLOT / 2, 20, 26, 26, hex(def?.color ?? '#888888')).setStrokeStyle(1, 0x000000));
         const label = (def?.name ?? id).split(' ')[0];
         c.add(this.scene.add.text(SLOT / 2, SLOT - 4, label, textStyle(10, '#c8c2b0', { strokeThickness: 2 })).setOrigin(0.5, 1));
-        c.setSize(SLOT, SLOT);
-        c.setInteractive(new Phaser.Geom.Rectangle(0, 0, SLOT, SLOT), Phaser.Geom.Rectangle.Contains);
-        this.bindPress(c, id);
+        bg.setInteractive({ useHandCursor: true });
+        this.bindPress(bg, id);
       }
       this.slots.push(c);
     }
   }
 
-  private bindPress(c: Phaser.GameObjects.Container, id: string): void {
+  private bindPress(c: Phaser.GameObjects.Rectangle, id: string): void {
     let timer: Phaser.Time.TimerEvent | null = null;
     let consumed = false;
     c.on('pointerdown', (p: Phaser.Input.Pointer) => {

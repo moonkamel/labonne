@@ -43,6 +43,8 @@ export interface SceneDef {
   actors: ActorDef[];
   hotspots: HotspotDef[];
   onEnter?: Reaction[];
+  /** Permanent centred text (e.g. end screen). */
+  caption?: string;
 }
 
 export interface ItemDef { id: string; name: string; color: string; look: Reaction[] }
