@@ -482,6 +482,10 @@
                 "by": "guetteur"
               },
               {
+                "say": "Abel Vasko. Vous ne vous souvenez pas de moi. Moi, je ne vous ai jamais oublié.",
+                "by": "guetteur"
+              },
+              {
                 "goto": "fin"
               }
             ]
@@ -609,6 +613,10 @@
               },
               {
                 "say": "Je vous attendais depuis sept ans, monsieur Sorr.",
+                "by": "guetteur"
+              },
+              {
+                "say": "Abel Vasko. Vous ne vous souvenez pas de moi. Moi, je ne vous ai jamais oublié.",
                 "by": "guetteur"
               },
               {

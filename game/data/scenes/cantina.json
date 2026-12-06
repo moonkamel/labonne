@@ -688,6 +688,20 @@
         "pingpong": false,
         "rest": 0
       }
+    },
+    {
+      "id": "silhouette",
+      "name": "Silhouette encapuchonnée",
+      "color": "#2a3240",
+      "textColor": "#9fb0c8",
+      "x": 272,
+      "y": 158,
+      "w": 31,
+      "h": 82,
+      "sprite": "images/silhouette.png",
+      "if": [
+        "has:oiseau"
+      ]
     }
   ],
   "hotspots": [
@@ -718,6 +732,19 @@
       ],
       "look": [
         {
+          "if": [
+            "!has:oiseau"
+          ],
+          "do": [
+            {
+              "say": "La silhouette du hublot est partie. Je ne l'ai pas vue sortir."
+            },
+            {
+              "say": "Les docks de Tessar Bas. Des cargos rouillés, des projecteurs, la pluie."
+            }
+          ]
+        },
+        {
           "do": [
             {
               "say": "Les docks de Tessar Bas. Des cargos rouillés, des projecteurs, la pluie."
@@ -733,6 +760,59 @@
           "do": [
             {
               "say": "Verre blindé. Personne ne sort du Puits par là."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "silhouette",
+      "name": "Silhouette encapuchonnée",
+      "polygon": [
+        [
+          256,
+          76
+        ],
+        [
+          290,
+          76
+        ],
+        [
+          290,
+          160
+        ],
+        [
+          256,
+          160
+        ]
+      ],
+      "approach": [
+        300,
+        196
+      ],
+      "if": [
+        "has:oiseau"
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Quelqu'un, debout contre le hublot. Une capuche grise rabattue bas, une main serrée sur la poitrine."
+            },
+            {
+              "say": "Trop menu pour un docker. Trop immobile pour un client."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Je fais un pas vers le hublot. La silhouette se détourne, juste assez pour que je ne voie rien."
+            },
+            {
+              "say": "Au Puits, on ne force personne à montrer son visage."
             }
           ]
         }
