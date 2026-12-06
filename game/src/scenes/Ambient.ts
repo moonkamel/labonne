@@ -23,7 +23,7 @@ export class Ambient {
     Ambient.makeTextures(scene);
   }
 
-  private static makeTextures(scene: Phaser.Scene): void {
+  static makeTextures(scene: Phaser.Scene): void {
     if (!scene.textures.exists(GLOW_TEX)) {
       const size = 128;
       const tex = scene.textures.createCanvas(GLOW_TEX, size, size);

@@ -133,3 +133,26 @@ describe('condition checks', () => {
     expect(validateContent(broken).join()).toContain('objet_fantome');
   });
 });
+
+describe('cinématiques', () => {
+  test('every file a cutscene uses exists in public/', async () => {
+    const fsName = 'node:fs';
+    const { existsSync } = (await import(/* @vite-ignore */ fsName)) as { existsSync(p: string): boolean };
+    const missing: string[] = [];
+    for (const cs of Object.values(content.cutscenes ?? {})) {
+      const files = [...cs.shots.flatMap((s) => [s.image, s.video]), ...cs.cues.flatMap((c) => [c.sound, c.say?.audio])];
+      for (const f of files) if (f && !existsSync(`public/${f}`)) missing.push(f);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test('a new game starts with the intro', () => {
+    expect(content.game.intro && content.cutscenes?.[content.game.intro]).toBeTruthy();
+  });
+
+  test('validation detects an unknown intro', () => {
+    const broken = structuredClone(content);
+    broken.game.intro = 'inconnue';
+    expect(validateContent(broken).length).toBeGreaterThan(0);
+  });
+});

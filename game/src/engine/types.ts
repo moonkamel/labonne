@@ -83,7 +83,7 @@ export interface ComboDef { a: string; b: string; do: Effect[] }
 export interface DialogueTopic { id: string; label: string; if?: Cond[]; do: Effect[]; end?: boolean }
 export interface DialogueDef { id: string; actor: string; greeting: Effect[]; topics: DialogueTopic[] }
 
-export interface GameTexts { cantDo: string; cantCombine: string; cantReach: string; rotate: string; newGame: string; menu: string; confirmNew: string }
+export interface GameTexts { cantDo: string; cantCombine: string; cantReach: string; rotate: string; newGame: string; menu: string; confirmNew: string; tapToStart?: string; skip?: string; loading?: string }
 
 export interface GameDef {
   startScene: string;
@@ -96,6 +96,8 @@ export interface GameDef {
     walk?: Partial<Record<'front' | 'side' | 'back', WalkAnim>>;
   };
   texts: GameTexts;
+  /** Cutscene played before the first room of a new game. */
+  intro?: string;
 }
 
 export interface GameContent {
@@ -104,7 +106,51 @@ export interface GameContent {
   combos: ComboDef[];
   scenes: Record<string, SceneDef>;
   dialogues: Record<string, DialogueDef>;
+  cutscenes?: Record<string, CutsceneDef>;
 }
 
 /** A walk cycle: `frames` images of `frameWidth`×`frameHeight` in one row, feet on the bottom edge. */
 export interface WalkAnim { sheet: string; frameWidth: number; frameHeight: number; frames: number; cycle: number }
+
+/** Camera framing of a cutscene shot: zoom 1 = image covers the view; x, y = focus point in 0..1 of the image. */
+export interface CutCam { zoom: number; x: number; y: number }
+
+/** One shot: a still (moved by the engine camera) or a video clip (held on its last image if shorter). */
+export interface CutShot {
+  image?: string;
+  video?: string;
+  duration: number;
+  camera?: { from: CutCam; to: CutCam };
+  /** Rain streaks over the frame. */
+  rain?: boolean;
+  /** Light flicker amount (0..1) applied to the whole frame. */
+  flicker?: number;
+  /** Camera shake intensity (fraction of the view). */
+  shake?: number;
+  /** Pulsing halos drawn over the image (image coordinates, 0..1). */
+  glows?: { x: number; y: number; r: number; color: string; flicker?: number }[];
+  /** Fade from black at the start / to black at the end, in ms. */
+  fadeIn?: number;
+  fadeOut?: number;
+}
+
+export interface CutCue {
+  /** Time from the start of the cutscene, in ms. */
+  at: number;
+  say?: { by: string; text: string; dur: number; audio?: string };
+  /** Plays a sound (path relative to public/). */
+  sound?: string;
+  loop?: boolean;
+  volume?: number;
+  /** Fade-out time in ms when stopping. */
+  fade?: number;
+  /** Stops a sound started earlier. */
+  stop?: string;
+}
+
+export interface CutsceneDef {
+  id: string;
+  speakers: Record<string, { name: string; color: string }>;
+  shots: CutShot[];
+  cues: CutCue[];
+}

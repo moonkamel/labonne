@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-declare global { interface Window { __game: any } }
+declare global { interface Window { __game: any; __cutscene: any } }
 
 const SAVE = 'lepuits-save-v1';
 
@@ -8,14 +8,18 @@ async function open(page: Page, errors: string[] = [], { skipIntro = true } = {}
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('./');
-  await page.waitForFunction(() => window.__game && window.__game.getState);
+  await page.waitForFunction(() => (window.__cutscene && window.__cutscene.isActive()) || (window.__game && window.__game.getState));
   const box = (await page.locator('canvas').boundingBox())!;
   const tap = (x: number, y: number) => page.touchscreen.tap(box.x + (x * box.width) / 640, box.y + (y * box.height) / 400);
   /** Waits for walking and scripts to end, skipping subtitles. */
   const settle = async () => {
     await page.waitForTimeout(100);
     await page.waitForFunction(() => {
+      // Nouvelle partie : la cinématique d'introduction passe d'abord, on la saute.
+      const c = window.__cutscene;
+      if (c && c.isActive()) { c.skip(); return false; }
       const g = window.__game;
+      if (!g || !g.scene.isActive()) return false;
       if (g.isBusy() && g.subtitles.active) g.subtitles.skip();
       return !g.isBusy() && g.path.length === 0;
     }, null, { timeout: 30_000, polling: 50 });
@@ -43,6 +47,7 @@ async function open(page: Page, errors: string[] = [], { skipIntro = true } = {}
   const tapHs = async (id: string) => { const [x, y] = await centre(id); await tap(x, y); };
   // La première entrée dans la cantina joue une introduction : on la fait défiler.
   if (skipIntro) await settle();
+  else await page.waitForFunction(() => window.__game && window.__game.scene.isActive());
   return { tap, settle, untilChoices, state, verb, tapHs };
 }
 
@@ -188,4 +193,23 @@ test("les personnages bouclent leur animation jusqu'à ce qu'on leur parle", asy
   const after = new Set<string>();
   for (let i = 0; i < 12; i++) { after.add(await frame()); await page.waitForTimeout(150); }
   expect(after.size).toBeGreaterThan(1); // la boucle reprend
+});
+
+test("une nouvelle partie commence par la cinématique d'introduction", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('./');
+  await page.waitForFunction(() => window.__cutscene && window.__cutscene.isActive(), null, { timeout: 30_000 });
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); // « Toucher l'écran pour commencer »
+  // Les sous-titres défilent : la première réplique d'Ilan arrive après le réveil.
+  await page.waitForFunction(() => (window.__cutscene as any).subtitle.text.includes('Atelier Sorr'), null, { timeout: 30_000 });
+  // « Passer » mène au bar, et la cinématique ne revient pas au rechargement.
+  await page.touchscreen.tap(box.x + box.width * 0.95, box.y + box.height * 0.05);
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive() && window.__game.getState().scene === 'cantina');
+  await page.reload();
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive());
+  expect(await page.evaluate(() => !!(window.__cutscene && window.__cutscene.isActive()))).toBe(false);
+  expect(errors).toEqual([]);
 });

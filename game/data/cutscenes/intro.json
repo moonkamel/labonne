@@ -1,0 +1,51 @@
+{
+  "id": "intro",
+  "speakers": {
+    "ilan": { "name": "Ilan", "color": "#e8e2d0" },
+    "vey": { "name": "Madame Vey", "color": "#d7a3b6" }
+  },
+  "shots": [
+    { "image": "images/intro/exterior.jpg", "duration": 7000, "rain": true, "fadeIn": 1800,
+      "camera": { "from": { "zoom": 1, "x": 0.5, "y": 0.5 }, "to": { "zoom": 1.8, "x": 0.7, "y": 0.1 } },
+      "glows": [ { "x": 0.698, "y": 0.056, "r": 0.025, "color": "#ffb85a", "flicker": 0.3 } ] },
+    { "video": "video/intro/wake.mp4", "duration": 5500 },
+    { "video": "video/intro/closeup.mp4", "duration": 8700,
+      "camera": { "from": { "zoom": 1, "x": 0.5, "y": 0.5 }, "to": { "zoom": 1.12, "x": 0.55, "y": 0.45 } } },
+    { "image": "images/intro/phone.jpg", "duration": 5000,
+      "camera": { "from": { "zoom": 1, "x": 0.5, "y": 0.5 }, "to": { "zoom": 1.2, "x": 0.35, "y": 0.4 } } },
+    { "image": "images/intro/hand.jpg", "duration": 9600, "flicker": 0.3, "shake": 0.004,
+      "camera": { "from": { "zoom": 1, "x": 0.55, "y": 0.55 }, "to": { "zoom": 1.35, "x": 0.62, "y": 0.5 } },
+      "glows": [
+        { "x": 0.64, "y": 0.53, "r": 0.06, "color": "#6fb8ff", "flicker": 0.8 },
+        { "x": 0.12, "y": 0.2, "r": 0.12, "color": "#ffb85a", "flicker": 0.7 }
+      ] },
+    { "image": "images/intro/closeup.jpg", "duration": 11000, "flicker": 0.12,
+      "camera": { "from": { "zoom": 1.15, "x": 0.55, "y": 0.45 }, "to": { "zoom": 1.55, "x": 0.62, "y": 0.4 } } },
+    { "video": "video/intro/phone.mp4", "duration": 5500 },
+    { "video": "video/intro/exit.mp4", "duration": 6500, "rain": true, "fadeOut": 2500 }
+  ],
+  "cues": [
+    { "at": 0, "sound": "audio/intro/musique.mp3", "volume": 0.55 },
+    { "at": 0, "sound": "audio/intro/pluie.mp3", "loop": true, "volume": 0.45 },
+    { "at": 5200, "sound": "audio/intro/sonnerie.mp3", "volume": 0.35 },
+    { "at": 7200, "sound": "audio/intro/sonnerie.mp3", "volume": 0.9 },
+    { "at": 9300, "sound": "audio/intro/sonnerie.mp3", "volume": 0.9 },
+    { "at": 11300, "stop": "audio/intro/sonnerie.mp3", "fade": 150 },
+    { "at": 12100, "sound": "audio/intro/combine.mp3", "volume": 0.8 },
+    { "at": 12800, "say": { "by": "ilan", "text": "… Atelier Sorr. On est fermés.", "dur": 3700, "audio": "audio/intro/ilan1.mp3" } },
+    { "at": 16800, "say": { "by": "vey", "text": "Tu n'as plus d'atelier, Ilan. Tu as une dette.", "dur": 4300, "audio": "audio/intro/vey1.mp3" } },
+    { "at": 21400, "say": { "by": "ilan", "text": "Madame Vey… Je vous ai dit que j'avais besoin de temps.", "dur": 4700, "audio": "audio/intro/ilan2.mp3" } },
+    { "at": 26400, "say": { "by": "vey", "text": "Le temps, c'est de l'argent. Et tu n'as ni l'un, ni l'autre.", "dur": 4200, "audio": "audio/intro/vey2.mp3" } },
+    { "at": 30800, "say": { "by": "vey", "text": "Quelqu'un veut te voir. Au Puits. Ce soir.", "dur": 5000, "audio": "audio/intro/vey3.mp3" } },
+    { "at": 33600, "sound": "audio/intro/gresillement.mp3", "volume": 0.7 },
+    { "at": 36000, "say": { "by": "ilan", "text": "Qui ?", "dur": 1400, "audio": "audio/intro/ilan3.mp3" } },
+    { "at": 37600, "say": { "by": "vey", "text": "Quelqu'un de plus patient que moi. Ne le fais pas attendre.", "dur": 3500, "audio": "audio/intro/vey4.mp3" } },
+    { "at": 41400, "say": { "by": "vey", "text": "Ta sœur, à Kerran… se porte bien. Pour l'instant.", "dur": 4800, "audio": "audio/intro/vey5.mp3" } },
+    { "at": 46400, "sound": "audio/intro/tonalite.mp3", "volume": 0.4 },
+    { "at": 50300, "stop": "audio/intro/tonalite.mp3", "fade": 100 },
+    { "at": 50300, "sound": "audio/intro/combine.mp3", "volume": 0.9 },
+    { "at": 52300, "sound": "audio/intro/pluie.mp3", "loop": true, "volume": 0.8 },
+    { "at": 56000, "stop": "audio/intro/musique.mp3", "fade": 2500 },
+    { "at": 57000, "stop": "audio/intro/pluie.mp3", "fade": 1700 }
+  ]
+}

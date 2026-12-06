@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { RoomScene } from './scenes/RoomScene';
+import { CutsceneScene } from './scenes/CutsceneScene';
 import { content } from './content';
 import { DebugEditor } from './debug/DebugEditor';
 
@@ -17,7 +18,7 @@ new Phaser.Game({
   backgroundColor: '#000000',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [RoomScene],
+  scene: [RoomScene, CutsceneScene],
 });
 
 if (new URLSearchParams(location.search).get('debug') === '1') {

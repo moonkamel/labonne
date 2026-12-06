@@ -52,6 +52,10 @@
     "rotate": "Tournez votre appareil à l'horizontale.",
     "newGame": "Nouvelle partie",
     "menu": "Menu",
-    "confirmNew": "Effacer la partie en cours et recommencer ?"
-  }
+    "confirmNew": "Effacer la partie en cours et recommencer ?",
+    "tapToStart": "Toucher l'écran pour commencer",
+    "skip": "Passer ›",
+    "loading": "Chargement…"
+  },
+  "intro": "intro"
 }

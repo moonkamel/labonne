@@ -81,6 +81,14 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     this.selected = null;
     const loaded = loadGame();
     this.state = loaded && this.content.scenes[loaded.scene] ? loaded : newGame(this.content.game, this.content.scenes);
+    // Nouvelle partie : la cinématique d'introduction passe d'abord (la partie est déjà enregistrée, elle ne rejoue pas ; pas en mode debug).
+    const intro = this.content.game.intro;
+    const editing = new URLSearchParams(location.search).get('debug') === '1';
+    if (!loaded && !editing && intro && this.content.cutscenes?.[intro]) {
+      this.persist();
+      this.scene.start('cutscene', { id: intro, next: 'room' });
+      return;
+    }
     this.input.mouse?.disableContextMenu();
     this.hint = this.add.text(W / 2, 8, '', textStyle(14, PALETTE.amber)).setOrigin(0.5, 0).setDepth(19000);
     this.subtitles = new Subtitles(this);

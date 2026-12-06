@@ -1,5 +1,6 @@
 import type { Cond, Effect, GameContent, Reaction } from './types';
 import { isWalkable } from './geometry';
+import { validateCutscene } from './cutscene';
 
 export const NARRATOR = 'narrateur';
 
@@ -35,6 +36,8 @@ export function validateContent(c: GameContent): string[] {
   });
 
   if (!c.scenes[c.game.startScene]) errors.push(`scène de départ inconnue « ${c.game.startScene} »`);
+  if (c.game.intro && !c.cutscenes?.[c.game.intro]) errors.push(`cinématique d'introduction inconnue « ${c.game.intro} »`);
+  for (const cs of Object.values(c.cutscenes ?? {})) errors.push(...validateCutscene(cs));
   for (const it of c.items) checkReactions(`objet ${it.id}`, it.look);
   for (const k of c.combos) {
     if (!items.has(k.a) || !items.has(k.b)) errors.push(`combinaison ${k.a}+${k.b}: objet inconnu`);
