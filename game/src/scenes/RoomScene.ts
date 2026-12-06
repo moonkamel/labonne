@@ -48,6 +48,9 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     for (const sc of Object.values(this.content.scenes)) {
       if (sc.image) this.load.image(`bg:${sc.id}`, import.meta.env.BASE_URL + sc.image);
     }
+    for (const sc of Object.values(this.content.scenes)) {
+      for (const a of sc.actors) if (a.sprite) this.load.image(`actor:${a.id}`, import.meta.env.BASE_URL + a.sprite);
+    }
     const sprites = this.content.game.player.sprites;
     if (sprites) for (const [view, path] of Object.entries(sprites)) this.load.image(`pl:${view}`, import.meta.env.BASE_URL + path);
   }
@@ -113,6 +116,12 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     }
     for (const a of sc.actors) {
       const c = keep(this.add.container(a.x, a.y).setDepth(a.y));
+      if (a.sprite && this.textures.exists(`actor:${a.id}`)) {
+        const img = this.add.image(0, 0, `actor:${a.id}`).setOrigin(0.5, 1).setFlipX(!!a.flip);
+        img.setDisplaySize((img.width / img.height) * a.h, a.h);
+        c.add(img);
+        continue;
+      }
       c.add(this.add.rectangle(0, 0, a.w, a.h * 0.78, hex(a.color)).setOrigin(0.5, 1));
       c.add(this.add.circle(0, -a.h * 0.78 - a.h * 0.11, a.h * 0.11, hex(a.color)).setStrokeStyle(1, 0x000000, 0.5));
     }

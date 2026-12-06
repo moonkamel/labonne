@@ -25,7 +25,14 @@ export interface HotspotDef {
   useItem?: Record<string, Reaction[]>;
 }
 
-export interface ActorDef { id: string; name: string; color: string; x: number; y: number; w: number; h: number; textColor: string }
+export interface ActorDef {
+  id: string; name: string; color: string; textColor: string;
+  /** Feet position; `h` is the drawn height (the sprite keeps its proportions). */
+  x: number; y: number; w: number; h: number;
+  /** Drawing of the character, path relative to public/. Without it a placeholder shape is drawn. */
+  sprite?: string;
+  flip?: boolean;
+}
 
 export interface WalkArea { polygon: Pt[]; holes: Pt[][] }
 
