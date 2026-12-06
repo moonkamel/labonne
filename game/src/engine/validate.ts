@@ -43,6 +43,12 @@ export function validateContent(c: GameContent): string[] {
     (s.occluders ?? []).forEach((o, i) => {
       if (o.polygon.length < 3) errors.push(`scène ${s.id}: premier plan ${i} < 3 points`);
     });
+    (s.ambient ?? []).forEach((a, i) => {
+      const w = `scène ${s.id} ambiance ${i} (${a.type})`;
+      if (a.type === 'rain' && a.polygon.length < 3) errors.push(`${w}: zone < 3 points`);
+      const color = 'color' in a ? a.color : undefined;
+      if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(color)) errors.push(`${w}: couleur invalide « ${color} »`);
+    });
     for (const h of s.hotspots) {
       const w = `scène ${s.id} hotspot ${h.id}`;
       if (h.polygon.length < 3) errors.push(`${w}: polygone < 3 points`);

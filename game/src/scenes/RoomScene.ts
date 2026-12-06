@@ -9,8 +9,9 @@ import { pickReaction } from '../engine/conditions';
 import { visibleTopics } from '../engine/dialogue';
 import { resolveHotspot, resolveItemOnHotspot, resolveItemOnItem, resolveLookItem, visibleHotspots } from '../engine/interactions';
 import { NARRATOR } from '../engine/validate';
-import { facingFor, type Facing } from '../engine/facing';
+import { facingFor, walkFrame, type Facing } from '../engine/facing';
 import { runScript, type ScriptHost } from './ScriptRunner';
+import { Ambient } from './Ambient';
 import { Subtitles } from '../ui/Subtitles';
 import { ActionMenu, type Verb } from '../ui/ActionMenu';
 import { Inventory } from '../ui/Inventory';
@@ -25,10 +26,12 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   private state!: GameState;
   /** Everything drawn for the current room (destroyed on rebuild). Depth = y for sorting. */
   private roomObjects: Phaser.GameObjects.GameObject[] = [];
+  private ambient: Ambient | null = null;
   private player: Phaser.GameObjects.Container | null = null;
   private playerImg: Phaser.GameObjects.Image | null = null;
   private facing: Facing = { view: 'front', flip: false };
   private walkTime = 0;
+  private walkDist = 0;
   private path: Pt[] = [];
   private arrive: ((ok: boolean) => void) | null = null;
   private busy = 0;
@@ -53,6 +56,9 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     }
     const sprites = this.content.game.player.sprites;
     if (sprites) for (const [view, path] of Object.entries(sprites)) this.load.image(`pl:${view}`, import.meta.env.BASE_URL + path);
+    for (const [view, anim] of Object.entries(this.content.game.player.walk ?? {})) {
+      this.load.spritesheet(`plwalk:${view}`, import.meta.env.BASE_URL + anim.sheet, { frameWidth: anim.frameWidth, frameHeight: anim.frameHeight });
+    }
   }
 
   create(): void {
@@ -76,6 +82,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     (window as unknown as { __game: RoomScene }).__game = this;
+    this.ambient = new Ambient(this);
     this.buildRoom();
     this.refreshInventory();
     this.enterScene();
@@ -114,12 +121,14 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       for (const shape of sc.shapes) keep(this.poly(shape.points, shape.color).setDepth(-1));
       for (const h of visibleHotspots(sc, this.state)) if (h.draw) keep(this.poly(h.polygon, h.draw).setDepth(-1));
     }
+    this.ambient?.build(sc.ambient ?? [], keep);
     for (const a of sc.actors) {
       const c = keep(this.add.container(a.x, a.y).setDepth(a.y));
       if (a.sprite && this.textures.exists(`actor:${a.id}`)) {
         const img = this.add.image(0, 0, `actor:${a.id}`).setOrigin(0.5, 1).setFlipX(!!a.flip);
         img.setDisplaySize((img.width / img.height) * a.h, a.h);
         c.add(img);
+        this.ambient?.breathe(img);
         continue;
       }
       c.add(this.add.rectangle(0, 0, a.w, a.h * 0.78, hex(a.color)).setOrigin(0.5, 1));
@@ -153,13 +162,35 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     return g;
   }
 
-  /** Shows the drawing matching `facing`, scaled to the hero's height. */
+  /** Shows the still drawing matching `facing`, scaled to the hero's height. */
   private applyFacing(): void {
     const img = this.playerImg;
     if (!img) return;
     img.setTexture(`pl:${this.facing.view}`).setFlipX(this.facing.flip);
     const h = this.content.game.player.height;
     img.setDisplaySize((img.width / img.height) * h, h);
+  }
+
+  /** Walk cycle frame for the distance walked, or a light bob for views without a cycle. */
+  private animateWalk(scale: number): void {
+    const img = this.playerImg;
+    if (!img) return;
+    const view = this.facing.view;
+    const anim = this.content.game.player.walk?.[view];
+    const key = `plwalk:${view}`;
+    if (anim && this.textures.exists(key)) {
+      const h = this.content.game.player.height;
+      // Sheet frames and still drawings share the figure's scale: the frame is a bit taller (margin, bob).
+      const still = this.textures.get(`pl:${view}`).getSourceImage().height || anim.frameHeight;
+      const frameH = (h * anim.frameHeight) / still;
+      img.setTexture(key, walkFrame(this.walkDist, h * scale, anim.frames, anim.cycle)).setFlipX(this.facing.flip);
+      img.setDisplaySize((anim.frameWidth / anim.frameHeight) * frameH, frameH);
+      img.y = 0;
+      img.rotation = 0;
+      return;
+    }
+    img.y = -Math.abs(Math.sin(this.walkTime / 140)) * 3;
+    img.rotation = Math.sin(this.walkTime / 140) * 0.025;
   }
 
   private updatePlayerTransform(): void {
@@ -175,7 +206,8 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   }
 
   // ---------- frame update ----------
-  update(_t: number, dtMs: number): void {
+  update(t: number, dtMs: number): void {
+    this.ambient?.update(t, dtMs);
     if (!this.path.length || !this.state.pos) return;
     const sc = this.currentScene();
     let budget = (this.content.game.player.speed * scaleAt(this.state.pos[1], sc.scale) * dtMs) / 1000;
@@ -184,11 +216,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     const f = facingFor(nx - pos[0], ny - pos[1]);
     if (f.view !== this.facing.view || f.flip !== this.facing.flip) { this.facing = f; this.applyFacing(); }
     this.walkTime += dtMs;
-    if (this.playerImg) {
-      // Light procedural walk: bob and sway until the puppet animation exists.
-      this.playerImg.y = -Math.abs(Math.sin(this.walkTime / 140)) * 3;
-      this.playerImg.rotation = Math.sin(this.walkTime / 140) * 0.025;
-    }
+    const start = pos;
     while (budget > 0 && this.path.length) {
       const [tx, ty] = this.path[0];
       const d = Math.hypot(tx - pos[0], ty - pos[1]);
@@ -196,9 +224,12 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
       else { pos = [pos[0] + ((tx - pos[0]) / d) * budget, pos[1] + ((ty - pos[1]) / d) * budget]; budget = 0; }
     }
     this.state = { ...this.state, pos };
+    this.walkDist += Math.hypot(pos[0] - start[0], pos[1] - start[1]);
+    this.animateWalk(scaleAt(pos[1], sc.scale));
     this.updatePlayerTransform();
     if (!this.path.length) {
-      if (this.playerImg) { this.playerImg.y = 0; this.playerImg.rotation = 0; }
+      this.walkDist = 0;
+      if (this.playerImg) { this.playerImg.y = 0; this.playerImg.rotation = 0; this.applyFacing(); }
       this.persist();
       const done = this.arrive;
       this.arrive = null;
@@ -275,6 +306,10 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   // ---------- actions ----------
   /** Stops the hero and cancels whatever action was waiting for the walk to end. */
   private cancelWalk(): void {
+    if (this.path.length) {
+      this.walkDist = 0;
+      if (this.playerImg) { this.playerImg.y = 0; this.playerImg.rotation = 0; this.applyFacing(); }
+    }
     this.path = [];
     const pending = this.arrive;
     this.arrive = null;

@@ -58,7 +58,21 @@ export interface SceneDef {
   occluders?: { polygon: Pt[]; y: number }[];
   /** Permanent centred text (e.g. end screen). */
   caption?: string;
+  /** Ambient animations drawn over the background (rain, lights, smoke, diodes). */
+  ambient?: AmbientDef[];
 }
+
+/**
+ * - rain: falling streaks clipped to `polygon` (e.g. a window).
+ * - glow: additive halo of radius `r` whose intensity flickers by `flicker` (0..1).
+ * - smoke: thin wisps rising from (x, y).
+ * - blink: small light switched on `duty` of each `period` ms.
+ */
+export type AmbientDef =
+  | { type: 'rain'; polygon: Pt[]; density?: number; color?: string }
+  | { type: 'glow'; x: number; y: number; r: number; color: string; flicker?: number; depth?: number }
+  | { type: 'smoke'; x: number; y: number; color?: string }
+  | { type: 'blink'; x: number; y: number; r: number; color: string; period: number; duty?: number; depth?: number };
 
 export interface ItemDef { id: string; name: string; color: string; look: Reaction[] }
 export interface ComboDef { a: string; b: string; do: Effect[] }
@@ -74,6 +88,8 @@ export interface GameDef {
     name: string; color: string; textColor: string; width: number; height: number; speed: number;
     /** Drawings of the hero, paths relative to public/. Without them a placeholder shape is drawn. */
     sprites?: { front: string; side: string; back: string };
+    /** Walk cycles per view (sprite sheet in one row); views without one keep a light bob. */
+    walk?: Partial<Record<'front' | 'side' | 'back', WalkAnim>>;
   };
   texts: GameTexts;
 }
@@ -85,3 +101,6 @@ export interface GameContent {
   scenes: Record<string, SceneDef>;
   dialogues: Record<string, DialogueDef>;
 }
+
+/** A walk cycle: `frames` images of `frameWidth`×`frameHeight` in one row, feet on the bottom edge. */
+export interface WalkAnim { sheet: string; frameWidth: number; frameHeight: number; frames: number; cycle: number }

@@ -17,6 +17,15 @@
       "front": "images/ilan/front.png",
       "side": "images/ilan/side.png",
       "back": "images/ilan/back.png"
+    },
+    "walk": {
+      "side": {
+        "sheet": "images/ilan/walk_side.png",
+        "frameWidth": 162,
+        "frameHeight": 306,
+        "frames": 8,
+        "cycle": 0.75
+      }
     }
   },
   "texts": {
