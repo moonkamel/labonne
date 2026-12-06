@@ -63,7 +63,11 @@ export interface GameTexts { cantDo: string; cantCombine: string; cantReach: str
 export interface GameDef {
   startScene: string;
   initialFlags: Record<string, boolean | number>;
-  player: { name: string; color: string; textColor: string; width: number; height: number; speed: number };
+  player: {
+    name: string; color: string; textColor: string; width: number; height: number; speed: number;
+    /** Drawings of the hero, paths relative to public/. Without them a placeholder shape is drawn. */
+    sprites?: { front: string; side: string; back: string };
+  };
   texts: GameTexts;
 }
 

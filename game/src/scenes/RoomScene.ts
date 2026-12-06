@@ -9,6 +9,7 @@ import { pickReaction } from '../engine/conditions';
 import { visibleTopics } from '../engine/dialogue';
 import { resolveHotspot, resolveItemOnHotspot, resolveItemOnItem, resolveLookItem, visibleHotspots } from '../engine/interactions';
 import { NARRATOR } from '../engine/validate';
+import { facingFor, type Facing } from '../engine/facing';
 import { runScript, type ScriptHost } from './ScriptRunner';
 import { Subtitles } from '../ui/Subtitles';
 import { ActionMenu, type Verb } from '../ui/ActionMenu';
@@ -25,6 +26,9 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   /** Everything drawn for the current room (destroyed on rebuild). Depth = y for sorting. */
   private roomObjects: Phaser.GameObjects.GameObject[] = [];
   private player: Phaser.GameObjects.Container | null = null;
+  private playerImg: Phaser.GameObjects.Image | null = null;
+  private facing: Facing = { view: 'front', flip: false };
+  private walkTime = 0;
   private path: Pt[] = [];
   private arrive: ((ok: boolean) => void) | null = null;
   private busy = 0;
@@ -44,6 +48,8 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     for (const sc of Object.values(this.content.scenes)) {
       if (sc.image) this.load.image(`bg:${sc.id}`, import.meta.env.BASE_URL + sc.image);
     }
+    const sprites = this.content.game.player.sprites;
+    if (sprites) for (const [view, path] of Object.entries(sprites)) this.load.image(`pl:${view}`, import.meta.env.BASE_URL + path);
   }
 
   create(): void {
@@ -116,9 +122,16 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     if (sc.walk && this.state.pos) {
       const p = this.content.game.player;
       const c = keep(this.add.container(this.state.pos[0], this.state.pos[1]));
-      const bodyH = p.height * 0.8;
-      c.add(this.add.rectangle(0, 0, p.width, bodyH, hex(p.color)).setOrigin(0.5, 1).setStrokeStyle(1, 0x000000, 0.6));
-      c.add(this.add.circle(0, -bodyH - p.height * 0.1, p.height * 0.1, 0xc9b49a).setStrokeStyle(1, 0x000000, 0.6));
+      this.playerImg = null;
+      if (p.sprites && this.textures.exists('pl:front')) {
+        this.playerImg = this.add.image(0, 0, `pl:${this.facing.view}`).setOrigin(0.5, 1);
+        this.applyFacing();
+        c.add(this.playerImg);
+      } else {
+        const bodyH = p.height * 0.8;
+        c.add(this.add.rectangle(0, 0, p.width, bodyH, hex(p.color)).setOrigin(0.5, 1).setStrokeStyle(1, 0x000000, 0.6));
+        c.add(this.add.circle(0, -bodyH - p.height * 0.1, p.height * 0.1, 0xc9b49a).setStrokeStyle(1, 0x000000, 0.6));
+      }
       this.player = c;
       this.updatePlayerTransform();
     }
@@ -129,6 +142,15 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     g.fillStyle(hex(color), 1);
     g.fillPoints(points.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
     return g;
+  }
+
+  /** Shows the drawing matching `facing`, scaled to the hero's height. */
+  private applyFacing(): void {
+    const img = this.playerImg;
+    if (!img) return;
+    img.setTexture(`pl:${this.facing.view}`).setFlipX(this.facing.flip);
+    const h = this.content.game.player.height;
+    img.setDisplaySize((img.width / img.height) * h, h);
   }
 
   private updatePlayerTransform(): void {
@@ -149,6 +171,15 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     const sc = this.currentScene();
     let budget = (this.content.game.player.speed * scaleAt(this.state.pos[1], sc.scale) * dtMs) / 1000;
     let pos = this.state.pos;
+    const [nx, ny] = this.path[0];
+    const f = facingFor(nx - pos[0], ny - pos[1]);
+    if (f.view !== this.facing.view || f.flip !== this.facing.flip) { this.facing = f; this.applyFacing(); }
+    this.walkTime += dtMs;
+    if (this.playerImg) {
+      // Light procedural walk: bob and sway until the puppet animation exists.
+      this.playerImg.y = -Math.abs(Math.sin(this.walkTime / 140)) * 3;
+      this.playerImg.rotation = Math.sin(this.walkTime / 140) * 0.025;
+    }
     while (budget > 0 && this.path.length) {
       const [tx, ty] = this.path[0];
       const d = Math.hypot(tx - pos[0], ty - pos[1]);
@@ -158,6 +189,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     this.state = { ...this.state, pos };
     this.updatePlayerTransform();
     if (!this.path.length) {
+      if (this.playerImg) { this.playerImg.y = 0; this.playerImg.rotation = 0; }
       this.persist();
       const done = this.arrive;
       this.arrive = null;

@@ -11,8 +11,13 @@
     "color": "#8a9bb0",
     "textColor": "#e8e2d0",
     "width": 28,
-    "height": 100,
-    "speed": 120
+    "height": 104,
+    "speed": 120,
+    "sprites": {
+      "front": "images/ilan/front.png",
+      "side": "images/ilan/side.png",
+      "back": "images/ilan/back.png"
+    }
   },
   "texts": {
     "cantDo": "Ça ne mènera à rien.",
