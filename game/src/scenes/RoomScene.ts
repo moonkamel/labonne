@@ -40,6 +40,11 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   constructor() { super('room'); }
 
   create(): void {
+    // scene.restart() reuses this instance: drop anything left by the previous run.
+    this.busy = 0;
+    this.path = [];
+    this.arrive = null;
+    this.selected = null;
     const loaded = loadGame();
     this.state = loaded && this.content.scenes[loaded.scene] ? loaded : newGame(this.content.game, this.content.scenes);
     this.input.mouse?.disableContextMenu();
@@ -194,6 +199,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     else {
       const a = this.selected;
       this.selected = null;
+      this.cancelWalk();
       this.refreshInventory();
       void this.run(resolveItemOnItem(a, id, this.state, this.content));
       return;
@@ -204,11 +210,21 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   private onItemLook(id: string): void {
     if (this.busy > 0 || this.editing) return;
     this.menu.hide();
+    this.cancelWalk();
     void this.run(resolveLookItem(id, this.state, this.content));
   }
 
   // ---------- actions ----------
+  /** Stops the hero and cancels whatever action was waiting for the walk to end. */
+  private cancelWalk(): void {
+    this.path = [];
+    const pending = this.arrive;
+    this.arrive = null;
+    pending?.(false);
+  }
+
   private async act(verb: Verb, h: HotspotDef): Promise<void> {
+    this.cancelWalk();
     if (verb === 'look') return this.run(resolveHotspot('look', h, this.state, this.content));
     if (!(await this.approach(h))) return;
     return this.run(resolveHotspot('use', h, this.state, this.content));
@@ -230,14 +246,13 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
 
   private async run(effects: Effect[]): Promise<void> {
     this.busy++;
-    try { await runScript(this, effects); } finally { this.busy--; }
+    try { await runScript(this, effects); } finally { this.busy = Math.max(0, this.busy - 1); }
   }
 
   // ---------- ScriptHost ----------
   walkTo(p: Pt): Promise<boolean> {
     const sc = this.currentScene();
-    this.arrive?.(false);
-    this.arrive = null;
+    this.cancelWalk();
     if (!sc.walk || !this.state.pos) return Promise.resolve(true);
     this.path = findPath(this.state.pos, p, sc.walk);
     if (!this.path.length) return Promise.resolve(false);
@@ -270,7 +285,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   async gotoScene(id: string): Promise<void> {
     const target = this.content.scenes[id];
     if (!target) return;
-    this.path = [];
+    this.cancelWalk();
     await new Promise<void>((r) => { this.cameras.main.fadeOut(FADE_MS, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => r()); });
     this.state = { ...this.state, scene: id, pos: target.walk ? [target.spawn[0], target.spawn[1]] : null };
     this.persist();

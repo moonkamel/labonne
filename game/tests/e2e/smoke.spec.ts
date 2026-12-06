@@ -116,3 +116,29 @@ test('debug : ajouter un sommet à la zone marchable puis exporter', async ({ pa
   // The live scene uses the edited polygon.
   expect(await page.evaluate(() => window.__game.currentScene().walk.polygon.length)).toBe(7);
 });
+
+test('nouvelle partie pendant une réplique : le jeu reste jouable', async ({ page }) => {
+  await page.addInitScript(([key]) => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(key, JSON.stringify({ version: 1, scene: 'fin', pos: null, flags: { panneau_repare: true }, inventory: ['outil'] }));
+    }
+  }, [SAVE]);
+  page.on('dialog', (d) => d.accept());
+  const { tap, settle, state } = await open(page);
+  await page.waitForFunction(() => window.__game.isBusy());
+  await tap(616, 24); // ≡ → Nouvelle partie pendant la narration
+  await page.waitForFunction(() => window.__game.getState().scene === 'cantina');
+  await tap(120, 290); await tap(148, 246); // banquette → utiliser
+  await settle();
+  expect((await state()).inventory).toEqual(['jeton']);
+});
+
+test("regarder pendant la marche annule l'action en attente", async ({ page }) => {
+  const { tap, settle, state } = await open(page);
+  await tap(495, 150); await tap(523, 106); // juke-box → utiliser (le héros part)
+  await page.waitForTimeout(250);
+  await tap(390, 75); await tap(362, 64); // hublot → regarder
+  await settle();
+  expect((await state()).pos).not.toEqual([495, 214]);
+});
