@@ -66,7 +66,7 @@ test('restores a saved game after reload', async ({ page }) => {
   await page.addInitScript(([key]) => {
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
-      localStorage.setItem(key, JSON.stringify({ version: 1, scene: 'cantina', pos: [400, 300], flags: { jeton_donne: true }, inventory: ['outil'] }));
+      localStorage.setItem(key, JSON.stringify({ version: 1, scene: 'cantina', pos: [400, 300], flags: { jeton_donne: true, intro_vue: true }, inventory: ['outil'] }));
     }
   }, [SAVE]);
   const { state } = await open(page);

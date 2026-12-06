@@ -516,9 +516,8 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   restartNewGame(): void {
     if (this.scene.isActive('cutscene') || this.scene.isPaused('cutscene')) this.scene.stop('cutscene');
     if (this.onResume) { this.events.off('resume', this.onResume); this.onResume = null; }
+    // No save left: create() starts a new game, introduction included.
     clearSave();
-    this.state = newGame(this.content.game, this.content.scenes);
-    this.persist();
     this.scene.restart();
   }
 }
