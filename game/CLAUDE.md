@@ -36,3 +36,8 @@ Plan V1 : `../docs/superpowers/plans/2026-12-06-point-and-click-v1.md`
 ## Conventions
 - Commits réguliers, messages clairs en français.
 - Toute nouvelle mécanique : la logique pure dans `src/engine/` (testée), le rendu Phaser dans `src/scenes/` et `src/ui/`.
+
+## Direction artistique
+- Décors : images générées par IA (connecteur ElevenLabs, modèle `gpt-image-2.5-sunburst`, 16:9 puis recadrées en 1280×672 → affichées en 640×336), dans `game/public/images/`, référencées par `"image"` dans le JSON de scène.
+- Style à décrire dans les prompts (sans jamais nommer d'œuvre existante ni lui fournir de captures d'un jeu existant) : « classic hand-drawn animated feature film background, bold dark ink outlines, flat cel-shaded colour areas with soft painted gradients, saturated palette, slightly elevated three-quarter view, foreground framing objects (art-nouveau teal metalwork, furniture cut by the frame), no photorealism ». Ambiance : nuit, sérieuse ; teal/bleu nuit, ambre, cuivre, cramoisi.
+- Après intégration d'un décor : recaler zone marchable, hotspots et points d'approche (mode `?debug=1`), les tests e2e lisent les hotspots dans le JSON.

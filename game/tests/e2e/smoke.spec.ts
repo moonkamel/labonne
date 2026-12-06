@@ -119,6 +119,7 @@ test('walkthrough complet au doigt', async ({ page }) => {
 test('debug : ajouter un sommet à la zone marchable puis exporter', async ({ page }) => {
   await page.goto('./?debug=1');
   await page.waitForFunction(() => window.__game && window.__game.getState);
+  const before: number = await page.evaluate(() => window.__game.currentScene().walk.polygon.length);
   await page.selectOption('#dbg-layer', 'walk');
   await page.click('[data-mode="add"]');
   const box = (await page.locator('canvas').first().boundingBox())!;
@@ -126,9 +127,9 @@ test('debug : ajouter un sommet à la zone marchable puis exporter', async ({ pa
   await page.click('#dbg-export');
   const json = JSON.parse(await page.locator('#dbg-output').inputValue());
   expect(json.id).toBe('cantina');
-  expect(json.walk.polygon).toHaveLength(7);
+  expect(json.walk.polygon).toHaveLength(before + 1);
   // The live scene uses the edited polygon.
-  expect(await page.evaluate(() => window.__game.currentScene().walk.polygon.length)).toBe(7);
+  expect(await page.evaluate(() => window.__game.currentScene().walk.polygon.length)).toBe(before + 1);
 });
 
 test('nouvelle partie pendant une réplique : le jeu reste jouable', async ({ page }) => {
