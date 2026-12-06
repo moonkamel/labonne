@@ -1,0 +1,73 @@
+{
+  "id": "flash_quai",
+  "speakers": {
+    "lina": {
+      "name": "Lina",
+      "color": "#f2c48d"
+    }
+  },
+  "shots": [
+    {
+      "image": "images/flash/quai.jpg",
+      "duration": 9000,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeIn": 1400,
+      "rain": true,
+      "camera": {
+        "from": {
+          "zoom": 1.1,
+          "x": 0.3,
+          "y": 0.55
+        },
+        "to": {
+          "zoom": 1.45,
+          "x": 0.5,
+          "y": 0.5
+        }
+      }
+    },
+    {
+      "image": "images/flash/main.jpg",
+      "duration": 8500,
+      "tone": "memory",
+      "fadeColor": "#fff6e0",
+      "fadeOut": 2000,
+      "rain": true,
+      "camera": {
+        "from": {
+          "zoom": 1.2,
+          "x": 0.55,
+          "y": 0.4
+        },
+        "to": {
+          "zoom": 1.45,
+          "x": 0.65,
+          "y": 0.3
+        }
+      }
+    }
+  ],
+  "cues": [
+    {
+      "at": 0,
+      "sound": "audio/intro/pluie.mp3",
+      "loop": true,
+      "volume": 0.35
+    },
+    {
+      "at": 11200,
+      "say": {
+        "by": "lina",
+        "text": "Maman… Papa, il viendra me chercher ?",
+        "dur": 4200,
+        "audio": "audio/flash/lina2.mp3"
+      }
+    },
+    {
+      "at": 16800,
+      "stop": "audio/intro/pluie.mp3",
+      "fade": 700
+    }
+  ]
+}

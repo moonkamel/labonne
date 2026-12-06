@@ -1,0 +1,144 @@
+{
+  "id": "prosper",
+  "actor": "prosper",
+  "greeting": [
+    {
+      "say": "Bonsoir."
+    },
+    {
+      "say": "Bonsoir toi-même. Il n'y a plus de cargo pour personne avant l'aube.",
+      "by": "prosper"
+    }
+  ],
+  "topics": [
+    {
+      "id": "consigne",
+      "label": "La consigne",
+      "if": [
+        "!consigne_ouverte"
+      ],
+      "do": [
+        {
+          "say": "J'ai besoin d'entrer dans la consigne. Un casier."
+        },
+        {
+          "say": "Après minuit, la consigne est fermée. C'est le règlement.",
+          "by": "prosper"
+        },
+        {
+          "say": "Qui a écrit le règlement ?"
+        },
+        {
+          "say": "Moi. Il y a trente ans. Et il dit non.",
+          "by": "prosper"
+        }
+      ]
+    },
+    {
+      "id": "radio",
+      "label": "Votre radio",
+      "if": [
+        "!radio_reparee"
+      ],
+      "do": [
+        {
+          "say": "Votre radio ne joue pas."
+        },
+        {
+          "say": "Une lampe a claqué la semaine dernière. Plus de musique, plus de nouvelles. Juste moi et la pluie.",
+          "by": "prosper"
+        },
+        {
+          "say": "Les lampes, ça ne se fabrique plus. Il y en avait une dans la cabine de la grue, avant qu'on la laisse mourir.",
+          "by": "prosper"
+        },
+        {
+          "say": "Si je vous la répare… vous m'ouvrez ?"
+        },
+        {
+          "say": "Si tu me rends ma musique, je deviens sourd et aveugle cinq minutes.",
+          "by": "prosper"
+        }
+      ]
+    },
+    {
+      "id": "lina",
+      "label": "Ma fille",
+      "do": [
+        {
+          "say": "Je cherche ma fille. Lina. Elle a disparu il y a sept ans."
+        },
+        {
+          "say": "Sept ans…",
+          "by": "prosper"
+        },
+        {
+          "say": "Il y a beaucoup de gens qui disparaissent par ici. Les docks, c'est fait pour partir.",
+          "by": "prosper"
+        }
+      ]
+    },
+    {
+      "id": "nuit",
+      "label": "Il y a sept ans",
+      "if": [
+        "radio_reparee"
+      ],
+      "do": [
+        {
+          "say": "Vous étiez déjà là, il y a sept ans ?"
+        },
+        {
+          "say": "J'ai toujours été là.",
+          "by": "prosper"
+        },
+        {
+          "say": "Il y a sept ans… Une nuit comme celle-ci. Une femme et une gamine, sous un seul parapluie.",
+          "by": "prosper"
+        },
+        {
+          "say": "La gamine serrait un oiseau doré contre elle. Elle n'a pas pleuré. C'est la femme qui a pleuré.",
+          "by": "prosper"
+        },
+        {
+          "say": "Tout le chemin du retour. Seule.",
+          "by": "prosper"
+        },
+        {
+          "say": "…"
+        }
+      ]
+    },
+    {
+      "id": "homme",
+      "label": "L'homme, là-bas",
+      "do": [
+        {
+          "say": "L'homme près des bittes d'amarrage. Vous le connaissez ?"
+        },
+        {
+          "say": "Il est arrivé juste avant toi. Il ne boit pas, il ne fume pas, il ne parle pas.",
+          "by": "prosper"
+        },
+        {
+          "say": "Ceux-là, je les aime pas.",
+          "by": "prosper"
+        }
+      ]
+    },
+    {
+      "id": "revoir",
+      "label": "Bonne nuit",
+      "end": true,
+      "do": [
+        {
+          "say": "Bonne nuit, Prosper."
+        },
+        {
+          "say": "Elle ne l'est jamais. Mais merci.",
+          "by": "prosper"
+        }
+      ]
+    }
+  ]
+}

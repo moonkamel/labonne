@@ -151,6 +151,49 @@ test('walkthrough complet au doigt', async ({ page }) => {
 
   await verb('porte_service', 'use');
   await settle();
+  expect((await state()).scene).toBe('quai');
+
+  // Chapitre 2 : le dock quatorze.
+  const item = async (id: string) => slot((await inv()).indexOf(id));
+  const flag = async (f: string) => (await state()).flags[f];
+  await tap(...await item('outil')); await tapHs('echelle'); // le portillon grippé
+  await settle();
+  await verb('echelle', 'use'); // la lampe-radio sur le toit de la guérite
+  await settle();
+  expect(await inv()).toContain('lampe_radio');
+  await tap(...await item('lampe_radio')); await tapHs('prosper'); // Prosper rallume sa radio
+  await settle();
+  expect(await flag('radio_reparee')).toBe(true);
+
+  await verb('porte9', 'use');
+  await settle();
+  expect((await state()).scene).toBe('consigne');
+  await verb('casier107', 'use');
+  await settle();
+  expect((await state()).scene).toBe('cadenas');
+  // La berceuse : étoile, ancre, lune.
+  for (const [ring, value] of [[1, 0], [2, 1], [3, 3]] as const) {
+    for (let i = 0; i < 6 && (await flag(`bague${ring}`)) !== value; i++) { await verb(`bague${ring}`, 'use'); await settle(); }
+    expect(await flag(`bague${ring}`)).toBe(value);
+  }
+  await verb('anse', 'use'); // le guetteur voit sous le lampadaire
+  await settle();
+  expect(await flag('casier_ouvert')).toBe(false);
+  await verb('reculer', 'use'); await settle();
+  await verb('sortie', 'use'); await settle();
+  expect((await state()).scene).toBe('quai');
+  await tap(...await item('outil')); await tapHs('boite'); // on coupe le lampadaire
+  await settle();
+  expect(await flag('lampadaire_coupe')).toBe(true);
+  await verb('porte9', 'use'); await settle();
+  await verb('casier107', 'use'); await settle();
+  await verb('anse', 'use'); await settle();
+  expect(await flag('casier_ouvert')).toBe(true);
+  expect(await inv()).toEqual(expect.arrayContaining(['billet_passage', 'cylindre']));
+
+  await verb('sortie', 'use'); await settle();
+  await tap(...await item('cylindre')); await tapHs('guerite'); // le souvenir, puis le guetteur
+  await settle();
   expect((await state()).scene).toBe('fin');
   expect(await page.evaluate(() => window.__game.captionText())).toBe('À suivre');
   expect(errors).toEqual([]);

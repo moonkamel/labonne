@@ -130,10 +130,10 @@
         {
           "do": [
             {
-              "say": "Un ticket de quai, poinçonné. Dock quatorze, baie des cargos."
+              "say": "Un ticket de quai, poinçonné. Dock quatorze, baie des cargos. Un départ demain, à l'aube."
             },
             {
-              "say": "Un départ. Demain, à l'aube."
+              "say": "Au dos, au crayon, presque effacé : « Consigne 9. Casier 107. »"
             }
           ]
         }
@@ -194,6 +194,63 @@
           "do": [
             {
               "say": "Connecteurs refaits à la main. Elle tiendra le temps d'ouvrir une porte."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lampe_radio",
+      "name": "Lampe de radio",
+      "color": "#c08a3a",
+      "icon": "images/items/lampe_radio.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Une lampe de radio, intacte. Le filament est entier. On n'en fait plus des comme ça."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "billet_passage",
+      "name": "Billet de passage",
+      "color": "#d8c9a8",
+      "icon": "images/items/billet_passage.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un billet de passage. « Enfant. Aller simple. » Daté d'il y a sept ans. La nuit où Lina a disparu."
+            },
+            {
+              "say": "Le nom : Lina Sorr, neuf ans. La destination a bu l'eau, illisible."
+            },
+            {
+              "say": "Et cette écriture. Les boucles des L, la barre du t toujours trop longue."
+            },
+            {
+              "say": "C'est l'écriture de Maëlle."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cylindre",
+      "name": "Cylindre de laiton",
+      "color": "#c9a23a",
+      "icon": "images/items/cylindre.png",
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un cylindre de laiton gravé d'une étoile. Comme ceux des messages de marins."
+            },
+            {
+              "say": "Il faut une machine pour le lire. Prosper en a une, dans sa guérite."
             }
           ]
         }

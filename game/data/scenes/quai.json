@@ -1,0 +1,1024 @@
+{
+  "id": "quai",
+  "name": "Dock quatorze",
+  "background": "#060a12",
+  "image": "images/quai.jpg",
+  "shapes": [],
+  "walk": {
+    "polygon": [
+      [
+        140,
+        231
+      ],
+      [
+        476,
+        226
+      ],
+      [
+        556,
+        246
+      ],
+      [
+        548,
+        292
+      ],
+      [
+        522,
+        336
+      ],
+      [
+        236,
+        336
+      ],
+      [
+        236,
+        292
+      ],
+      [
+        140,
+        262
+      ]
+    ],
+    "holes": []
+  },
+  "scale": {
+    "yFar": 226,
+    "sFar": 0.8,
+    "yNear": 336,
+    "sNear": 1.5
+  },
+  "spawn": [
+    205,
+    252
+  ],
+  "actors": [
+    {
+      "id": "prosper",
+      "name": "Prosper",
+      "color": "#2a3550",
+      "textColor": "#d8c9a8",
+      "x": 258,
+      "y": 236,
+      "w": 40,
+      "h": 84,
+      "sprite": "images/prosper.png",
+      "idle": {
+        "sheet": "images/prosper_idle.webp",
+        "frameWidth": 159,
+        "frameHeight": 303,
+        "frames": 36,
+        "fps": 9,
+        "pingpong": false,
+        "rest": 30
+      }
+    },
+    {
+      "id": "guetteur",
+      "name": "L'homme du Puits",
+      "color": "#4a2020",
+      "textColor": "#c98a8a",
+      "x": 508,
+      "y": 234,
+      "w": 36,
+      "h": 100,
+      "sprite": "images/guetteur.png",
+      "idle": {
+        "sheet": "images/guetteur_idle.webp",
+        "frameWidth": 125,
+        "frameHeight": 302,
+        "frames": 36,
+        "fps": 18,
+        "pingpong": false,
+        "rest": 0
+      }
+    }
+  ],
+  "props": [
+    {
+      "image": "images/props/quai_lampe_off.png",
+      "x": 115,
+      "y": 0,
+      "w": 155,
+      "h": 240,
+      "if": [
+        "lampadaire_coupe"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "glow",
+      "x": 180,
+      "y": 18,
+      "r": 26,
+      "color": "#dfe8ff",
+      "flicker": 0.12,
+      "if": [
+        "!lampadaire_coupe"
+      ]
+    },
+    {
+      "type": "glow",
+      "x": 40,
+      "y": 108,
+      "r": 34,
+      "color": "#ffb85a",
+      "flicker": 0.08
+    },
+    {
+      "type": "rain",
+      "polygon": [
+        [
+          150,
+          0
+        ],
+        [
+          640,
+          0
+        ],
+        [
+          640,
+          226
+        ],
+        [
+          150,
+          226
+        ]
+      ],
+      "density": 0.6
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!arrive_dock"
+      ],
+      "do": [
+        {
+          "set": "arrive_dock"
+        },
+        {
+          "say": "Dock quatorze. La pluie du cycle tombe droit, comme toujours la nuit.",
+          "by": "narrateur"
+        },
+        {
+          "say": "Le ticket. Au dos, au crayon, presque effacé : « Consigne 9. Casier 107. »"
+        },
+        {
+          "say": "Et lui. L'homme du Puits. Il ne se cache même pas."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "grue",
+      "name": "Grue",
+      "polygon": [
+        [
+          286,
+          40
+        ],
+        [
+          400,
+          40
+        ],
+        [
+          400,
+          222
+        ],
+        [
+          286,
+          222
+        ]
+      ],
+      "approach": [
+        330,
+        238
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Une grue morte depuis la grande grève. Sa cabine est restée là-haut, avec tout ce qu'il y avait dedans."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "L'échelle est sur le côté."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cargo",
+      "name": "Cargo",
+      "polygon": [
+        [
+          470,
+          96
+        ],
+        [
+          600,
+          96
+        ],
+        [
+          600,
+          210
+        ],
+        [
+          470,
+          210
+        ]
+      ],
+      "approach": [
+        470,
+        240
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un cargo à quai. Le ticket parle d'un départ à l'aube."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Pas encore. D'abord, le casier."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "puits",
+      "name": "Vers le Puits",
+      "polygon": [
+        [
+          0,
+          236
+        ],
+        [
+          120,
+          236
+        ],
+        [
+          120,
+          336
+        ],
+        [
+          0,
+          336
+        ]
+      ],
+      "approach": [
+        150,
+        262
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le chemin du Puits, derrière les caisses."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Pas de retour en arrière. Pas ce soir."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "porte9",
+      "name": "Consigne 9",
+      "polygon": [
+        [
+          165,
+          64
+        ],
+        [
+          232,
+          64
+        ],
+        [
+          232,
+          222
+        ],
+        [
+          165,
+          222
+        ]
+      ],
+      "approach": [
+        200,
+        240
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La consigne du dock. Casier 107, dit le ticket."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "consigne_ouverte"
+          ],
+          "do": [
+            {
+              "goto": "consigne"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Fermée. Prosper garde la clé autour du cou."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guerite",
+      "name": "Guérite",
+      "polygon": [
+        [
+          0,
+          40
+        ],
+        [
+          140,
+          40
+        ],
+        [
+          140,
+          222
+        ],
+        [
+          0,
+          222
+        ]
+      ],
+      "approach": [
+        175,
+        246
+      ],
+      "look": [
+        {
+          "if": [
+            "radio_reparee"
+          ],
+          "do": [
+            {
+              "say": "La radio joue. Sur l'étagère, la vieille machine à cylindres des marins."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "La guérite de Prosper. Une radio muette, une machine à cylindres, une veste qui sèche."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "C'est le royaume de Prosper. On n'y entre pas sans y être invité."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "lampe_radio": [
+          {
+            "do": [
+              {
+                "say": "Je retire la lampe grillée, j'enfonce la neuve. Les broches entrent sans forcer."
+              },
+              {
+                "take": "lampe_radio"
+              },
+              {
+                "say": "La radio grésille… une voix… puis de l'accordéon, très loin."
+              },
+              {
+                "say": "Ça alors. Ma musique.",
+                "by": "prosper"
+              },
+              {
+                "set": "radio_reparee"
+              },
+              {
+                "set": "consigne_ouverte"
+              },
+              {
+                "say": "Bon. La consigne. Je n'ai rien vu, et toi tu n'y es jamais entré.",
+                "by": "prosper"
+              }
+            ]
+          }
+        ],
+        "cylindre": [
+          {
+            "if": [
+              "radio_reparee"
+            ],
+            "do": [
+              {
+                "say": "Un cylindre ? Ça fait dix ans que plus personne n'en envoie. Mets-le dans la machine, petit.",
+                "by": "prosper"
+              },
+              {
+                "say": "Le cylindre tourne. Pas de voix. Des images."
+              },
+              {
+                "say": "Ce n'est pas un message… C'est un souvenir."
+              },
+              {
+                "take": "cylindre"
+              },
+              {
+                "cutscene": "flash_quai"
+              },
+              {
+                "set": "souvenir_quai"
+              },
+              {
+                "say": "Le dock quatorze. Il y a sept ans."
+              },
+              {
+                "say": "Ce manteau gris. Cette façon de tenir le parapluie, toujours trop bas."
+              },
+              {
+                "say": "Maëlle. C'était Maëlle. Elle l'a amenée ici, cette nuit-là."
+              },
+              {
+                "say": "Et elle ne m'a jamais rien dit."
+              },
+              {
+                "say": "Je vous attendais depuis sept ans, monsieur Sorr.",
+                "by": "guetteur"
+              },
+              {
+                "goto": "fin"
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Pas touche à mes machines. Elles et moi, on a passé l'âge des inconnus.",
+                "by": "prosper"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "prosper",
+      "name": "Prosper",
+      "polygon": [
+        [
+          240,
+          152
+        ],
+        [
+          278,
+          152
+        ],
+        [
+          278,
+          236
+        ],
+        [
+          240,
+          236
+        ]
+      ],
+      "approach": [
+        228,
+        250
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un vieux gardien de nuit. Il boit quelque chose de chaud et écoute la pluie comme on écoute quelqu'un."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "prosper"
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "lampe_radio": [
+          {
+            "do": [
+              {
+                "say": "Je retire la lampe grillée, j'enfonce la neuve. Les broches entrent sans forcer."
+              },
+              {
+                "take": "lampe_radio"
+              },
+              {
+                "say": "La radio grésille… une voix… puis de l'accordéon, très loin."
+              },
+              {
+                "say": "Ça alors. Ma musique.",
+                "by": "prosper"
+              },
+              {
+                "set": "radio_reparee"
+              },
+              {
+                "set": "consigne_ouverte"
+              },
+              {
+                "say": "Bon. La consigne. Je n'ai rien vu, et toi tu n'y es jamais entré.",
+                "by": "prosper"
+              }
+            ]
+          }
+        ],
+        "cylindre": [
+          {
+            "if": [
+              "radio_reparee"
+            ],
+            "do": [
+              {
+                "say": "Un cylindre ? Ça fait dix ans que plus personne n'en envoie. Mets-le dans la machine, petit.",
+                "by": "prosper"
+              },
+              {
+                "say": "Le cylindre tourne. Pas de voix. Des images."
+              },
+              {
+                "say": "Ce n'est pas un message… C'est un souvenir."
+              },
+              {
+                "take": "cylindre"
+              },
+              {
+                "cutscene": "flash_quai"
+              },
+              {
+                "set": "souvenir_quai"
+              },
+              {
+                "say": "Le dock quatorze. Il y a sept ans."
+              },
+              {
+                "say": "Ce manteau gris. Cette façon de tenir le parapluie, toujours trop bas."
+              },
+              {
+                "say": "Maëlle. C'était Maëlle. Elle l'a amenée ici, cette nuit-là."
+              },
+              {
+                "say": "Et elle ne m'a jamais rien dit."
+              },
+              {
+                "say": "Je vous attendais depuis sept ans, monsieur Sorr.",
+                "by": "guetteur"
+              },
+              {
+                "goto": "fin"
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Pas touche à mes machines. Elles et moi, on a passé l'âge des inconnus.",
+                "by": "prosper"
+              }
+            ]
+          }
+        ],
+        "photo_lina": [
+          {
+            "do": [
+              {
+                "say": "Vous l'avez déjà vue ?"
+              },
+              {
+                "say": "Seize ans… Non. Les filles de seize ans ne traînent pas au dock à minuit. Heureusement.",
+                "by": "prosper"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "guetteur",
+      "name": "L'homme du Puits",
+      "polygon": [
+        [
+          488,
+          132
+        ],
+        [
+          528,
+          132
+        ],
+        [
+          528,
+          234
+        ],
+        [
+          488,
+          234
+        ]
+      ],
+      "approach": [
+        470,
+        240
+      ],
+      "look": [
+        {
+          "if": [
+            "lampadaire_coupe"
+          ],
+          "do": [
+            {
+              "say": "Il n'a pas bougé. Dans le noir, il ne voit plus la consigne."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "L'homme du Puits. Il s'est posté près des bittes d'amarrage, face à la consigne."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "dialogue": "guetteur_quai"
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "photo_lina": [
+          {
+            "do": [
+              {
+                "say": "Vous la connaissez ?"
+              },
+              {
+                "say": "…",
+                "by": "guetteur"
+              },
+              {
+                "say": "Il n'a même pas regardé la photo. Il sait déjà qui c'est."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lampadaire",
+      "name": "Lampadaire",
+      "polygon": [
+        [
+          140,
+          6
+        ],
+        [
+          200,
+          6
+        ],
+        [
+          200,
+          34
+        ],
+        [
+          152,
+          34
+        ],
+        [
+          152,
+          228
+        ],
+        [
+          140,
+          228
+        ]
+      ],
+      "approach": [
+        160,
+        246
+      ],
+      "look": [
+        {
+          "if": [
+            "lampadaire_coupe"
+          ],
+          "do": [
+            {
+              "say": "Éteint. Le quai est noir comme une cale."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le lampadaire éclaire la porte de la consigne… et sa grande fenêtre."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Trop haut. Et il n'a pas d'interrupteur : son câble part vers la grue."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boite",
+      "name": "Boîte de dérivation",
+      "polygon": [
+        [
+          336,
+          146
+        ],
+        [
+          368,
+          146
+        ],
+        [
+          368,
+          182
+        ],
+        [
+          336,
+          182
+        ]
+      ],
+      "approach": [
+        352,
+        240
+      ],
+      "look": [
+        {
+          "if": [
+            "lampadaire_coupe"
+          ],
+          "do": [
+            {
+              "say": "Une cosse pend dans le vide. C'est moi."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Une boîte de dérivation, au pied de la grue. Le câble du lampadaire en sort."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Le capot est vissé serré. Il me faudrait une clé."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "outil": [
+          {
+            "if": [
+              "lampadaire_coupe"
+            ],
+            "do": [
+              {
+                "say": "C'est fait. Pas la peine d'insister."
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Quatre vis. Je soulève le capot, je débranche une cosse."
+              },
+              {
+                "set": "lampadaire_coupe"
+              },
+              {
+                "say": "Le lampadaire s'éteint. Le quai plonge dans le noir."
+              },
+              {
+                "say": "Là-bas, l'homme du Puits n'a pas bougé. Mais il ne voit plus la consigne."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "echelle",
+      "name": "Échelle de la grue",
+      "polygon": [
+        [
+          408,
+          36
+        ],
+        [
+          442,
+          36
+        ],
+        [
+          442,
+          206
+        ],
+        [
+          408,
+          206
+        ]
+      ],
+      "approach": [
+        425,
+        234
+      ],
+      "look": [
+        {
+          "if": [
+            "echelle_ouverte"
+          ],
+          "do": [
+            {
+              "say": "L'échelle monte jusqu'à la cabine. Le portillon est ouvert."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "L'échelle de la grue. Un portillon grillagé la ferme, son boulon est soudé par la rouille."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "lampe_prise"
+          ],
+          "do": [
+            {
+              "say": "Il n'y a plus rien pour moi là-haut."
+            }
+          ]
+        },
+        {
+          "if": [
+            "echelle_ouverte"
+          ],
+          "do": [
+            {
+              "say": "Je monte. La cabine sent l'huile froide et la pluie."
+            },
+            {
+              "say": "Sur la console, une radio de bord éventrée. Sa lampe est intacte."
+            },
+            {
+              "give": "lampe_radio"
+            },
+            {
+              "set": "lampe_prise"
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le portillon est bloqué. Le boulon ne tournera pas à la main."
+            }
+          ]
+        }
+      ],
+      "useItem": {
+        "outil": [
+          {
+            "if": [
+              "echelle_ouverte"
+            ],
+            "do": [
+              {
+                "say": "C'est déjà ouvert."
+              }
+            ]
+          },
+          {
+            "do": [
+              {
+                "say": "Un quart de tour… un autre… la rouille cède."
+              },
+              {
+                "set": "echelle_ouverte"
+              },
+              {
+                "say": "Le portillon s'ouvre en grinçant."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "hints": [
+    {
+      "id": "entrer",
+      "solved": [
+        "consigne_ouverte"
+      ],
+      "texts": [
+        "Le casier est dans la consigne. Et la consigne est fermée.",
+        "Prosper ne m'ouvrira pas pour rien. Qu'est-ce qui lui manque, cette nuit ?",
+        "Sa radio est muette : une lampe a grillé. Lui trouver une lampe de radio."
+      ]
+    },
+    {
+      "id": "lampe",
+      "solved": [
+        "lampe_prise"
+      ],
+      "texts": [
+        "Une lampe de radio… Qui, sur ce quai, aurait encore une radio ?",
+        "La cabine de la grue. Mais le portillon de l'échelle est grippé.",
+        "Utiliser la clé de Gorrh sur l'échelle, puis monter dans la cabine."
+      ]
+    },
+    {
+      "id": "guetteur",
+      "if": [
+        "consigne_ouverte"
+      ],
+      "solved": [
+        "lampadaire_coupe"
+      ],
+      "texts": [
+        "Tant que l'homme du Puits voit la consigne, je n'ouvrirai rien.",
+        "Il voit la salle grâce au lampadaire. Sans lumière, plus de spectacle.",
+        "Couper le lampadaire : la clé de Gorrh sur la boîte de dérivation, au pied de la grue."
+      ]
+    },
+    {
+      "id": "cylindre",
+      "if": [
+        "has:cylindre"
+      ],
+      "solved": [
+        "souvenir_quai"
+      ],
+      "texts": [
+        "Un cylindre de laiton. Ça se lit avec quelque chose.",
+        "Les marins s'envoyaient des messages sur cylindres. Prosper a encore la machine.",
+        "Donner le cylindre à Prosper, ou l'utiliser sur sa guérite."
+      ]
+    }
+  ]
+}

@@ -9,7 +9,19 @@
     "panneau_repare": false,
     "guetteur_aveugle": false,
     "code_connu": false,
-    "boite_ouverte": false
+    "boite_ouverte": false,
+    "arrive_dock": false,
+    "echelle_ouverte": false,
+    "lampe_prise": false,
+    "radio_reparee": false,
+    "consigne_ouverte": false,
+    "lampadaire_coupe": false,
+    "entre_consigne": false,
+    "casier_ouvert": false,
+    "souvenir_quai": false,
+    "bague1": 4,
+    "bague2": 5,
+    "bague3": 2
   },
   "player": {
     "name": "Ilan Sorr",

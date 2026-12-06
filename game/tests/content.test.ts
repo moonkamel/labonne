@@ -6,6 +6,7 @@ import { validateContent } from '../src/engine/validate';
 import type { Effect } from '../src/engine/types';
 import { evalConds, pickReaction } from '../src/engine/conditions';
 import { nextHint } from '../src/engine/hints';
+import { pointInPolygon } from '../src/engine/geometry';
 
 const cantina = content.scenes.cantina;
 const hs = (id: string) => {
@@ -76,7 +77,7 @@ describe('content', () => {
     let s = arrive();
     expect(s.inventory).toEqual(['oiseau']);
     let fx = resolveHotspot('use', hs('porte_service'), s, content);
-    expect(hasGoto(fx, 'fin')).toBe(false);
+    expect(hasGoto(fx, 'quai')).toBe(false);
 
     // Nessa confie la boîte.
     s = apply(s, topic('nessa', 'lina'));
@@ -121,7 +122,7 @@ describe('content', () => {
     expect(s.inventory).toEqual(expect.arrayContaining(['photo_lina', 'ticket']));
     expect(visibleHotspots(cantina, s).map((h) => h.id)).not.toContain('nessa');
     fx = resolveHotspot('use', hs('porte_service'), s, content);
-    expect(hasGoto(fx, 'fin')).toBe(true);
+    expect(hasGoto(fx, 'quai')).toBe(true);
   });
 
   test('rendre la clé avant d\'avoir pris le ressort ne bloque pas la partie', () => {
@@ -234,5 +235,19 @@ describe('cinématiques', () => {
     const broken = structuredClone(content);
     broken.game.intro = 'inconnue';
     expect(validateContent(broken).length).toBeGreaterThan(0);
+  });
+});
+
+describe('zones au toucher', () => {
+  // La pièce choisit la dernière zone de la liste qui contient le point touché :
+  // une zone entièrement recouverte par celles qui la suivent ne peut plus être touchée.
+  test.each(Object.keys(content.scenes))('chaque zone de « %s » reste touchable', (id) => {
+    const list = content.scenes[id].hotspots;
+    const top = (p: [number, number]) => [...list].reverse().find((o) => pointInPolygon(p, o.polygon))?.id;
+    for (const h of list) {
+      let ok = false;
+      for (let x = 2; x < 640 && !ok; x += 4) for (let y = 2; y < 336 && !ok; y += 4) ok = top([x, y]) === h.id;
+      expect(ok, `${id}.${h.id}`).toBe(true);
+    }
   });
 });

@@ -1,0 +1,863 @@
+{
+  "id": "cadenas",
+  "name": "Le cadenas",
+  "background": "#0a0c10",
+  "image": "images/cadenas.jpg",
+  "shapes": [],
+  "walk": null,
+  "scale": {
+    "yFar": 0,
+    "sFar": 1,
+    "yNear": 336,
+    "sNear": 1
+  },
+  "spawn": [
+    320,
+    300
+  ],
+  "actors": [],
+  "props": [
+    {
+      "image": "images/props/sym_etoile.png",
+      "x": 252,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague1==0"
+      ]
+    },
+    {
+      "image": "images/props/sym_ancre.png",
+      "x": 252,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague1==1"
+      ]
+    },
+    {
+      "image": "images/props/sym_oiseau.png",
+      "x": 252,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague1==2"
+      ]
+    },
+    {
+      "image": "images/props/sym_lune.png",
+      "x": 252,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague1==3"
+      ]
+    },
+    {
+      "image": "images/props/sym_oeil.png",
+      "x": 252,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague1==4"
+      ]
+    },
+    {
+      "image": "images/props/sym_cle.png",
+      "x": 252,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague1==5"
+      ]
+    },
+    {
+      "image": "images/props/sym_etoile.png",
+      "x": 303,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague2==0"
+      ]
+    },
+    {
+      "image": "images/props/sym_ancre.png",
+      "x": 303,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague2==1"
+      ]
+    },
+    {
+      "image": "images/props/sym_oiseau.png",
+      "x": 303,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague2==2"
+      ]
+    },
+    {
+      "image": "images/props/sym_lune.png",
+      "x": 303,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague2==3"
+      ]
+    },
+    {
+      "image": "images/props/sym_oeil.png",
+      "x": 303,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague2==4"
+      ]
+    },
+    {
+      "image": "images/props/sym_cle.png",
+      "x": 303,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague2==5"
+      ]
+    },
+    {
+      "image": "images/props/sym_etoile.png",
+      "x": 354,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague3==0"
+      ]
+    },
+    {
+      "image": "images/props/sym_ancre.png",
+      "x": 354,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague3==1"
+      ]
+    },
+    {
+      "image": "images/props/sym_oiseau.png",
+      "x": 354,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague3==2"
+      ]
+    },
+    {
+      "image": "images/props/sym_lune.png",
+      "x": 354,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague3==3"
+      ]
+    },
+    {
+      "image": "images/props/sym_oeil.png",
+      "x": 354,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague3==4"
+      ]
+    },
+    {
+      "image": "images/props/sym_cle.png",
+      "x": 354,
+      "y": 187,
+      "w": 40,
+      "h": 40,
+      "if": [
+        "bague3==5"
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "bague1",
+      "name": "Bague de gauche",
+      "polygon": [
+        [
+          248,
+          166
+        ],
+        [
+          296,
+          166
+        ],
+        [
+          296,
+          248
+        ],
+        [
+          248,
+          248
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "bague1==0"
+          ],
+          "do": [
+            {
+              "say": "La bague de gauche : une étoile."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==1"
+          ],
+          "do": [
+            {
+              "say": "La bague de gauche : une ancre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==2"
+          ],
+          "do": [
+            {
+              "say": "La bague de gauche : un oiseau."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==3"
+          ],
+          "do": [
+            {
+              "say": "La bague de gauche : une lune."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==4"
+          ],
+          "do": [
+            {
+              "say": "La bague de gauche : un œil."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==5"
+          ],
+          "do": [
+            {
+              "say": "La bague de gauche : une clé."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "bague1==0"
+          ],
+          "do": [
+            {
+              "set": "bague1",
+              "value": 1
+            },
+            {
+              "say": "Une ancre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==1"
+          ],
+          "do": [
+            {
+              "set": "bague1",
+              "value": 2
+            },
+            {
+              "say": "Un oiseau."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==2"
+          ],
+          "do": [
+            {
+              "set": "bague1",
+              "value": 3
+            },
+            {
+              "say": "Une lune."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==3"
+          ],
+          "do": [
+            {
+              "set": "bague1",
+              "value": 4
+            },
+            {
+              "say": "Un œil."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==4"
+          ],
+          "do": [
+            {
+              "set": "bague1",
+              "value": 5
+            },
+            {
+              "say": "Une clé."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==5"
+          ],
+          "do": [
+            {
+              "set": "bague1",
+              "value": 0
+            },
+            {
+              "say": "Une étoile."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bague2",
+      "name": "Bague du milieu",
+      "polygon": [
+        [
+          299,
+          166
+        ],
+        [
+          347,
+          166
+        ],
+        [
+          347,
+          248
+        ],
+        [
+          299,
+          248
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "bague2==0"
+          ],
+          "do": [
+            {
+              "say": "La bague du milieu : une étoile."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==1"
+          ],
+          "do": [
+            {
+              "say": "La bague du milieu : une ancre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==2"
+          ],
+          "do": [
+            {
+              "say": "La bague du milieu : un oiseau."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==3"
+          ],
+          "do": [
+            {
+              "say": "La bague du milieu : une lune."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==4"
+          ],
+          "do": [
+            {
+              "say": "La bague du milieu : un œil."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==5"
+          ],
+          "do": [
+            {
+              "say": "La bague du milieu : une clé."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "bague2==0"
+          ],
+          "do": [
+            {
+              "set": "bague2",
+              "value": 1
+            },
+            {
+              "say": "Une ancre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==1"
+          ],
+          "do": [
+            {
+              "set": "bague2",
+              "value": 2
+            },
+            {
+              "say": "Un oiseau."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==2"
+          ],
+          "do": [
+            {
+              "set": "bague2",
+              "value": 3
+            },
+            {
+              "say": "Une lune."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==3"
+          ],
+          "do": [
+            {
+              "set": "bague2",
+              "value": 4
+            },
+            {
+              "say": "Un œil."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==4"
+          ],
+          "do": [
+            {
+              "set": "bague2",
+              "value": 5
+            },
+            {
+              "say": "Une clé."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague2==5"
+          ],
+          "do": [
+            {
+              "set": "bague2",
+              "value": 0
+            },
+            {
+              "say": "Une étoile."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bague3",
+      "name": "Bague de droite",
+      "polygon": [
+        [
+          350,
+          166
+        ],
+        [
+          398,
+          166
+        ],
+        [
+          398,
+          248
+        ],
+        [
+          350,
+          248
+        ]
+      ],
+      "look": [
+        {
+          "if": [
+            "bague3==0"
+          ],
+          "do": [
+            {
+              "say": "La bague de droite : une étoile."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==1"
+          ],
+          "do": [
+            {
+              "say": "La bague de droite : une ancre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==2"
+          ],
+          "do": [
+            {
+              "say": "La bague de droite : un oiseau."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==3"
+          ],
+          "do": [
+            {
+              "say": "La bague de droite : une lune."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==4"
+          ],
+          "do": [
+            {
+              "say": "La bague de droite : un œil."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==5"
+          ],
+          "do": [
+            {
+              "say": "La bague de droite : une clé."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "bague3==0"
+          ],
+          "do": [
+            {
+              "set": "bague3",
+              "value": 1
+            },
+            {
+              "say": "Une ancre."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==1"
+          ],
+          "do": [
+            {
+              "set": "bague3",
+              "value": 2
+            },
+            {
+              "say": "Un oiseau."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==2"
+          ],
+          "do": [
+            {
+              "set": "bague3",
+              "value": 3
+            },
+            {
+              "say": "Une lune."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==3"
+          ],
+          "do": [
+            {
+              "set": "bague3",
+              "value": 4
+            },
+            {
+              "say": "Un œil."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==4"
+          ],
+          "do": [
+            {
+              "set": "bague3",
+              "value": 5
+            },
+            {
+              "say": "Une clé."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague3==5"
+          ],
+          "do": [
+            {
+              "set": "bague3",
+              "value": 0
+            },
+            {
+              "say": "Une étoile."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "anse",
+      "name": "Anse",
+      "polygon": [
+        [
+          250,
+          14
+        ],
+        [
+          396,
+          14
+        ],
+        [
+          396,
+          150
+        ],
+        [
+          250,
+          150
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Sur chaque bague, six symboles : étoile, ancre, oiseau, lune, œil, clé."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "bague1==0",
+            "bague2==1",
+            "bague3==3",
+            "!lampadaire_coupe"
+          ],
+          "do": [
+            {
+              "say": "L'anse frémit… Non. Pas maintenant."
+            },
+            {
+              "say": "Je sens son regard dans mon dos, à travers la fenêtre. Pas tant qu'il voit cette salle."
+            }
+          ]
+        },
+        {
+          "if": [
+            "bague1==0",
+            "bague2==1",
+            "bague3==3"
+          ],
+          "do": [
+            {
+              "say": "Clac."
+            },
+            {
+              "set": "casier_ouvert"
+            },
+            {
+              "give": "billet_passage"
+            },
+            {
+              "give": "cylindre"
+            },
+            {
+              "goto": "consigne"
+            },
+            {
+              "say": "Dans le casier : un billet de passage plié en quatre, et un cylindre de laiton gravé d'une étoile."
+            },
+            {
+              "say": "Rien d'autre. Sept ans de poussière, et ça."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Rien. L'anse ne bouge pas d'un cheveu."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reculer",
+      "name": "Reculer",
+      "polygon": [
+        [
+          0,
+          0
+        ],
+        [
+          140,
+          0
+        ],
+        [
+          140,
+          336
+        ],
+        [
+          0,
+          336
+        ]
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "La consigne, derrière moi."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "consigne"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "guetteur",
+      "solved": [
+        "lampadaire_coupe"
+      ],
+      "texts": [
+        "Tant que l'homme du Puits voit cette salle, je n'ouvrirai rien.",
+        "Il me voit grâce au lampadaire. Sans lumière, plus de spectacle.",
+        "Sur le quai, couper le lampadaire avec la clé de Gorrh : la boîte de dérivation au pied de la grue."
+      ]
+    },
+    {
+      "id": "cadenas",
+      "solved": [
+        "casier_ouvert"
+      ],
+      "texts": [
+        "Trois bagues, six symboles. Qui a pu choisir cette combinaison ?",
+        "Une chanson que je chantais à Lina… « Petite étoile des docks… dors, la lune veille… »",
+        "Étoile, puis ancre (les docks), puis lune. Ensuite, tirer sur l'anse."
+      ]
+    }
+  ]
+}

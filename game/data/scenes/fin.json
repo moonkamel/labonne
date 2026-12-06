@@ -1,6 +1,6 @@
 {
   "id": "fin",
-  "name": "Les docks",
+  "name": "Fin du chapitre 2",
   "background": "#05070c",
   "shapes": [
     {
@@ -105,15 +105,15 @@
     {
       "do": [
         {
-          "say": "Les docks. La pluie. Quelque part, un cargo partira à l'aube.",
+          "say": "Il connaît mon nom. Il connaît Lina. Il attendait que je trouve ce casier.",
           "by": "narrateur"
         },
         {
-          "say": "Lina sera peut-être à bord.",
+          "say": "Et Maëlle… Maëlle savait.",
           "by": "narrateur"
         },
         {
-          "say": "Merci d'avoir joué.",
+          "say": "Fin du chapitre 2. Merci d'avoir joué.",
           "by": "narrateur"
         }
       ]

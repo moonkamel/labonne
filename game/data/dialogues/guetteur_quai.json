@@ -1,0 +1,57 @@
+{
+  "id": "guetteur_quai",
+  "actor": "guetteur",
+  "greeting": [
+    {
+      "say": "Vous m'avez suivi."
+    },
+    {
+      "say": "Je prends l'air.",
+      "by": "guetteur"
+    }
+  ],
+  "topics": [
+    {
+      "id": "qui",
+      "label": "Qui vous envoie ?",
+      "do": [
+        {
+          "say": "Qui vous envoie ?"
+        },
+        {
+          "say": "…",
+          "by": "guetteur"
+        },
+        {
+          "say": "Il regarde la consigne. Pas moi. La consigne."
+        }
+      ]
+    },
+    {
+      "id": "lina",
+      "label": "Lina",
+      "do": [
+        {
+          "say": "C'est pour Lina, n'est-ce pas ?"
+        },
+        {
+          "say": "Rentrez chez vous, monsieur Sorr. Il pleut.",
+          "by": "guetteur"
+        },
+        {
+          "say": "Il connaît mon nom."
+        }
+      ]
+    },
+    {
+      "id": "revoir",
+      "label": "Laisser",
+      "end": true,
+      "do": [
+        {
+          "say": "…"
+        }
+      ]
+    }
+  ]
+}

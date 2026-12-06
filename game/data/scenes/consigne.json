@@ -1,0 +1,449 @@
+{
+  "id": "consigne",
+  "name": "Consigne 9",
+  "background": "#070b10",
+  "image": "images/consigne.jpg",
+  "shapes": [],
+  "walk": {
+    "polygon": [
+      [
+        118,
+        246
+      ],
+      [
+        270,
+        237
+      ],
+      [
+        556,
+        244
+      ],
+      [
+        556,
+        336
+      ],
+      [
+        186,
+        336
+      ],
+      [
+        186,
+        292
+      ],
+      [
+        118,
+        264
+      ]
+    ],
+    "holes": [
+      [
+        [
+          205,
+          240
+        ],
+        [
+          390,
+          240
+        ],
+        [
+          390,
+          272
+        ],
+        [
+          205,
+          268
+        ]
+      ]
+    ]
+  },
+  "scale": {
+    "yFar": 236,
+    "sFar": 0.95,
+    "yNear": 336,
+    "sNear": 1.5
+  },
+  "spawn": [
+    140,
+    258
+  ],
+  "actors": [],
+  "props": [
+    {
+      "image": "images/props/casier_ouvert.png",
+      "x": 385,
+      "y": 104,
+      "w": 78,
+      "h": 150,
+      "if": [
+        "casier_ouvert"
+      ]
+    }
+  ],
+  "ambient": [
+    {
+      "type": "rain",
+      "polygon": [
+        [
+          166,
+          26
+        ],
+        [
+          254,
+          26
+        ],
+        [
+          254,
+          182
+        ],
+        [
+          166,
+          182
+        ]
+      ],
+      "density": 0.5
+    },
+    {
+      "type": "rain",
+      "polygon": [
+        [
+          240,
+          0
+        ],
+        [
+          550,
+          0
+        ],
+        [
+          550,
+          48
+        ],
+        [
+          240,
+          48
+        ]
+      ],
+      "density": 0.4
+    },
+    {
+      "type": "glow",
+      "x": 186,
+      "y": 118,
+      "r": 18,
+      "color": "#dfe8ff",
+      "flicker": 0.12,
+      "if": [
+        "!lampadaire_coupe"
+      ]
+    },
+    {
+      "type": "glow",
+      "x": 327,
+      "y": 90,
+      "r": 16,
+      "color": "#ffb85a",
+      "flicker": 0.1
+    },
+    {
+      "type": "glow",
+      "x": 527,
+      "y": 64,
+      "r": 16,
+      "color": "#ffb85a",
+      "flicker": 0.1
+    }
+  ],
+  "onEnter": [
+    {
+      "if": [
+        "!entre_consigne"
+      ],
+      "do": [
+        {
+          "set": "entre_consigne"
+        },
+        {
+          "say": "La consigne. Des centaines de casiers. Des centaines de choses que personne n'est revenu chercher."
+        }
+      ]
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "sortie",
+      "name": "Sortie",
+      "polygon": [
+        [
+          56,
+          58
+        ],
+        [
+          110,
+          58
+        ],
+        [
+          110,
+          214
+        ],
+        [
+          56,
+          214
+        ]
+      ],
+      "approach": [
+        130,
+        256
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Le quai, sous la pluie."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "goto": "quai"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fenetre",
+      "name": "Fenêtre",
+      "polygon": [
+        [
+          165,
+          24
+        ],
+        [
+          256,
+          24
+        ],
+        [
+          256,
+          184
+        ],
+        [
+          165,
+          184
+        ]
+      ],
+      "approach": [
+        195,
+        250
+      ],
+      "look": [
+        {
+          "if": [
+            "lampadaire_coupe"
+          ],
+          "do": [
+            {
+              "say": "Dehors, tout est noir. D'où il est, il ne voit plus que la pluie."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le lampadaire inonde cette fenêtre. De l'autre côté du quai, l'homme du Puits regarde par ici."
+            },
+            {
+              "say": "Tout ce que je fais dans cette salle, il le voit."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Elle ne s'ouvre pas. Et je n'ai pas envie qu'il me voie m'en approcher."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "casier107",
+      "name": "Casier 107",
+      "polygon": [
+        [
+          404,
+          112
+        ],
+        [
+          458,
+          112
+        ],
+        [
+          458,
+          240
+        ],
+        [
+          404,
+          240
+        ]
+      ],
+      "approach": [
+        430,
+        252
+      ],
+      "look": [
+        {
+          "if": [
+            "casier_ouvert"
+          ],
+          "do": [
+            {
+              "say": "Vide, maintenant. Sept ans à attendre, pour deux objets."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "say": "Le casier 107. Un gros cadenas de laiton, à trois bagues."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "if": [
+            "casier_ouvert"
+          ],
+          "do": [
+            {
+              "say": "Il n'y a plus rien dedans."
+            }
+          ]
+        },
+        {
+          "do": [
+            {
+              "goto": "cadenas"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "casiers",
+      "name": "Casiers",
+      "polygon": [
+        [
+          272,
+          118
+        ],
+        [
+          402,
+          118
+        ],
+        [
+          402,
+          238
+        ],
+        [
+          272,
+          238
+        ]
+      ],
+      "approach": [
+        330,
+        278
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Des casiers oubliés. Des valises de gens partis, ou jamais arrivés."
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Pas les miens."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "banc",
+      "name": "Banc",
+      "polygon": [
+        [
+          204,
+          222
+        ],
+        [
+          392,
+          222
+        ],
+        [
+          392,
+          262
+        ],
+        [
+          204,
+          262
+        ]
+      ],
+      "approach": [
+        300,
+        290
+      ],
+      "look": [
+        {
+          "do": [
+            {
+              "say": "Un banc. Combien de gens ont attendu ici un bateau qui ne venait pas ?"
+            }
+          ]
+        }
+      ],
+      "use": [
+        {
+          "do": [
+            {
+              "say": "Pas le temps de m'asseoir."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    {
+      "id": "guetteur",
+      "solved": [
+        "lampadaire_coupe"
+      ],
+      "texts": [
+        "Tant que l'homme du Puits voit cette salle, je n'ouvrirai rien.",
+        "Il me voit grâce au lampadaire. Sans lumière, plus de spectacle.",
+        "Sur le quai, couper le lampadaire avec la clé de Gorrh : la boîte de dérivation au pied de la grue."
+      ]
+    },
+    {
+      "id": "cadenas",
+      "solved": [
+        "casier_ouvert"
+      ],
+      "texts": [
+        "Trois bagues, six symboles. Qui a pu choisir cette combinaison ?",
+        "Une chanson que je chantais à Lina… « Petite étoile des docks… dors, la lune veille… »",
+        "Étoile, puis ancre (les docks), puis lune. Ensuite, tirer sur l'anse."
+      ]
+    }
+  ]
+}

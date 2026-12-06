@@ -1326,7 +1326,7 @@
               "say": "Dock quatorze. J'arrive, Lina."
             },
             {
-              "goto": "fin"
+              "goto": "quai"
             }
           ]
         },
