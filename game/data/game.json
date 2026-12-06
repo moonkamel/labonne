@@ -25,24 +25,24 @@
     },
     "walk": {
       "side": {
-        "sheet": "images/ilan/walk_side.png",
+        "sheet": "images/ilan/walk_side.webp",
         "frameWidth": 162,
         "frameHeight": 306,
-        "frames": 8,
+        "frames": 32,
         "cycle": 0.75
       },
       "front": {
-        "sheet": "images/ilan/walk_front.png",
+        "sheet": "images/ilan/walk_front.webp",
         "frameWidth": 111,
         "frameHeight": 303,
-        "frames": 8,
+        "frames": 32,
         "cycle": 0.45
       },
       "back": {
-        "sheet": "images/ilan/walk_back.png",
+        "sheet": "images/ilan/walk_back.webp",
         "frameWidth": 117,
         "frameHeight": 302,
-        "frames": 8,
+        "frames": 32,
         "cycle": 0.45
       }
     }

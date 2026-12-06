@@ -638,11 +638,11 @@
       "h": 158,
       "sprite": "images/gorrh.png",
       "idle": {
-        "sheet": "images/gorrh_idle.png",
+        "sheet": "images/gorrh_idle.webp",
         "frameWidth": 141,
         "frameHeight": 302,
-        "frames": 6,
-        "fps": 4,
+        "frames": 36,
+        "fps": 24,
         "pingpong": false,
         "rest": 0
       }
@@ -658,11 +658,11 @@
       "h": 140,
       "sprite": "images/guetteur.png",
       "idle": {
-        "sheet": "images/guetteur_idle.png",
+        "sheet": "images/guetteur_idle.webp",
         "frameWidth": 125,
         "frameHeight": 302,
-        "frames": 6,
-        "fps": 3,
+        "frames": 36,
+        "fps": 18,
         "pingpong": false,
         "rest": 0
       }
@@ -680,11 +680,11 @@
         "!boite_ouverte"
       ],
       "idle": {
-        "sheet": "images/nessa_idle.png",
+        "sheet": "images/nessa_idle.webp",
         "frameWidth": 126,
         "frameHeight": 305,
-        "frames": 6,
-        "fps": 2,
+        "frames": 36,
+        "fps": 12,
         "pingpong": false,
         "rest": 0
       }
