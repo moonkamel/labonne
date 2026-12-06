@@ -1,0 +1,38 @@
+# Le Puits — point & click SF (dossier `game/`)
+
+Jeu d'aventure point & click jouable dans le navigateur, **d'abord sur téléphone** (l'auteur travaille et teste uniquement depuis son mobile, via le déploiement GitHub Pages).
+Le reste du dépôt (`client/`, `server/`, `catalog/`) est une autre appli (Philadex) : **ne pas y toucher**.
+
+Spec : `../docs/superpowers/specs/2026-12-06-point-and-click-sf-design.md`
+Plan V1 : `../docs/superpowers/plans/2026-12-06-point-and-click-v1.md`
+
+## Univers
+- Space opera **sombre et sérieux**. Héros solitaire : Ilan Sorr, mécanicien de vaisseaux criblé de dettes, porteur d'un grand pouvoir qu'il ignore ; il tombe sur une énigme puis un complot qui le dépasse.
+- Inspiration : l'esprit graphique et le gameplay des point & click européens des années 90.
+
+## Règles absolues
+- **Rien d'emprunté** à un jeu ou une franchise existants : ni assets, ni personnages, ni noms, ni musiques, ni intrigue, ni termes reconnaissables (pas de « Jedi », « sabre laser », « Force », etc.).
+- **Tout le contenu en JSON dans `data/`** (scènes, hotspots, objets, combinaisons, dialogues, flags initiaux). Le moteur (`src/`) ne contient **aucun texte du jeu**.
+- Textes du jeu en français.
+- Jouable au doigt : cibles assez grandes, aucune action réservée au survol ou au clic droit.
+
+## Stack
+- Phaser 3 + TypeScript + Vite ; tests Vitest (logique pure) + Playwright (fumée).
+- Résolution de base **640×400** (pièce 640×336 + barre d'inventaire 64 px), `Scale.FIT` centré, paysage (écran « tournez le téléphone » en portrait).
+- `vite.config.ts` : `base: '/labonne/'`.
+
+## Gameplay (rappel)
+- Marche vers le point cliqué, pathfinding dans un polygone marchable (avec trous), échelle du sprite selon y.
+- Hotspots : Regarder / Utiliser-Parler. PC : clic gauche / clic droit. Mobile : tap → menu à 2 icônes.
+- Inventaire : ramasser, objet sur hotspot, objet sur objet (combiner). Appui long / clic droit sur un objet = le regarder.
+- Dialogues par sujets avec sous-titres ; flags ; transitions en fondu ; sauvegarde auto `localStorage` ; mode debug `?debug=1` (édition des polygones + export JSON).
+
+## Commandes (dans `game/`)
+- `npm test` — tests unitaires · `npm run build` — build dans `dist/` · `npm run smoke` — test Playwright sur le build.
+
+## Déploiement
+`.github/workflows/deploy-game.yml` (racine du dépôt) : à chaque push touchant `game/**`, tests + build puis publication de `game/dist` sur la branche `gh-pages`. URL : https://moonkamel.github.io/labonne/
+
+## Conventions
+- Commits réguliers, messages clairs en français.
+- Toute nouvelle mécanique : la logique pure dans `src/engine/` (testée), le rendu Phaser dans `src/scenes/` et `src/ui/`.
