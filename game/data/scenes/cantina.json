@@ -639,7 +639,7 @@
       "sprite": "images/gorrh.png",
       "idle": {
         "sheet": "images/gorrh_idle.png",
-        "frameWidth": 162,
+        "frameWidth": 141,
         "frameHeight": 302,
         "frames": 6,
         "fps": 4,
@@ -652,29 +652,20 @@
       "name": "Dross",
       "color": "#4a2020",
       "textColor": "#c98a8a",
-      "x": 200,
-      "y": 154,
-      "w": 43,
-      "h": 116,
+      "x": 214,
+      "y": 206,
+      "w": 50,
+      "h": 140,
       "sprite": "images/homme_vey.png",
       "idle": {
         "sheet": "images/homme_vey_idle.png",
-        "frameWidth": 113,
+        "frameWidth": 125,
         "frameHeight": 302,
         "frames": 6,
         "fps": 3,
         "pingpong": false,
         "rest": 0
-      },
-      "alt": [
-        {
-          "if": [
-            "dross_occupe"
-          ],
-          "x": 214,
-          "y": 176
-        }
-      ]
+      }
     }
   ],
   "hotspots": [
@@ -866,41 +857,21 @@
       ],
       "look": [
         {
-          "if": [
-            "dross_occupe"
-          ],
           "do": [
             {
-              "say": "L'entrée principale. Libre, pour une fois. Mais la rue grouille des gens de Vey."
-            }
-          ]
-        },
-        {
-          "do": [
-            {
-              "say": "L'entrée principale. Dross, l'homme de Vey, s'y adosse."
+              "say": "L'entrée principale. Dehors, deux gars de Vey attendent sous la pluie."
             },
             {
-              "say": "Il ne m'a pas quitté des yeux depuis que je suis entré."
+              "say": "Par là, je ne ferais pas dix mètres."
             }
           ]
         }
       ],
       "use": [
         {
-          "if": [
-            "dross_occupe"
-          ],
           "do": [
             {
-              "say": "Dehors, d'autres m'attendent. Les docks, par la porte de service. C'est plus sûr."
-            }
-          ]
-        },
-        {
-          "do": [
-            {
-              "say": "Passer devant lui ? Autant me livrer à Vey moi-même."
+              "say": "Sortir par là ? Autant me livrer à Vey moi-même."
             }
           ]
         }
@@ -911,20 +882,20 @@
       "name": "Dross",
       "polygon": [
         [
-          182,
-          40
+          190,
+          66
         ],
         [
-          224,
-          40
+          242,
+          66
         ],
         [
-          224,
-          154
+          242,
+          206
         ],
         [
-          182,
-          154
+          190,
+          206
         ]
       ],
       "approach": [
@@ -938,20 +909,20 @@
           ],
           "do": [
             {
-              "say": "Dross, accoudé au comptoir, le nez dans un verre gratuit."
+              "say": "Dross a le nez dans la bouteille du fond. Il ne regarde plus le miroir."
             },
             {
-              "say": "Il ne me regarde plus. Pour l'instant."
+              "say": "Pour l'instant."
             }
           ]
         },
         {
           "do": [
             {
-              "say": "Dross. Le chien de garde de Madame Vey."
+              "say": "Dross. Le chien de garde de Madame Vey, accoudé au bar comme un client."
             },
             {
-              "say": "Long manteau, implant à la tempe. Il fume sans quitter la salle des yeux."
+              "say": "Il fume, il ne se retourne pas. Mais dans le miroir derrière Gorrh, il ne me lâche pas des yeux."
             }
           ]
         }
@@ -1122,7 +1093,7 @@
                 "by": "gorrh"
               },
               {
-                "say": "Dross ! La bouteille du fond. C'est la maison qui offre.",
+                "say": "Dross. La bouteille du fond. C'est la maison qui offre.",
                 "by": "gorrh"
               },
               {
@@ -1133,7 +1104,7 @@
                 "set": "dross_occupe"
               },
               {
-                "say": "Il s'accoude au comptoir. Il me tourne le dos. C'est maintenant ou jamais."
+                "say": "Gorrh se place entre lui et le miroir. Dross ne voit plus que son verre. C'est maintenant ou jamais."
               }
             ]
           },
@@ -1341,14 +1312,17 @@
               "by": "homme_vey"
             },
             {
+              "say": "Il ne s'est même pas retourné. Le miroir du bar."
+            },
+            {
               "say": "Prendre l'air."
             },
             {
-              "say": "L'air est très bien ici. Rassieds-toi.",
+              "say": "L'air est très bien ici. Reste où je peux te voir.",
               "by": "homme_vey"
             },
             {
-              "say": "Tant qu'il me surveille, cette porte ne me sert à rien. Gorrh pourrait peut-être l'occuper."
+              "say": "Tant qu'il me voit dans ce miroir, cette porte ne me sert à rien. Gorrh pourrait peut-être l'occuper."
             }
           ]
         },
@@ -1720,32 +1694,6 @@
       "type": "smoke",
       "x": 557,
       "y": 266
-    },
-    {
-      "type": "blink",
-      "if": [
-        "!dross_occupe"
-      ],
-      "x": 205,
-      "y": 44,
-      "r": 1.2,
-      "color": "#ff3b30",
-      "period": 1600,
-      "duty": 0.18,
-      "depth": 200
-    },
-    {
-      "type": "blink",
-      "if": [
-        "dross_occupe"
-      ],
-      "x": 219,
-      "y": 66,
-      "r": 1.2,
-      "color": "#ff3b30",
-      "period": 1600,
-      "duty": 0.18,
-      "depth": 250
     }
   ],
   "onEnter": [
@@ -1770,7 +1718,7 @@
           "set": "intro_vue"
         },
         {
-          "say": "L'entrée est gardée. Il me faut une autre sortie."
+          "say": "Dross, l'homme de Vey, est au bar. L'entrée est surveillée. Il me faut une autre sortie."
         }
       ]
     }

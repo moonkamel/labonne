@@ -20,7 +20,7 @@
           "by": "gorrh"
         },
         {
-          "say": "Dross ne t'a pas quitté des yeux depuis que tu es entré.",
+          "say": "Et Dross, là, ne boit pas mon alcool pour le plaisir. Il te regarde dans mon miroir depuis que tu es entré.",
           "by": "gorrh"
         }
       ]
@@ -155,6 +155,10 @@
       "do": [
         {
           "say": "Il faut que je passe la porte de service sans que Dross me voie."
+        },
+        {
+          "say": "Il te voit dans mon miroir. Il faudrait que quelqu'un se mette devant. Et qu'il ait une bonne raison de regarder son verre.",
+          "by": "gorrh"
         },
         {
           "say": "Dross ne refuse jamais rien de gratuit. Moi, je ne donne jamais rien.",
