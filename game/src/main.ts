@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
+import { RoomScene } from './scenes/RoomScene';
+import { content } from './content';
 
-class Hello extends Phaser.Scene {
-  create() {
-    this.add.rectangle(320, 200, 200, 80, 0x2a3550);
-    this.add.text(320, 200, 'OK', { color: '#d9b36c', fontSize: '24px' }).setOrigin(0.5);
-  }
+const rotate = document.getElementById('rotate');
+if (rotate) {
+  rotate.textContent = content.game.texts.rotate;
+  rotate.classList.add('active');
 }
 
 new Phaser.Game({
@@ -14,5 +15,6 @@ new Phaser.Game({
   height: 400,
   backgroundColor: '#000000',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [Hello],
+  input: { activePointers: 2 },
+  scene: [RoomScene],
 });

@@ -1,0 +1,302 @@
+import Phaser from 'phaser';
+import { content } from '../content';
+import type { Effect, GameContent, HotspotDef, Pt, SceneDef } from '../engine/types';
+import { newGame, applyStateEffect, type GameState } from '../engine/state';
+import { saveGame, loadGame, clearSave } from '../engine/save';
+import { pointInPolygon, closestWalkablePoint } from '../engine/geometry';
+import { findPath, scaleAt } from '../engine/pathfinding';
+import { pickReaction } from '../engine/conditions';
+import { visibleTopics } from '../engine/dialogue';
+import { resolveHotspot, resolveItemOnHotspot, resolveItemOnItem, resolveLookItem, visibleHotspots } from '../engine/interactions';
+import { NARRATOR } from '../engine/validate';
+import { runScript, type ScriptHost } from './ScriptRunner';
+import { Subtitles } from '../ui/Subtitles';
+import { ActionMenu, type Verb } from '../ui/ActionMenu';
+import { Inventory } from '../ui/Inventory';
+import { DialogueBox } from '../ui/DialogueBox';
+import { GameMenu } from '../ui/GameMenu';
+import { ROOM_H, W, PALETTE, hex, textStyle } from '../ui/style';
+
+const FADE_MS = 300;
+
+export class RoomScene extends Phaser.Scene implements ScriptHost {
+  readonly content: GameContent = content;
+  private state!: GameState;
+  private room!: Phaser.GameObjects.Container;
+  private player: Phaser.GameObjects.Container | null = null;
+  private path: Pt[] = [];
+  private arrive: ((ok: boolean) => void) | null = null;
+  private busy = 0;
+  private selected: string | null = null;
+  private hint!: Phaser.GameObjects.Text;
+  private subtitles!: Subtitles;
+  private menu!: ActionMenu;
+  private inventory!: Inventory;
+  private dialogueBox!: DialogueBox;
+  /** Set by the debug editor: when true the room ignores game input. */
+  editing = false;
+
+  constructor() { super('room'); }
+
+  create(): void {
+    const loaded = loadGame();
+    this.state = loaded && this.content.scenes[loaded.scene] ? loaded : newGame(this.content.game, this.content.scenes);
+    this.input.mouse?.disableContextMenu();
+    this.room = this.add.container(0, 0);
+    this.hint = this.add.text(W / 2, 8, '', textStyle(14, PALETTE.amber)).setOrigin(0.5, 0).setDepth(19000);
+    this.subtitles = new Subtitles(this);
+    this.menu = new ActionMenu(this);
+    this.dialogueBox = new DialogueBox(this);
+    this.inventory = new Inventory(this, this.content.items, {
+      onTap: (id) => this.onItemTap(id),
+      onLook: (id) => this.onItemLook(id),
+    });
+    new GameMenu(this, this.content.game.texts.confirmNew, () => this.restartNewGame());
+    this.input.on('pointerdown', this.onPointerDown, this);
+    this.input.on('pointermove', this.onPointerMove, this);
+    (window as unknown as { __game: RoomScene }).__game = this;
+    this.buildRoom();
+    this.refreshInventory();
+    this.enterScene();
+  }
+
+  // ---------- public API (debug editor, tests) ----------
+  getState(): GameState { return this.state; }
+  setState(s: GameState): void { this.state = s; this.persist(); this.buildRoom(); this.refreshInventory(); }
+  currentScene(): SceneDef { return this.content.scenes[this.state.scene]; }
+  redrawScene(): void { this.buildRoom(); }
+  isBusy(): boolean { return this.busy > 0; }
+  playerPos(): Pt | null { return this.state.pos; }
+
+  // ---------- rendering ----------
+  private buildRoom(): void {
+    this.room.removeAll(true);
+    this.player = null;
+    const sc = this.currentScene();
+    this.room.add(this.add.rectangle(0, 0, W, ROOM_H, hex(sc.background)).setOrigin(0).setDepth(-2));
+    if (sc.image && this.textures.exists(sc.image)) this.room.add(this.add.image(0, 0, sc.image).setOrigin(0));
+    for (const shape of sc.shapes) this.room.add(this.poly(shape.points, shape.color));
+    for (const h of visibleHotspots(sc, this.state)) if (h.draw) this.room.add(this.poly(h.polygon, h.draw));
+    for (const a of sc.actors) {
+      const c = this.add.container(a.x, a.y);
+      c.add(this.add.rectangle(0, 0, a.w, a.h * 0.78, hex(a.color)).setOrigin(0.5, 1));
+      c.add(this.add.circle(0, -a.h * 0.78 - a.h * 0.11, a.h * 0.11, hex(a.color)).setStrokeStyle(1, 0x000000, 0.5));
+      this.room.add(c);
+    }
+    if (sc.walk && this.state.pos) {
+      const p = this.content.game.player;
+      const c = this.add.container(this.state.pos[0], this.state.pos[1]);
+      const bodyH = p.height * 0.8;
+      c.add(this.add.rectangle(0, 0, p.width, bodyH, hex(p.color)).setOrigin(0.5, 1).setStrokeStyle(1, 0x000000, 0.6));
+      c.add(this.add.circle(0, -bodyH - p.height * 0.1, p.height * 0.1, 0xc9b49a).setStrokeStyle(1, 0x000000, 0.6));
+      this.player = c;
+      this.room.add(c);
+      this.updatePlayerTransform();
+    }
+  }
+
+  private poly(points: Pt[], color: string): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics();
+    g.fillStyle(hex(color), 1);
+    g.fillPoints(points.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+    return g;
+  }
+
+  private updatePlayerTransform(): void {
+    if (!this.player || !this.state.pos) return;
+    const [x, y] = this.state.pos;
+    this.player.setPosition(x, y).setScale(scaleAt(y, this.currentScene().scale));
+  }
+
+  private refreshInventory(): void {
+    if (this.selected && !this.state.inventory.includes(this.selected)) this.selected = null;
+    this.inventory.refresh(this.state.inventory, this.selected);
+    this.updateHint(null);
+  }
+
+  // ---------- frame update ----------
+  update(_t: number, dtMs: number): void {
+    if (!this.path.length || !this.state.pos) return;
+    const sc = this.currentScene();
+    let budget = (this.content.game.player.speed * scaleAt(this.state.pos[1], sc.scale) * dtMs) / 1000;
+    let pos = this.state.pos;
+    while (budget > 0 && this.path.length) {
+      const [tx, ty] = this.path[0];
+      const d = Math.hypot(tx - pos[0], ty - pos[1]);
+      if (d <= budget) { pos = [tx, ty]; budget -= d; this.path.shift(); }
+      else { pos = [pos[0] + ((tx - pos[0]) / d) * budget, pos[1] + ((ty - pos[1]) / d) * budget]; budget = 0; }
+    }
+    this.state = { ...this.state, pos };
+    this.updatePlayerTransform();
+    if (!this.path.length) {
+      this.persist();
+      const done = this.arrive;
+      this.arrive = null;
+      done?.(true);
+    }
+  }
+
+  // ---------- input ----------
+  private onPointerDown(pointer: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]): void {
+    if (over.length > 0 || this.editing) return;
+    if (this.busy > 0) { this.subtitles.skip(); return; }
+    this.menu.hide();
+    const x = pointer.worldX;
+    const y = pointer.worldY;
+    if (y >= ROOM_H) return;
+    const h = this.hotspotAt(x, y);
+    if (this.selected) {
+      if (h) { const item = this.selected; this.selected = null; this.refreshInventory(); void this.useItemOn(item, h); }
+      else void this.walkTo([x, y]);
+      return;
+    }
+    if (h) {
+      if (pointer.wasTouch) {
+        this.updateHint(null);
+        this.menu.show(x, y, h.name, (v: Verb) => void this.act(v, h));
+      } else {
+        void this.act(pointer.rightButtonDown() ? 'use' : 'look', h);
+      }
+      return;
+    }
+    void this.walkTo([x, y]);
+  }
+
+  private onPointerMove(pointer: Phaser.Input.Pointer): void {
+    if (pointer.wasTouch || this.editing) return;
+    this.updateHint(pointer.worldY < ROOM_H ? this.hotspotAt(pointer.worldX, pointer.worldY) : null);
+  }
+
+  private updateHint(h: HotspotDef | null): void {
+    const sel = this.selected ? this.content.items.find((i) => i.id === this.selected)?.name : null;
+    // "→" keeps the engine free of game text: item name → target name.
+    this.hint.setText(sel ? `${sel} → ${h?.name ?? '…'}` : h?.name ?? '');
+  }
+
+  private hotspotAt(x: number, y: number): HotspotDef | null {
+    const hs = visibleHotspots(this.currentScene(), this.state);
+    for (let i = hs.length - 1; i >= 0; i--) if (pointInPolygon([x, y], hs[i].polygon)) return hs[i];
+    return null;
+  }
+
+  private onItemTap(id: string): void {
+    if (this.busy > 0 || this.editing) return;
+    this.menu.hide();
+    if (this.selected === null) this.selected = id;
+    else if (this.selected === id) this.selected = null;
+    else {
+      const a = this.selected;
+      this.selected = null;
+      this.refreshInventory();
+      void this.run(resolveItemOnItem(a, id, this.state, this.content));
+      return;
+    }
+    this.refreshInventory();
+  }
+
+  private onItemLook(id: string): void {
+    if (this.busy > 0 || this.editing) return;
+    this.menu.hide();
+    void this.run(resolveLookItem(id, this.state, this.content));
+  }
+
+  // ---------- actions ----------
+  private async act(verb: Verb, h: HotspotDef): Promise<void> {
+    if (verb === 'look') return this.run(resolveHotspot('look', h, this.state, this.content));
+    if (!(await this.approach(h))) return;
+    return this.run(resolveHotspot('use', h, this.state, this.content));
+  }
+
+  private async useItemOn(item: string, h: HotspotDef): Promise<void> {
+    if (!(await this.approach(h))) return;
+    return this.run(resolveItemOnHotspot(item, h, this.state, this.content));
+  }
+
+  private approach(h: HotspotDef): Promise<boolean> {
+    const sc = this.currentScene();
+    if (!sc.walk || !this.state.pos) return Promise.resolve(true);
+    if (h.approach) return this.walkTo(h.approach);
+    const cx = h.polygon.reduce((s, p) => s + p[0], 0) / h.polygon.length;
+    const cy = h.polygon.reduce((s, p) => s + p[1], 0) / h.polygon.length;
+    return this.walkTo(closestWalkablePoint([cx, cy], sc.walk));
+  }
+
+  private async run(effects: Effect[]): Promise<void> {
+    this.busy++;
+    try { await runScript(this, effects); } finally { this.busy--; }
+  }
+
+  // ---------- ScriptHost ----------
+  walkTo(p: Pt): Promise<boolean> {
+    const sc = this.currentScene();
+    this.arrive?.(false);
+    this.arrive = null;
+    if (!sc.walk || !this.state.pos) return Promise.resolve(true);
+    this.path = findPath(this.state.pos, p, sc.walk);
+    if (!this.path.length) return Promise.resolve(false);
+    return new Promise((resolve) => { this.arrive = resolve; });
+  }
+
+  say(text: string, by: string | undefined): Promise<void> {
+    const sc = this.currentScene();
+    if (by && by !== 'player') {
+      const a = sc.actors.find((x) => x.id === by);
+      if (a) return this.subtitles.say(text, a.x, a.y - a.h - 6, a.textColor);
+      if (by !== NARRATOR) console.warn('Locuteur absent de la scène :', by);
+      return this.subtitles.say(text, W / 2, ROOM_H / 2, PALETTE.amber);
+    }
+    const p = this.content.game.player;
+    if (this.state.pos && sc.walk) {
+      const s = scaleAt(this.state.pos[1], sc.scale);
+      return this.subtitles.say(text, this.state.pos[0], this.state.pos[1] - p.height * s - 6, p.textColor);
+    }
+    return this.subtitles.say(text, W / 2, ROOM_H / 2, p.textColor);
+  }
+
+  applyState(e: Effect): void {
+    this.state = applyStateEffect(e, this.state);
+    this.persist();
+    this.refreshInventory();
+    if ('set' in e) this.buildRoom();
+  }
+
+  async gotoScene(id: string): Promise<void> {
+    const target = this.content.scenes[id];
+    if (!target) return;
+    this.path = [];
+    await new Promise<void>((r) => { this.cameras.main.fadeOut(FADE_MS, 0, 0, 0); this.cameras.main.once('camerafadeoutcomplete', () => r()); });
+    this.state = { ...this.state, scene: id, pos: target.walk ? [target.spawn[0], target.spawn[1]] : null };
+    this.persist();
+    this.buildRoom();
+    this.cameras.main.fadeIn(FADE_MS, 0, 0, 0);
+    this.enterScene();
+  }
+
+  async runDialogue(id: string): Promise<void> {
+    const d = this.content.dialogues[id];
+    if (!d) return;
+    await runScript(this, d.greeting);
+    for (;;) {
+      const topics = visibleTopics(d, this.state);
+      if (!topics.length) return;
+      const t = await this.dialogueBox.choose(topics);
+      await runScript(this, t.do);
+      if (t.end) return;
+    }
+  }
+
+  private enterScene(): void {
+    const r = pickReaction(this.currentScene().onEnter, this.state);
+    if (r) void this.run(r.do);
+  }
+
+  private persist(): void { saveGame(this.state); }
+
+  private restartNewGame(): void {
+    clearSave();
+    this.state = newGame(this.content.game, this.content.scenes);
+    this.persist();
+    this.scene.restart();
+  }
+}
+
