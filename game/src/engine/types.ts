@@ -35,6 +35,7 @@ export interface SceneDef {
   id: string;
   name: string;
   background: string;
+  /** Painted background, path relative to public/ (e.g. "images/cantina.jpg"), drawn at 640×336. */
   image?: string;
   shapes: { color: string; points: Pt[] }[];
   walk: WalkArea | null;
@@ -43,6 +44,11 @@ export interface SceneDef {
   actors: ActorDef[];
   hotspots: HotspotDef[];
   onEnter?: Reaction[];
+  /**
+   * Parts of the background image drawn in front of characters standing behind them
+   * (feet above `y`), e.g. the front of a counter or a bench.
+   */
+  occluders?: { polygon: Pt[]; y: number }[];
   /** Permanent centred text (e.g. end screen). */
   caption?: string;
 }

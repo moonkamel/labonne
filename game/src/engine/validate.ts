@@ -40,6 +40,9 @@ export function validateContent(c: GameContent): string[] {
       if (!isWalkable(s.spawn, s.walk)) errors.push(`scène ${s.id}: point d'apparition hors zone marchable`);
     }
     checkReactions(`scène ${s.id} onEnter`, s.onEnter);
+    (s.occluders ?? []).forEach((o, i) => {
+      if (o.polygon.length < 3) errors.push(`scène ${s.id}: premier plan ${i} < 3 points`);
+    });
     for (const h of s.hotspots) {
       const w = `scène ${s.id} hotspot ${h.id}`;
       if (h.polygon.length < 3) errors.push(`${w}: polygone < 3 points`);

@@ -32,6 +32,12 @@ describe('content', () => {
     expect(validateContent(broken).length).toBeGreaterThan(0);
   });
 
+  test('validation detects a degenerate occluder', () => {
+    const broken = structuredClone(content);
+    broken.scenes.cantina.occluders = [{ polygon: [[0, 0], [10, 0]], y: 100 }];
+    expect(validateContent(broken).length).toBeGreaterThan(0);
+  });
+
   test('every hotspot and item says something when looked at', () => {
     const s = newGame(content.game, content.scenes);
     for (const h of cantina.hotspots) expect(resolveHotspot('look', h, s, content).length).toBeGreaterThan(0);

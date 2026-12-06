@@ -22,7 +22,8 @@ const FADE_MS = 300;
 export class RoomScene extends Phaser.Scene implements ScriptHost {
   readonly content: GameContent = content;
   private state!: GameState;
-  private room!: Phaser.GameObjects.Container;
+  /** Everything drawn for the current room (destroyed on rebuild). Depth = y for sorting. */
+  private roomObjects: Phaser.GameObjects.GameObject[] = [];
   private player: Phaser.GameObjects.Container | null = null;
   private path: Pt[] = [];
   private arrive: ((ok: boolean) => void) | null = null;
@@ -39,6 +40,12 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
 
   constructor() { super('room'); }
 
+  preload(): void {
+    for (const sc of Object.values(this.content.scenes)) {
+      if (sc.image) this.load.image(`bg:${sc.id}`, import.meta.env.BASE_URL + sc.image);
+    }
+  }
+
   create(): void {
     // scene.restart() reuses this instance: drop anything left by the previous run.
     this.busy = 0;
@@ -48,7 +55,6 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
     const loaded = loadGame();
     this.state = loaded && this.content.scenes[loaded.scene] ? loaded : newGame(this.content.game, this.content.scenes);
     this.input.mouse?.disableContextMenu();
-    this.room = this.add.container(0, 0);
     this.hint = this.add.text(W / 2, 8, '', textStyle(14, PALETTE.amber)).setOrigin(0.5, 0).setDepth(19000);
     this.subtitles = new Subtitles(this);
     this.menu = new ActionMenu(this);
@@ -74,35 +80,46 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   isBusy(): boolean { return this.busy > 0; }
   playerPos(): Pt | null { return this.state.pos; }
   captionText(): string { return this.caption?.text ?? ''; }
+  playerDepth(): number { return this.player?.depth ?? -1; }
 
   // ---------- rendering ----------
   private buildRoom(): void {
-    this.room.removeAll(true);
+    this.roomObjects.forEach((o) => o.destroy());
+    this.roomObjects = [];
     this.player = null;
     this.caption = null;
     const sc = this.currentScene();
-    this.room.add(this.add.rectangle(0, 0, W, ROOM_H, hex(sc.background)).setOrigin(0).setDepth(-2));
-    if (sc.image && this.textures.exists(sc.image)) this.room.add(this.add.image(0, 0, sc.image).setOrigin(0));
-    for (const shape of sc.shapes) this.room.add(this.poly(shape.points, shape.color));
-    for (const h of visibleHotspots(sc, this.state)) if (h.draw) this.room.add(this.poly(h.polygon, h.draw));
+    const keep = <T extends Phaser.GameObjects.GameObject>(o: T): T => { this.roomObjects.push(o); return o; };
+    keep(this.add.rectangle(0, 0, W, ROOM_H, hex(sc.background)).setOrigin(0).setDepth(-3));
+    const bgKey = `bg:${sc.id}`;
+    const painted = !!sc.image && this.textures.exists(bgKey);
+    if (painted) {
+      keep(this.add.image(0, 0, bgKey).setOrigin(0).setDisplaySize(W, ROOM_H).setDepth(-2));
+      for (const o of sc.occluders ?? []) {
+        const maskShape = keep(this.make.graphics({}, false));
+        maskShape.fillStyle(0xffffff).fillPoints(o.polygon.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+        keep(this.add.image(0, 0, bgKey).setOrigin(0).setDisplaySize(W, ROOM_H).setDepth(o.y)
+          .setMask(maskShape.createGeometryMask()));
+      }
+    } else {
+      for (const shape of sc.shapes) keep(this.poly(shape.points, shape.color).setDepth(-1));
+      for (const h of visibleHotspots(sc, this.state)) if (h.draw) keep(this.poly(h.polygon, h.draw).setDepth(-1));
+    }
     for (const a of sc.actors) {
-      const c = this.add.container(a.x, a.y);
+      const c = keep(this.add.container(a.x, a.y).setDepth(a.y));
       c.add(this.add.rectangle(0, 0, a.w, a.h * 0.78, hex(a.color)).setOrigin(0.5, 1));
       c.add(this.add.circle(0, -a.h * 0.78 - a.h * 0.11, a.h * 0.11, hex(a.color)).setStrokeStyle(1, 0x000000, 0.5));
-      this.room.add(c);
     }
     if (sc.caption) {
-      this.caption = this.add.text(W / 2, ROOM_H * 0.72, sc.caption, textStyle(26, PALETTE.amber)).setOrigin(0.5);
-      this.room.add(this.caption);
+      this.caption = keep(this.add.text(W / 2, ROOM_H * 0.72, sc.caption, textStyle(26, PALETTE.amber)).setOrigin(0.5).setDepth(9000));
     }
     if (sc.walk && this.state.pos) {
       const p = this.content.game.player;
-      const c = this.add.container(this.state.pos[0], this.state.pos[1]);
+      const c = keep(this.add.container(this.state.pos[0], this.state.pos[1]));
       const bodyH = p.height * 0.8;
       c.add(this.add.rectangle(0, 0, p.width, bodyH, hex(p.color)).setOrigin(0.5, 1).setStrokeStyle(1, 0x000000, 0.6));
       c.add(this.add.circle(0, -bodyH - p.height * 0.1, p.height * 0.1, 0xc9b49a).setStrokeStyle(1, 0x000000, 0.6));
       this.player = c;
-      this.room.add(c);
       this.updatePlayerTransform();
     }
   }
@@ -117,7 +134,7 @@ export class RoomScene extends Phaser.Scene implements ScriptHost {
   private updatePlayerTransform(): void {
     if (!this.player || !this.state.pos) return;
     const [x, y] = this.state.pos;
-    this.player.setPosition(x, y).setScale(scaleAt(y, this.currentScene().scale));
+    this.player.setPosition(x, y).setScale(scaleAt(y, this.currentScene().scale)).setDepth(y);
   }
 
   private refreshInventory(): void {
