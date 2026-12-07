@@ -59,10 +59,10 @@ describe('enrichissement Colnect', () => {
 
   it('complète sans écraser les données Commons', () => {
     const s = applyColnect({ ...base, series: 'Turul (Commons)' }, {
-      tirage: 12_500_000, printing: 'Typography', catalog_codes: 'Mi:HU 54', face_value: '5 Fillér', series: 'Turul', issued_on: '1900-01-01',
+      tirage: 12_500_000, printing: 'Typography', printer: 'Imprimerie d’État', catalog_codes: 'Mi:HU 54', face_value: '5 Fillér', series: 'Turul', issued_on: '1900-01-01',
     });
     expect(s).toMatchObject({
-      tirage: 12_500_000, printing: 'Typography', designer: null, catalog_ref: 'Mi:HU 54 · Colnect 992912',
+      tirage: 12_500_000, printing: 'Typography · imprimeur : Imprimerie d’État', designer: null, catalog_ref: 'Mi:HU 54 · Colnect 992912',
       face_value: '5 Fillér', series: 'Turul (Commons)', issued_on: '1900-01-01', source: "Wikimedia Commons, d'après Colnect",
     });
     expect(applyColnect(base, undefined)).toBe(base);

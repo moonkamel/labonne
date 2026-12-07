@@ -105,6 +105,8 @@ def run_colnect(args) -> None:
 
     from . import colnect
 
+    logging.getLogger("httpx").setLevel(logging.WARNING)      # une ligne par requête : trop bavard
+
     store = colnect.ColnectStore(args.data / "colnect")
     stamps = colnect.read_catalog_stamps(SERVER_JSON, args.data / "mass" / "catalog-full.jsonl.gz")
     if args.phase == "status":

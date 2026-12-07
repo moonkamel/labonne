@@ -41,11 +41,13 @@ export interface ColnectOverlay {
   tirage?: number;
   printing?: string;
   designer?: string;
+  printer?: string;
   catalog_codes?: string;
   issued_on?: string;
   series?: string;
   face_value?: string;
   colors?: string;
+  score?: number;
 }
 
 export interface CatalogAlbum { slug: string; name: string; country: string; region: string; count: number }
@@ -89,7 +91,7 @@ export function applyColnect(s: CatalogStamp, o: ColnectOverlay | undefined): Ca
   return {
     ...s,
     tirage: s.tirage ?? o.tirage ?? null,
-    printing: s.printing ?? o.printing ?? null,
+    printing: s.printing ?? ([o.printing, o.printer && `imprimeur : ${o.printer}`].filter(Boolean).join(' · ') || null),
     designer: s.designer ?? o.designer ?? null,
     catalog_ref: ref || s.catalog_ref,
     issued_on: s.issued_on ?? o.issued_on ?? null,

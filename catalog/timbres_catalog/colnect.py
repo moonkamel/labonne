@@ -218,35 +218,62 @@ def _clean(v) -> str | None:
     return s or None
 
 
-def to_overlay(fields: list[str], row: list, colors: dict[int, str] | None = None) -> dict:
+def _ids(value) -> list[int]:
+    """« 9,65 » / 4903 / "" → identifiants."""
+    return [int(x) for x in re.split(r"[,\s]+", str(value or "")) if x.isdigit()]
+
+
+def _names(value, table: dict[int, str] | None) -> str | None:
+    if isinstance(value, str) and value and not _ids(value):
+        return _clean(value)                      # déjà un nom
+    names = [table[i] for i in _ids(value) if table and i in table]
+    return ", ".join(names) or None
+
+
+def _currency(cur: str | None) -> str | None:
+    """« fi - Hungarian fillér » → « Hungarian fillér »."""
+    if not cur or cur.isdigit():
+        return None
+    return cur.split(" - ", 1)[1].strip() if " - " in cur else cur
+
+
+Lookups = dict[str, dict[int, str]]          # "colors" / "designers" / "printers" → id → nom
+LOOKUPS = ("colors", "designers", "printers")
+
+
+def to_overlay(fields: list[str], row: list, lookups: Lookups | None = None) -> dict:
     """Ligne `item` (alignée sur field_titles) → champs utiles au jeu."""
     if len(row) != len(fields):
         raise ColnectError(f"ligne de {len(row)} valeurs pour {len(fields)} champs : l'API a changé ?")
+    lookups = lookups or {}
     d = dict(zip(fields, row))
     out: dict = {}
     if (tirage := parse_print_run(d.get("Print run") or d.get("Known mintage") or d.get("Mintage"))):
         out["tirage"] = tirage
     printing = _clean(d.get("Printing"))
-    extras = [x for x in (_clean(d.get("Perforation")) and f"dentelure {_clean(d.get('Perforation'))}",
-                          _clean(d.get("Paper")) and f"papier {_clean(d.get('Paper')).lower()}") if x]
+    perf, paper, wmk = _clean(d.get("Perforation")), _clean(d.get("Paper")), _clean(d.get("Watermark"))
+    wmk = wmk and re.sub(r"\s*\[.*?\]", "", wmk)          # « Stephan's Crown [Up] » → sans orientation
+    extras = [x for x in (perf and f"dentelure {perf}", paper and f"papier {paper.lower()}",
+                          wmk and f"filigrane {wmk}") if x]
     if printing or extras:
-        out["printing"] = ", ".join([printing] * bool(printing) + extras)[:120]
-    for key in ("Designer", "Design", "Designers", "Engraver", "Artist"):
-        if (v := _clean(d.get(key))):
-            out["designer"] = v[:120]
-            break
+        out["printing"] = ", ".join([printing] * bool(printing) + extras)[:160]
+    if (designer := _names(d.get("Designers") or d.get("Designer"), lookups.get("designers"))):
+        out["designer"] = designer[:120]
+    if (printer := _names(d.get("Printers"), lookups.get("printers"))):
+        out["printer"] = printer[:120]
     if (codes := _clean(d.get("Catalog Codes"))):
         out["catalog_codes"] = codes[:160]
     if (issued := _clean(d.get("Issued on"))):
         out["issued_on"] = issued
     if (series := _clean(d.get("Series"))):
         out["series"] = series[:120]
-    fv, cur = _clean(d.get("FaceValue")), _clean(d.get("Currency"))
+    fv, cur = _clean(d.get("FaceValue")), _currency(_clean(d.get("Currency")))
     if fv and fv not in ("0", "0.00"):
-        out["face_value"] = f"{fv} {cur}".strip() if cur and not cur.isdigit() else fv
-    color = d.get("Colors")
-    if colors and str(color).isdigit() and int(color) in colors:
-        out["colors"] = colors[int(color)]
+        out["face_value"] = f"{fv} {cur}" if cur else fv
+    if (colors := _names(d.get("Colors"), lookups.get("colors"))):
+        out["colors"] = colors
+    if isinstance(d.get("Score"), (int, float)) and d["Score"] > 0:
+        out["score"] = float(d["Score"])          # popularité Colnect (gardée pour plus tard)
     return out
 
 
@@ -285,17 +312,30 @@ def probe(client: ColnectClient, store: ColnectStore, sample_id: int | None = No
     store.fields_file.write_text(json.dumps(fields, ensure_ascii=False), encoding="utf-8")
     countries = client.get(f"countries/cat/{CATEGORY}")
     info: dict = {"champs": fields, "pays": len(countries or []), "quota": dict(client.quota)}
+    lookups = fetch_lookups(client)
+    info["listes"] = {n: len(t) for n, t in lookups.items()}
     if sample_id:
         row = client.get(f"item/cat/{CATEGORY}/id/{sample_id}")
         if row:
-            info["exemple"] = dict(zip(fields, row))
-            info["exemple_jeu"] = to_overlay(fields, row)
+            info["exemple_jeu"] = to_overlay(fields, row, lookups)
     return info
 
 
-def fetch_colors(client: ColnectClient) -> dict[int, str]:
-    rows = client.get(f"colors/cat/{CATEGORY}") or []
-    return {int(r[0]): str(r[1]) for r in rows if isinstance(r, list) and len(r) >= 2 and str(r[0]).isdigit()}
+def fetch_lookup(client: ColnectClient, name: str) -> dict[int, str]:
+    """Liste « id, nom, … » (colors, designers, printers). Vide si l'API ne la propose pas."""
+    try:
+        rows = client.get(f"{name}/cat/{CATEGORY}") or []
+    except ColnectError as e:
+        log.warning("Colnect : liste %s indisponible (%s)", name, e)
+        return {}
+    if not isinstance(rows, list):
+        return {}
+    return {int(r[0]): str(r[1]).strip() for r in rows
+            if isinstance(r, list) and len(r) >= 2 and str(r[0]).isdigit() and str(r[1]).strip()}
+
+
+def fetch_lookups(client: ColnectClient | None) -> Lookups:
+    return {n: fetch_lookup(client, n) for n in LOOKUPS} if client is not None else {}
 
 
 def sync(client: ColnectClient, store: ColnectStore, ids: list[int], max_requests: int | None = None) -> int:
@@ -326,17 +366,12 @@ def build_overlay(client: ColnectClient | None, store: ColnectStore) -> dict:
     fields = store.fields()
     if not fields:
         raise ColnectError("Lance d'abord --phase probe")
-    colors: dict[int, str] = {}
-    if client is not None:
-        try:
-            colors = fetch_colors(client)
-        except ColnectError:
-            colors = {}
+    lookups = fetch_lookups(client)
     overlay: dict[str, dict] = {}
     for cid, row in store.done().items():
         if row:
             try:
-                o = to_overlay(fields, row, colors)
+                o = to_overlay(fields, row, lookups)
             except ColnectError:
                 continue
             if o:
@@ -358,4 +393,5 @@ def status(store: ColnectStore, stamps: list[dict]) -> dict:
         "avec_tirage": sum(1 for o in overlay.values() if "tirage" in o),
         "avec_impression": sum(1 for o in overlay.values() if "printing" in o),
         "avec_dessinateur": sum(1 for o in overlay.values() if "designer" in o),
+        "avec_references": sum(1 for o in overlay.values() if "catalog_codes" in o),
     }

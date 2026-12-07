@@ -6,10 +6,16 @@ import pytest
 
 from timbres_catalog import colnect
 
-FIELDS = ["Name", "Country", "Series", "Issued on", "Print run", "Currency", "FaceValue", "Paper",
-          "Description", "Printing", "Perforation", "Colors", "Catalog Codes", "FrontPicture"]
-ROW = ["Mythical Bird Turul", "Hungary", "Turul", "1900-01-01", "12 500 000", "Fillér", "5", "Watermarked",
-       "", "Typography", "11½x12", 3, "Mi:HU 54, Sg:HU 135", 992912]
+# Réponse réelle de l'API (field_titles + item 248750, décembre 2026).
+FIELDS = ["Name", "Country", "Series", "Catalog Codes", "Issued on", "Expiry date", "Print run", "Variant",
+          "FrontPicture", "Score", "Accuracy", "Currency", "FaceValue", "BackPicture", "Format", "Emission",
+          "Perforation", "Printing", "Gum", "Paper", "Watermark", "Width", "Height", "Overprint Variant", "Colors",
+          "Designers", "Printers", "Issuers", "Tags", "Description"]
+ROW = ["Magyar Kir Posta, wmk. 3, perf. 11½x12", "Hungary", "Postage Due : 1903 Magyar Kir. Posta design",
+       "Mi:HU P1A, Sn:HU J1, Yt:HU T1, Sg:HU D83", "1903-11-01", "1927-03-31", "12 500 000", 248750, 21025011,
+       59.24, "High", "fi - Hungarian fillér", 1, 21091013, "Stamp", "Postage Due", "comb 11½ x 12", "Typography",
+       "", "", "Stephan's Crown in Circle Type 2 [Up]", 25, 21, "", "9,65", 4903, 930, "", 3105, ""]
+LOOKUPS = {"colors": {9: "Green", 65: "Black"}, "designers": {4903: "Ferenc Helbing"}, "printers": {930: "State Printing Office"}}
 
 
 class FakeResponse:
@@ -72,11 +78,21 @@ def test_quota_stops_before_limit(tmp_path):
 
 
 def test_to_overlay():
-    o = colnect.to_overlay(FIELDS, ROW, {3: "Green"})
-    assert o["tirage"] == 12_500_000
-    assert o["printing"] == "Typography, dentelure 11½x12, papier watermarked"
-    assert o["catalog_codes"] == "Mi:HU 54, Sg:HU 135"
-    assert o["face_value"] == "5 Fillér" and o["colors"] == "Green" and o["issued_on"] == "1900-01-01"
+    o = colnect.to_overlay(FIELDS, ROW, LOOKUPS)
+    assert o == {
+        "tirage": 12_500_000,
+        "printing": "Typography, dentelure comb 11½ x 12, filigrane Stephan's Crown in Circle Type 2",
+        "designer": "Ferenc Helbing",
+        "printer": "State Printing Office",
+        "catalog_codes": "Mi:HU P1A, Sn:HU J1, Yt:HU T1, Sg:HU D83",
+        "issued_on": "1903-11-01",
+        "series": "Postage Due : 1903 Magyar Kir. Posta design",
+        "face_value": "1 Hungarian fillér",
+        "colors": "Green, Black",
+        "score": 59.24,
+    }
+    sans_listes = colnect.to_overlay(FIELDS, ROW)
+    assert "designer" not in sans_listes and "colors" not in sans_listes   # jamais un numéro brut
     with pytest.raises(colnect.ColnectError):
         colnect.to_overlay(FIELDS, ROW[:-1])
 
@@ -94,13 +110,16 @@ def test_wanted_ids_and_resumable_sync(tmp_path):
         {"catalog_ref": None, "commons_title": "File:Other.jpg", "cote_eur": 99},
     ]
     assert colnect.wanted_ids(stamps) == [9, 7]
-    routes = {"field_titles/cat/stamps": FIELDS, "item/cat/stamps/id/9": ROW, "colors/cat/stamps": [[3, "Green", 10]]}
+    routes = {"field_titles/cat/stamps": FIELDS, "item/cat/stamps/id/9": ROW, "colors/cat/stamps": [[9, "Green", 10]],
+              "designers/cat/stamps": [[4903, "Ferenc Helbing", 12]]}
     c, s = client(tmp_path, routes)
     store = colnect.ColnectStore(tmp_path / "colnect")
     assert colnect.sync(c, store, [9, 7], max_requests=1) == 1     # 9 seulement
     assert colnect.sync(c, store, [9, 7]) == 1                      # reprend : 7 (introuvable)
     overlay = colnect.build_overlay(c, store)
-    assert overlay == {"9": colnect.to_overlay(FIELDS, ROW, {3: "Green"})}
+    lookups = {"colors": {9: "Green"}, "designers": {4903: "Ferenc Helbing"}, "printers": {}}
+    assert overlay == {"9": colnect.to_overlay(FIELDS, ROW, lookups)}
+    assert overlay["9"]["designer"] == "Ferenc Helbing" and "printer" not in overlay["9"]
     st = colnect.status(store, stamps)
     assert st["lus"] == 2 and st["introuvables"] == 1 and st["avec_tirage"] == 1
 
