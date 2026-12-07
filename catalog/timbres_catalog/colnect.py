@@ -27,7 +27,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import requests
+import httpx
 
 from .config import USER_AGENT
 
@@ -77,13 +77,13 @@ class ColnectClient:
     """Client CAPI : signature, cache disque, espacement, respect du quota annoncé."""
 
     def __init__(self, creds: Credentials, cache_dir: Path, lang: str = "en", min_interval: float = 1.0,
-                 reserve: int = 5, session: requests.Session | None = None, sleep=time.sleep, clock=time.time):
+                 reserve: int = 5, session: httpx.Client | None = None, sleep=time.sleep, clock=time.time):
         self.creds, self.lang = creds, lang
         self.cache_dir = cache_dir
         cache_dir.mkdir(parents=True, exist_ok=True)
         self.min_interval, self.reserve = min_interval, reserve
-        self.session = session or requests.Session()
-        self.session.headers["User-Agent"] = USER_AGENT
+        # Colnect exige HTTP/2 (réponse 426 en HTTP/1.1) : httpx[http2] plutôt que requests.
+        self.session = session or httpx.Client(http2=True, headers={"User-Agent": USER_AGENT}, timeout=60)
         self.sleep, self.clock = sleep, clock
         self._last = 0.0
         self.requests_made = 0
@@ -113,7 +113,7 @@ class ColnectClient:
             self.requests_made += 1
             try:
                 r = self.session.get(API + path, headers=headers, timeout=60)
-            except requests.RequestException:
+            except httpx.HTTPError:
                 self.sleep(15 * (attempt + 1))
                 continue
             for k in ("limit", "remaining", "reset"):
@@ -128,6 +128,8 @@ class ColnectClient:
             if r.status_code in (500, 502, 503, 504):
                 self.sleep(30 * 2**attempt)
                 continue
+            if r.status_code == 426:
+                raise ColnectError("Colnect exige HTTP/2 : installe les dépendances (py -m pip install -e .)")
             if r.status_code == 404 or text.startswith(("404 Not Found", "Visit colnect.com", "<!DOCTYPE")):
                 data = None
             else:
