@@ -141,25 +141,47 @@ def test_image_url_matches_colnect():
     assert colnect.image_url(5, "A", "b") == "https://i.colnect.net/b/0/005/A.jpg"
 
 
+def _item(face):
+    row = list(ROW)
+    row[FIELDS.index("FaceValue")] = face
+    return row
+
+
 def test_find_edited_images(tmp_path, monkeypatch):
     monkeypatch.setattr(colnect, "EDITED_SEARCH", {
-        "monaco-1955-jules-verne": ("Monaco", 1955, ["verne"], "8"),
-        "chine-1980-singe": ("China", 1980, ["monkey"], "8"),
+        "oceanie-1913-tahitienne": ("French Oceania", 1913, ["tahitian"], 10),
+        "japon-1948-mikaeri-bijin": ("Japan", 1948, ["beauty"], None),
+        "chine-1980-singe": ("China", 1980, ["monkey"], 8),
+        "monaco-1955-jules-verne": ("Monaco", 1955, ["verne", "nautilus"], 8),
     })
     routes = {
-        "countries/cat/stamps": [[154, "Monaco", 12000], [45, "China, People's Republic", 9000]],
-        "list/cat/stamps/country/154/year/1955": [
-            [900, 1, 2, 0, 0, "Jules Verne, 8 F (sans photo)", "", "Jules Verne"],
-            [901, 1, 2, 31337, 0, "Nautilus", "Mi:MC 512", "Jules Verne - 20000 Leagues 8 F"],
-            [902, 1, 2, 31338, 0, "", "", "Prince Rainier III"],
+        "field_titles/cat/stamps": FIELDS,
+        "countries/cat/stamps": [[154, "Monaco", 12000], [44, "China", 300], [45, "China, People's Republic", 9000],
+                                 [70, "French Oceania", 400], [99, "Japan", 9000]],
+        # Série Tahitienne : seule la 3e fiche vaut 10 c ; la 1re n'a pas de photo.
+        "list/cat/stamps/country/70/year/1913": [
+            [234290, 1, 2, 0, 0, "", "Yt:FR-OC 25", "Tahitian - Type Lemasson"],
+            [234292, 1, 2, 11, 0, "", "Yt:FR-OC 21", "Tahitian - Type Lemasson"],
+            [234294, 1, 2, 13, 0, "", "Yt:FR-OC 25", "Tahitian - Type Lemasson"],
         ],
-        "list/cat/stamps/country/45/year/1980": [],
+        "item/cat/stamps/id/234292": _item(1),
+        "item/cat/stamps/id/234294": _item(10),
+        # Le bloc-feuillet est écarté, le timbre seul retenu.
+        "list/cat/stamps/country/99/year/1948": [
+            [141399, 1, 2, 7, 0, "", "Mi:JP BL27,Yt:JP BF20,Sg:JP MS515", "Beauty Looking Back"],
+            [141400, 1, 2, 8, 0, "", "Mi:JP 428A,Sn:JP 422", "\"Beauty Looking Back\" by Moronobu"],
+        ],
+        "list/cat/stamps/country/45/year/1980": [[555, 1, 2, 9, 0, "", "Mi:CN 1584", "Year of the Monkey"]],
+        "item/cat/stamps/id/555": _item(8),
+        "list/cat/stamps/country/154/year/1955": [[901, 1, 2, 5, 0, "", "Mi:MC 512", "Nautilus"]],
+        "item/cat/stamps/id/901": _item(15),
     }
     c, _ = client(tmp_path, routes)
     store = colnect.ColnectStore(tmp_path / "colnect")
     rep = colnect.find_edited_images(c, store)
-    assert rep["trouvees"] == 1 and rep["candidats"]["chine-1980-singe"] == ["aucun candidat sur 0 timbres"]
     saved = json.loads((tmp_path / "colnect" / "edited-images.json").read_text(encoding="utf-8"))
-    v = saved["monaco-1955-jules-verne"]
-    assert v["colnect_id"] == 901 and v["url"] == "https://i.colnect.net/f/31/337/Jules_Verne_-_20000_Leagues_8_F.jpg"
-    assert v["source"] == "https://colnect.com/en/stamps/stamp/901-Jules_Verne_-_20000_Leagues_8_F"
+    assert {k: v["colnect_id"] for k, v in saved.items()} == {
+        "oceanie-1913-tahitienne": 234294, "japon-1948-mikaeri-bijin": 141400, "chine-1980-singe": 555}
+    assert rep["candidats"]["monaco-1955-jules-verne"][-1].startswith("✘ non retenu (aucune valeur 8")
+    assert saved["chine-1980-singe"]["url"] == "https://i.colnect.net/f/0/009/Year_of_the_Monkey.jpg"
+    assert saved["chine-1980-singe"]["source"] == "https://colnect.com/en/stamps/stamp/555-Year_of_the_Monkey"
