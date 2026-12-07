@@ -413,15 +413,16 @@ EDITED_SEARCH: dict[str, tuple[str, int, list[str], float | None]] = {
     "oceanie-1913-tahitienne": ("French Oceania", 1913, ["tahitian"], 10),
     "monaco-1939-stade-louis-ii": ("Monaco", 1939, ["stadium"], 10),
     "monaco-1950-avenement-rainier": ("Monaco", 1950, ["rainier"], 15),
-    "monaco-1955-jules-verne": ("Monaco", 1955, ["verne", "leagues", "nautilus", "submarine"], 8),
+    "monaco-1955-jules-verne": ("Monaco", 1955, ["verne", "under the sea", "leagues", "nemo", "nautilus", "submarine"], 8),
     "monaco-1960-musee-oceanographique": ("Monaco", 1960, ["museum"], 0.25),
-    "monaco-1969-concours-bouquets": ("Monaco", 1969, ["bouquet", "flower", "floral"], 0.40),
+    "monaco-1969-concours-bouquets": ("Monaco", 1969, ["bouquet", "arrangement", "floral", "flower"], 0.40),
     "monaco-1983-princesse-grace": ("Monaco", 1983, ["grace"], 10),
     "france-1924-jeux-olympiques-paris": ("France", 1924, ["olympic"], 25),
-    "japon-1948-mikaeri-bijin": ("Japan", 1948, ["beauty"], 5),
+    "japon-1948-mikaeri-bijin": ("Japan", 1948, ["beauty looking back", "beauty"], 5),
     "france-1961-braque-messagers": ("France", 1961, ["braque"], None),
     "france-1961-matisse-nu-bleu": ("France", 1961, ["matisse"], None),
-    "chine-1980-singe": ("China", 1980, ["monkey"], 8),
+    # « Monkey King » (Sun Wukong) n'est pas le timbre de l'année du Singe : mots-clés précis seulement.
+    "chine-1980-singe": ("China", 1980, ["year of the monkey", "golden monkey", "gengshen"], 8),
 }
 # Essayés dans l'ordre : « China » seul désigne chez Colnect la Chine d'avant 1949.
 COUNTRY_ALIASES = {
@@ -466,20 +467,32 @@ def country_ids(client: ColnectClient) -> dict[str, int]:
     return out
 
 
+# Colonnes de l'action `list` (vérifié sur l'API) :
+# [id, série, émetteur, photo recto, photo verso, codes catalogue, description, nom]
+L_ID, L_FRONT, L_CODES, L_DESC, L_NAME = 0, 3, 5, 6, 7
+
+
+def _is_sheet(codes: str) -> bool:
+    """Un des codes désigne un bloc, feuillet ou carnet (« Mi:MC BL22 », « Mi:JP 428A KB »)."""
+    return any(SHEET.search(c.split(" ", 1)[-1]) for c in codes.split(",") if ":" in c)
+
+
 def _candidates(rows: list, terms: list[str]) -> list[list]:
-    """Lignes `list` avec photo, mots-clés présents, hors blocs ; l'émission principale (id le plus bas) d'abord."""
-    out = []
+    """Lignes `list` avec photo, hors blocs, qui contiennent un des mots-clés.
+
+    Les mots-clés sont classés : un candidat qui contient le 1er passe avant un candidat qui ne
+    contient que le 2e ; à égalité, l'émission principale (id le plus bas) d'abord."""
+    ranked = []
     for r in rows:
-        if not (isinstance(r, list) and len(r) >= 8 and r[3]):
+        if not (isinstance(r, list) and len(r) > L_NAME and r[L_FRONT]):
             continue
-        text = _norm(f"{r[5]} {r[7]}")
-        if terms and not any(_norm(t) in text for t in terms):
+        if _is_sheet(str(r[L_CODES] or "")):
             continue
-        codes = str(r[6] or "")
-        if codes and all(SHEET.search(c.split(" ", 1)[-1]) for c in codes.split(",") if ":" in c):
-            continue                               # tous les codes désignent un bloc / feuillet
-        out.append(r)
-    return sorted(out, key=lambda r: int(r[0]))
+        text = _norm(f"{r[L_NAME]} {r[L_DESC]}")
+        rank = next((i for i, t in enumerate(terms) if _norm(t) in text), None) if terms else 0
+        if rank is not None:
+            ranked.append((rank, int(r[L_ID]), r))
+    return [r for _, _, r in sorted(ranked, key=lambda x: x[:2])]
 
 
 def _face(row: list, fields: list[str]) -> float | None:
@@ -487,6 +500,18 @@ def _face(row: list, fields: list[str]) -> float | None:
         return float(dict(zip(fields, row)).get("FaceValue"))
     except (TypeError, ValueError):
         return None
+
+
+def _same_face(value: float | None, face: float) -> bool:
+    """Même valeur, ou même valeur exprimée dans l'unité voisine (25 c = 0,25 F)."""
+    if value is None:
+        return False
+    return any(abs(value * k - face) < 1e-6 for k in (1, 100, 0.01))
+
+
+def _line(r: list, mark: str, value: float | None = None) -> str:
+    v = f" · valeur {value:g}" if value is not None else ""
+    return f"{mark} {r[L_ID]} · {r[L_NAME]} · {str(r[L_CODES] or '')[:45]}{v}"[:140]
 
 
 def find_edited_images(client: ColnectClient, store: ColnectStore, max_checks: int = 12) -> dict:
@@ -502,23 +527,28 @@ def find_edited_images(client: ColnectClient, store: ColnectStore, max_checks: i
             continue
         rows = client.get(f"list/cat/{CATEGORY}/country/{cid}/year/{year}") or []
         cands = _candidates(rows, terms)
-        chosen, note = (cands[0] if cands else None), ""
-        if face is not None and cands:
-            chosen, note = None, f" (aucune valeur {face:g} parmi {min(len(cands), max_checks)} vérifiés)"
-            for r in cands[:max_checks]:
-                item = client.get(f"item/cat/{CATEGORY}/id/{int(r[0])}")
-                if item and len(item) == len(fields) and _face(item, fields) is not None \
-                        and abs(_face(item, fields) - face) < 1e-6:
-                    chosen, note = r, ""
-                    break
         if not cands:
-            report[slug] = [f"aucun candidat sur {len(rows)} timbres"]
+            titles = sorted({str(r[L_NAME]) for r in rows if isinstance(r, list) and len(r) > L_NAME})
+            report[slug] = [f"aucun candidat sur {len(rows)} timbres ; noms : " + " | ".join(titles)[:600]]
             continue
-        report[slug] = [("✔ " if r is chosen else "  ") + f"{r[0]} · {r[7]} · {r[6]}"[:110] for r in cands[:4]]
+        chosen, lines = None, []
+        if face is None:
+            chosen = cands[0]
+            lines = [_line(r, "✔" if r is chosen else " ") for r in cands[:4]]
+        else:
+            for r in cands[:max_checks]:
+                item = client.get(f"item/cat/{CATEGORY}/id/{int(r[L_ID])}")
+                value = _face(item, fields) if item and len(item) == len(fields) else None
+                ok = chosen is None and _same_face(value, face)
+                if ok:
+                    chosen = r
+                lines.append(_line(r, "✔" if ok else " ", value))
+            if chosen is None:
+                lines.append(f"✘ non retenu : aucune valeur {face:g} parmi {min(len(cands), max_checks)} vérifiés")
+        report[slug] = lines
         if chosen is None:
-            report[slug].append("✘ non retenu" + note)
             continue
-        item_id, pic, name = int(chosen[0]), int(chosen[3]), str(chosen[7])
+        item_id, pic, name = int(chosen[L_ID]), int(chosen[L_FRONT]), str(chosen[L_NAME])
         found[slug] = {
             "url": image_url(pic, name, "f"),
             "url_large": image_url(pic, name, "b"),

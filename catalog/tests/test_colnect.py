@@ -160,20 +160,22 @@ def test_find_edited_images(tmp_path, monkeypatch):
                                  [70, "French Oceania", 400], [99, "Japan", 9000]],
         # Série Tahitienne : seule la 3e fiche vaut 10 c ; la 1re n'a pas de photo.
         "list/cat/stamps/country/70/year/1913": [
-            [234290, 1, 2, 0, 0, "", "Yt:FR-OC 25", "Tahitian - Type Lemasson"],
-            [234292, 1, 2, 11, 0, "", "Yt:FR-OC 21", "Tahitian - Type Lemasson"],
-            [234294, 1, 2, 13, 0, "", "Yt:FR-OC 25", "Tahitian - Type Lemasson"],
+            [234290, 1, 2, 0, 0, "Yt:FR-OC 25", "", "Tahitian - Type Lemasson"],
+            [234292, 1, 2, 11, 0, "Yt:FR-OC 21", "", "Tahitian - Type Lemasson"],
+            [234294, 1, 2, 13, 0, "Yt:FR-OC 25", "", "Tahitian - Type Lemasson"],
         ],
         "item/cat/stamps/id/234292": _item(1),
-        "item/cat/stamps/id/234294": _item(10),
+        "item/cat/stamps/id/234294": _item(0.10),     # 10 c exprimés en francs
         # Le bloc-feuillet est écarté, le timbre seul retenu.
         "list/cat/stamps/country/99/year/1948": [
-            [141399, 1, 2, 7, 0, "", "Mi:JP BL27,Yt:JP BF20,Sg:JP MS515", "Beauty Looking Back"],
-            [141400, 1, 2, 8, 0, "", "Mi:JP 428A,Sn:JP 422", "\"Beauty Looking Back\" by Moronobu"],
+            [141399, 1, 2, 7, 0, "Mi:JP BL27,Sn:JP 423,Yt:JP BF20,Sg:JP MS515", "Exhibitions", "Beauty Looking Back"],
+            [141400, 1, 2, 8, 0, "Mi:JP 428A,Sn:JP 422", "Printed in sheets", "\"Beauty Looking Back\" by Moronobu"],
+            [224425, 1, 2, 9, 0, "Mi:JP 428A KB,Sn:JP 422a", "Footnoted", "\"Beauty Looking Back\" by Moronobu"],
         ],
-        "list/cat/stamps/country/45/year/1980": [[555, 1, 2, 9, 0, "", "Mi:CN 1584", "Year of the Monkey"]],
+        "list/cat/stamps/country/45/year/1980": [[554, 1, 2, 3, 0, "Mi:CN 1600", "", "Monkey King"],
+                                                 [555, 1, 2, 9, 0, "Mi:CN 1584", "", "Year of the Monkey"]],
         "item/cat/stamps/id/555": _item(8),
-        "list/cat/stamps/country/154/year/1955": [[901, 1, 2, 5, 0, "", "Mi:MC 512", "Nautilus"]],
+        "list/cat/stamps/country/154/year/1955": [[901, 1, 2, 5, 0, "Mi:MC 512", "", "Nautilus"]],
         "item/cat/stamps/id/901": _item(15),
     }
     c, _ = client(tmp_path, routes)
@@ -182,6 +184,7 @@ def test_find_edited_images(tmp_path, monkeypatch):
     saved = json.loads((tmp_path / "colnect" / "edited-images.json").read_text(encoding="utf-8"))
     assert {k: v["colnect_id"] for k, v in saved.items()} == {
         "oceanie-1913-tahitienne": 234294, "japon-1948-mikaeri-bijin": 141400, "chine-1980-singe": 555}
-    assert rep["candidats"]["monaco-1955-jules-verne"][-1].startswith("✘ non retenu (aucune valeur 8")
+    assert rep["candidats"]["monaco-1955-jules-verne"][-1].startswith("✘ non retenu : aucune valeur 8")
+    assert rep["candidats"]["oceanie-1913-tahitienne"][1].startswith("✔ 234294 · Tahitian - Type Lemasson · Yt:FR-OC 25 · valeur 0.1")
     assert saved["chine-1980-singe"]["url"] == "https://i.colnect.net/f/0/009/Year_of_the_Monkey.jpg"
     assert saved["chine-1980-singe"]["source"] == "https://colnect.com/en/stamps/stamp/555-Year_of_the_Monkey"
