@@ -95,7 +95,7 @@ export const monacoStamps: StampSeed[] = [
     printing: 'Taille-douce',
     tirage: 250_000,
     coteEur: 8,
-    faceValue: '8 F',
+    faceValue: '25 F',
     color: '#24577d',
     history:
       "En 1955, Monaco commémore le cinquantenaire de la mort de Jules Verne, disparu à Amiens en 1905, par une série illustrant ses romans les plus célèbres : « Le Tour du monde en quatre-vingts jours », « De la Terre à la Lune » ou « Vingt mille lieues sous les mers ». Ce dernier titre résonne particulièrement à Monaco, Principauté tournée vers la mer et l'océanographie depuis Albert Ier. Le Nautilus du capitaine Nemo y apparaît dans les profondeurs, entouré de plongeurs et d'animaux marins. Cette série marque l'essor des émissions thématiques monégasques, conçues autant pour l'usage postal que pour séduire les collectionneurs du monde entier, une politique qui fera de Monaco une référence philatélique.",

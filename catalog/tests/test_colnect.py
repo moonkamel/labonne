@@ -153,7 +153,9 @@ def test_find_edited_images(tmp_path, monkeypatch):
         "japon-1948-mikaeri-bijin": ("Japan", 1948, ["beauty"], None),
         "chine-1980-singe": ("China", 1980, ["monkey"], 8),
         "monaco-1955-jules-verne": ("Monaco", 1955, ["verne", "nautilus"], 8),
+        "monaco-1969-concours-bouquets": ("Monaco", (1968, 1969), ["bouquet"], 0.40),
     })
+    monkeypatch.setattr(colnect, "EDITED_PINS", {"marianne-cocteau-1961": 27275})
     routes = {
         "field_titles/cat/stamps": FIELDS,
         "countries/cat/stamps": [[154, "Monaco", 12000], [44, "China", 300], [45, "China, People's Republic", 9000],
@@ -169,7 +171,7 @@ def test_find_edited_images(tmp_path, monkeypatch):
         # Le bloc-feuillet est écarté, le timbre seul retenu.
         "list/cat/stamps/country/99/year/1948": [
             [141399, 1, 2, 7, 0, "Mi:JP BL27,Sn:JP 423,Yt:JP BF20,Sg:JP MS515", "Exhibitions", "Beauty Looking Back"],
-            [141400, 1, 2, 8, 0, "Mi:JP 428A,Sn:JP 422", "Printed in sheets", "\"Beauty Looking Back\" by Moronobu"],
+            [141400, 1, 2, 8, 0, "Mi:JP 428A,Sn:JP 422,Sak:JP C123", "Printed in sheets", "\"Beauty Looking Back\" by Moronobu"],
             [224425, 1, 2, 9, 0, "Mi:JP 428A KB,Sn:JP 422a", "Footnoted", "\"Beauty Looking Back\" by Moronobu"],
         ],
         "list/cat/stamps/country/45/year/1980": [[554, 1, 2, 3, 0, "Mi:CN 1600", "", "Monkey King"],
@@ -177,13 +179,21 @@ def test_find_edited_images(tmp_path, monkeypatch):
         "item/cat/stamps/id/555": _item(8),
         "list/cat/stamps/country/154/year/1955": [[901, 1, 2, 5, 0, "Mi:MC 512", "", "Nautilus"]],
         "item/cat/stamps/id/901": _item(15),
+        # Bouquets : émis en novembre de l'année précédente.
+        "list/cat/stamps/country/154/year/1968": [[777, 1, 2, 6, 0, "Mi:MC 900", "", "International Bouquet Competition"]],
+        "list/cat/stamps/country/154/year/1969": [[778, 1, 2, 4, 0, "Mi:MC 950", "", "Faust"]],
+        "item/cat/stamps/id/777": _item(0.40),
+        # Fiche choisie à la main : nom et photo lus sur la fiche item.
+        "item/cat/stamps/id/27275": [{"Name": "Marianne: Jean Cocteau", "FrontPicture": 1234567}.get(f, "") for f in FIELDS],
     }
     c, _ = client(tmp_path, routes)
     store = colnect.ColnectStore(tmp_path / "colnect")
     rep = colnect.find_edited_images(c, store)
     saved = json.loads((tmp_path / "colnect" / "edited-images.json").read_text(encoding="utf-8"))
     assert {k: v["colnect_id"] for k, v in saved.items()} == {
-        "oceanie-1913-tahitienne": 234294, "japon-1948-mikaeri-bijin": 141400, "chine-1980-singe": 555}
+        "marianne-cocteau-1961": 27275, "oceanie-1913-tahitienne": 234294, "japon-1948-mikaeri-bijin": 141400,
+        "chine-1980-singe": 555, "monaco-1969-concours-bouquets": 777}
+    assert saved["marianne-cocteau-1961"]["url"] == "https://i.colnect.net/f/1234/567/Marianne_Jean_Cocteau.jpg"
     assert rep["candidats"]["monaco-1955-jules-verne"][-1].startswith("✘ non retenu : aucune valeur 8")
     assert rep["candidats"]["oceanie-1913-tahitienne"][1].startswith("✔ 234294 · Tahitian - Type Lemasson · Yt:FR-OC 25 · valeur 0.1")
     assert saved["chine-1980-singe"]["url"] == "https://i.colnect.net/f/0/009/Year_of_the_Monkey.jpg"
