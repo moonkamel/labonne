@@ -395,3 +395,105 @@ def status(store: ColnectStore, stamps: list[dict]) -> dict:
         "avec_dessinateur": sum(1 for o in overlay.values() if "designer" in o),
         "avec_references": sum(1 for o in overlay.values() if "catalog_codes" in o),
     }
+
+
+# --------------------------------------------------------------------------- photos des timbres édités
+#
+# 14 des 70 timbres édités n'ont pas de photo libre sur Commons. Colnect en a une : on la cherche
+# par pays + année (`list` renvoie [id, série, émetteur, photo recto, photo verso, description,
+# codes catalogue, nom]) et des mots-clés. Les images restent hébergées par Colnect (i.colnect.net).
+
+IMAGE_HOST = "https://i.colnect.net"
+
+# slug → (pays Colnect, année, mots-clés : tous requis, valeur faciale attendue dans le nom/description ou None)
+EDITED_SEARCH: dict[str, tuple[str, int, list[str], str | None]] = {
+    "marianne-cocteau-1961": ("France", 1961, ["marianne"], "0.25"),
+    "reunion-1852-15c": ("Reunion", 1852, [], "15"),
+    "oceanie-1913-tahitienne": ("French Oceania", 1913, [], "10"),
+    "monaco-1939-stade-louis-ii": ("Monaco", 1939, ["stadium"], "10"),
+    "monaco-1950-avenement-rainier": ("Monaco", 1950, ["rainier"], "15"),
+    "monaco-1955-jules-verne": ("Monaco", 1955, ["verne"], "8"),
+    "monaco-1960-musee-oceanographique": ("Monaco", 1960, ["museum"], "0.25"),
+    "monaco-1969-concours-bouquets": ("Monaco", 1969, ["bouquet"], "0.40"),
+    "monaco-1983-princesse-grace": ("Monaco", 1983, ["grace"], "10"),
+    "france-1924-jeux-olympiques-paris": ("France", 1924, ["olympic"], "25"),
+    "japon-1948-mikaeri-bijin": ("Japan", 1948, ["beauty"], "5"),
+    "france-1961-braque-messagers": ("France", 1961, ["braque"], None),
+    "france-1961-matisse-nu-bleu": ("France", 1961, ["matisse"], None),
+    "chine-1980-singe": ("China", 1980, ["monkey"], "8"),
+}
+COUNTRY_ALIASES = {"French Oceania": ["French Polynesia", "Oceania"], "Reunion": ["Réunion", "Reunion Island"],
+                   "China": ["China, People's Republic", "People's Republic of China", "China (PRC)"]}
+
+
+def urlize(name: str) -> str:
+    """Nom → segment d'URL d'image Colnect (règle d'OpenNumismat/Tellico)."""
+    name = re.sub(r"&[^;]+;", "_", name)
+    name = re.sub(r"[.\"><\\:/?#\[\]@!$&'()*+,;=]", "", name)
+    name = re.sub(r"[^\x00-\x7F]", "", name)
+    return re.sub(r"[\s_]+", "_", name).strip("_")
+
+
+def image_url(picture_id: int, name: str, size: str = "f") -> str:
+    """size : t (125 px), f (300 px), b (1024 px)."""
+    return f"{IMAGE_HOST}/{size}/{picture_id // 1000}/{picture_id % 1000:03d}/{urlize(name)}.jpg"
+
+
+def item_page(item_id: int, name: str) -> str:
+    return f"https://colnect.com/en/stamps/stamp/{item_id}-{urlize(name)}"
+
+
+def _norm(s: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
+
+
+def country_ids(client: ColnectClient) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for row in client.get(f"countries/cat/{CATEGORY}") or []:
+        if isinstance(row, list):
+            cid = next((v for v in row if isinstance(v, int) or (isinstance(v, str) and v.isdigit())), None)
+            name = next((v for v in row if isinstance(v, str) and not v.isdigit()), None)
+            if cid is not None and name:
+                out[_norm(name)] = int(cid)
+    return out
+
+
+def _score(row: list, terms: list[str], face: str | None) -> int:
+    text = _norm(" ".join(str(v) for v in row[5:] if v))
+    if any(_norm(t) not in text for t in terms):
+        return 0
+    score = 1 + len(terms)
+    if face and re.search(rf"(?<![\d.,]){re.escape(face)}(?![\d])", text.replace(",", ".")):
+        score += 2
+    if not row[3]:
+        score = 0                                 # pas de photo
+    return score
+
+
+def find_edited_images(client: ColnectClient, store: ColnectStore) -> dict:
+    countries = country_ids(client)
+    found: dict[str, dict] = {}
+    report: dict[str, list] = {}
+    for slug, (country, year, terms, face) in EDITED_SEARCH.items():
+        cid = next((countries[_norm(n)] for n in [country, *COUNTRY_ALIASES.get(country, [])] if _norm(n) in countries), None)
+        if cid is None:
+            report[slug] = [f"pays introuvable : {country}"]
+            continue
+        rows = [r for r in client.get(f"list/cat/{CATEGORY}/country/{cid}/year/{year}") or [] if isinstance(r, list) and len(r) >= 8]
+        ranked = sorted(((s, r) for r in rows if (s := _score(r, terms, face))), key=lambda x: (-x[0], int(x[1][0])))
+        report[slug] = [f"{r[0]} · {r[7]} · {r[5]}"[:110] for _, r in ranked[:3]] or [f"aucun candidat sur {len(rows)} timbres"]
+        if ranked:
+            _, r = ranked[0]
+            item_id, pic, name = int(r[0]), int(r[3]), str(r[7])
+            found[slug] = {
+                "url": image_url(pic, name, "f"),
+                "url_large": image_url(pic, name, "b"),
+                "author": "Colnect",
+                "license": "© Colnect, affichée via l'API CAPI",
+                "source": item_page(item_id, name),
+                "colnect_id": item_id,
+                "name": name,
+            }
+    (store.root / "edited-images.json").write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"trouvees": len(found), "sur": len(EDITED_SEARCH), "candidats": report}

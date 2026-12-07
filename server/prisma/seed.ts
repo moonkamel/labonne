@@ -18,9 +18,18 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const IMAGES_DIR = join(here, '..', 'public', 'stamps');
 
 interface ImageCredit { file?: string; url?: string; author: string; license: string; source: string }
-function loadCredits(): Record<string, ImageCredit> {
+/** Photos Colnect des timbres édités sans photo libre (`python -m timbres_catalog colnect --phase images`). */
+export const COLNECT_EDITED_IMAGES =
+  process.env.COLNECT_EDITED_IMAGES ?? join(here, '..', '..', 'catalog', 'data', 'colnect', 'edited-images.json');
+
+export function loadCredits(): Record<string, ImageCredit> {
   const f = join(here, 'data', 'images.json');
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
+  const commons: Record<string, ImageCredit> = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {};
+  // Commons d'abord (licence libre) ; Colnect seulement pour les timbres qui n'ont rien d'autre.
+  const colnect: Record<string, ImageCredit> = existsSync(COLNECT_EDITED_IMAGES)
+    ? JSON.parse(readFileSync(COLNECT_EDITED_IMAGES, 'utf8'))
+    : {};
+  return { ...colnect, ...commons };
 }
 
 const EDITED_ALBUM_REGIONS: Record<string, string> = {

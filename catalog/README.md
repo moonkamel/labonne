@@ -76,6 +76,11 @@ date d'émission, valeur faciale**. (L'API Colnect ne donne pas de cote : la cot
 - Sortie : `data/colnect/overlay.json` (id Colnect → champs), lue par le seed (chemin modifiable : `CATALOG_COLNECT`).
   Elle complète les fiches sans écraser ce que Commons fournit déjà, et la source devient « …, d'après Colnect ».
 - La clé n'est écrite nulle part (ni cache, ni journaux, ni fichiers produits).
+- **Photos des timbres édités** : `py -m timbres_catalog colnect --phase images` cherche sur Colnect (pays + année +
+  mots-clés, `EDITED_SEARCH` dans `colnect.py`) une photo pour les 14 timbres édités sans photo libre, et affiche les
+  3 meilleurs candidats de chacun. Résultat : `data/colnect/edited-images.json`, utilisé par le seed uniquement pour
+  ces timbres (les photos Commons restent prioritaires). Les images restent hébergées par Colnect (`i.colnect.net`),
+  créditées « © Colnect » avec un lien vers la fiche. À n'utiliser que si les conditions de ta clé CAPI l'autorisent.
 
 ## Étapes (petit catalogue)
 

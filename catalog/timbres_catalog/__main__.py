@@ -25,7 +25,7 @@ SERVER_JSON = ROOT.parent / "server" / "prisma" / "data" / "catalog.json"
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="timbres-catalog", description="Catalogue de timbres depuis Wikimedia Commons")
     ap.add_argument("step", choices=["harvest", "enrich", "export", "all", "mass", "colnect"])
-    ap.add_argument("--phase", default="all", choices=["all", "discover", "list", "enrich", "export", "status", "probe", "sync", "overlay"],
+    ap.add_argument("--phase", default="all", choices=["all", "discover", "list", "enrich", "export", "status", "probe", "sync", "overlay", "images"],
                     help="collecte massive ou Colnect : étape")
     ap.add_argument("--target", type=int, default=100_000, help="collecte massive : nombre de timbres visé")
     ap.add_argument("--interval", type=float, default=1.0, help="collecte massive : secondes entre deux requêtes")
@@ -117,6 +117,8 @@ def run_colnect(args) -> None:
         client = colnect.ColnectClient(creds, args.data / "colnect" / "cache", min_interval=args.interval)
         if args.phase == "probe":
             print(json.dumps(colnect.probe(client, store, args.sample_id), ensure_ascii=False, indent=1))
+        if args.phase == "images":
+            print(json.dumps(colnect.find_edited_images(client, store), ensure_ascii=False, indent=1))
         if args.phase in ("sync", "all"):
             n = colnect.sync(client, store, colnect.wanted_ids(stamps), args.max_requests)
             print(f"{n} fiches Colnect lues")
