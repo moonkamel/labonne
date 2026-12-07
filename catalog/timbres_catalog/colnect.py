@@ -1,0 +1,359 @@
+"""Enrichissement par l'API Colnect (CAPI) : tirage, impression, références catalogue…
+
+Protocole (identique à celui d'OpenNumismat et de Tellico) :
+  GET https://api.colnect.net/{lang}/api/{APP_ID}/{action}
+  en-têtes  Capi-Timestamp: <secondes unix>
+            Capi-Hash: HMAC-SHA256(API_KEY, "/{lang}/api/{APP_ID}/{action}" + ">|<" + timestamp)
+
+Les identifiants restent sur ta machine : variables d'environnement COLNECT_APP_ID et
+COLNECT_API_KEY, ou fichier catalog/.env (ignoré par git). Ils ne sont jamais écrits
+dans le cache, les journaux ni les fichiers produits.
+
+Plus de la moitié des timbres Commons sont des imports Colnect (« Stamp of Hungary -
+1916 - Colnect 248750 - … ») : leur identifiant Colnect est connu, une requête
+`item/cat/stamps/id/N` suffit. Le résultat est un tableau aligné sur `field_titles`.
+Sortie : data/colnect/overlay.json, lu par le seed du serveur.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import requests
+
+from .config import USER_AGENT
+
+log = logging.getLogger(__name__)
+
+API = "https://api.colnect.net"
+CATEGORY = "stamps"
+COLNECT_ID = re.compile(r"\bColnect (\d+)\b")
+
+
+class ColnectError(Exception):
+    pass
+
+
+class QuotaExhausted(ColnectError):
+    pass
+
+
+@dataclass
+class Credentials:
+    app_id: str
+    api_key: str
+
+
+def load_credentials(env_file: Path | None = None) -> Credentials:
+    values = dict(os.environ)
+    if env_file and env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                values.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    app_id, key = values.get("COLNECT_APP_ID", ""), values.get("COLNECT_API_KEY", "")
+    if not app_id or not key:
+        raise ColnectError(
+            "Identifiants Colnect absents : crée catalog/.env avec\n"
+            "  COLNECT_APP_ID=…\n  COLNECT_API_KEY=…"
+        )
+    return Credentials(app_id, key)
+
+
+def sign(path: str, api_key: str, timestamp: str) -> str:
+    return hmac.new(api_key.encode(), f"{path}>|<{timestamp}".encode(), hashlib.sha256).hexdigest()
+
+
+class ColnectClient:
+    """Client CAPI : signature, cache disque, espacement, respect du quota annoncé."""
+
+    def __init__(self, creds: Credentials, cache_dir: Path, lang: str = "en", min_interval: float = 1.0,
+                 reserve: int = 5, session: requests.Session | None = None, sleep=time.sleep, clock=time.time):
+        self.creds, self.lang = creds, lang
+        self.cache_dir = cache_dir
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        self.min_interval, self.reserve = min_interval, reserve
+        self.session = session or requests.Session()
+        self.session.headers["User-Agent"] = USER_AGENT
+        self.sleep, self.clock = sleep, clock
+        self._last = 0.0
+        self.requests_made = 0
+        self.quota: dict[str, str] = {}
+
+    def _cache_file(self, action: str) -> Path:
+        h = hashlib.sha1(f"{self.lang}/{action}".encode()).hexdigest()
+        return self.cache_dir / h[:2] / f"{h}.json"
+
+    def get(self, action: str, use_cache: bool = True):
+        action = action.strip("/")
+        cached = self._cache_file(action)
+        if use_cache and cached.exists():
+            return json.loads(cached.read_text(encoding="utf-8"))
+        remaining = self.quota.get("remaining")
+        if remaining is not None and remaining.isdigit() and int(remaining) <= self.reserve:
+            raise QuotaExhausted(self._quota_msg())
+
+        path = f"/{self.lang}/api/{self.creds.app_id}/{action}"
+        for attempt in range(4):
+            wait = self.min_interval - (time.monotonic() - self._last)
+            if wait > 0:
+                self.sleep(wait)
+            self._last = time.monotonic()
+            ts = str(int(self.clock()))
+            headers = {"Capi-Timestamp": ts, "Capi-Hash": sign(path, self.creds.api_key, ts)}
+            self.requests_made += 1
+            try:
+                r = self.session.get(API + path, headers=headers, timeout=60)
+            except requests.RequestException:
+                self.sleep(15 * (attempt + 1))
+                continue
+            for k in ("limit", "remaining", "reset"):
+                v = r.headers.get(f"x-ratelimit-{k}")
+                if v is not None:
+                    self.quota[k] = v
+            text = r.text.strip()
+            if text.startswith("Limits exceeded") or r.status_code == 429:
+                raise QuotaExhausted(text[:80] or "HTTP 429")
+            if r.status_code in (401, 403) or text.startswith("Invalid key"):
+                raise ColnectError(f"Accès refusé par Colnect (HTTP {r.status_code}) : {text[:120]}")
+            if r.status_code in (500, 502, 503, 504):
+                self.sleep(30 * 2**attempt)
+                continue
+            if r.status_code == 404 or text.startswith(("404 Not Found", "Visit colnect.com", "<!DOCTYPE")):
+                data = None
+            else:
+                r.raise_for_status()
+                data = json.loads(text)
+                if isinstance(data, dict) and "error" in data:
+                    raise ColnectError(f"Erreur Colnect : {data['error']}")
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            return data
+        raise ColnectError(f"Abandon après 4 tentatives : {action}")
+
+    def _quota_msg(self) -> str:
+        reset = self.quota.get("reset", "")
+        when = time.strftime("%d/%m %H:%M", time.localtime(int(reset))) if reset.isdigit() else "?"
+        return f"quota Colnect atteint ({self.quota.get('remaining')}/{self.quota.get('limit')}), réinitialisation : {when}"
+
+
+# --------------------------------------------------------------------------- données
+
+
+def colnect_id(stamp: dict) -> int | None:
+    for field in ("catalog_ref", "commons_title"):
+        m = COLNECT_ID.search(stamp.get(field) or "")
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def read_catalog_stamps(small: Path, full: Path) -> list[dict]:
+    """Timbres du petit catalogue et de l'export massif (s'ils existent)."""
+    out: list[dict] = []
+    if full.exists():
+        with gzip.open(full, "rt", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    out.append(json.loads(line))
+                except json.JSONDecodeError:
+                    pass
+    if small.exists():
+        out.extend(json.loads(small.read_text(encoding="utf-8")).get("stamps", []))
+    return out
+
+
+def wanted_ids(stamps: list[dict]) -> list[int]:
+    """Identifiants Colnect à interroger, les mieux cotés d'abord (cartes rares = plus visibles)."""
+    best: dict[int, float] = {}
+    for s in stamps:
+        cid = colnect_id(s)
+        if cid:
+            best[cid] = max(best.get(cid, 0.0), float(s.get("cote_eur") or 0))
+    return [cid for cid, _ in sorted(best.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+_INT = re.compile(r"[\d][\d\s.,'’]*")
+
+
+def parse_print_run(value) -> int | None:
+    if value in (None, "", 0, "0"):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value) if value > 0 else None
+    text = str(value).lower().replace(" ", " ")
+    m = _INT.search(text)
+    if not m:
+        return None
+    digits = re.sub(r"\D", "", m.group(0))
+    if not digits:
+        return None
+    n = float(digits)
+    tail = text[m.end():].strip()
+    if tail.startswith(("million", "mio", "m ")) or tail == "m":
+        # « 1.5 million » : on relit avec la décimale
+        num = re.sub(r"[\s'’]", "", m.group(0)).replace(",", ".")
+        try:
+            n = float(num) * 1_000_000
+        except ValueError:
+            n *= 1_000_000
+    return int(n) if n >= 1 else None
+
+
+def _clean(v) -> str | None:
+    if v is None:
+        return None
+    s = re.sub(r"\[/?\w+\]", "", str(v)).strip()
+    return s or None
+
+
+def to_overlay(fields: list[str], row: list, colors: dict[int, str] | None = None) -> dict:
+    """Ligne `item` (alignée sur field_titles) → champs utiles au jeu."""
+    if len(row) != len(fields):
+        raise ColnectError(f"ligne de {len(row)} valeurs pour {len(fields)} champs : l'API a changé ?")
+    d = dict(zip(fields, row))
+    out: dict = {}
+    if (tirage := parse_print_run(d.get("Print run") or d.get("Known mintage") or d.get("Mintage"))):
+        out["tirage"] = tirage
+    printing = _clean(d.get("Printing"))
+    extras = [x for x in (_clean(d.get("Perforation")) and f"dentelure {_clean(d.get('Perforation'))}",
+                          _clean(d.get("Paper")) and f"papier {_clean(d.get('Paper')).lower()}") if x]
+    if printing or extras:
+        out["printing"] = ", ".join([printing] * bool(printing) + extras)[:120]
+    for key in ("Designer", "Design", "Designers", "Engraver", "Artist"):
+        if (v := _clean(d.get(key))):
+            out["designer"] = v[:120]
+            break
+    if (codes := _clean(d.get("Catalog Codes"))):
+        out["catalog_codes"] = codes[:160]
+    if (issued := _clean(d.get("Issued on"))):
+        out["issued_on"] = issued
+    if (series := _clean(d.get("Series"))):
+        out["series"] = series[:120]
+    fv, cur = _clean(d.get("FaceValue")), _clean(d.get("Currency"))
+    if fv and fv not in ("0", "0.00"):
+        out["face_value"] = f"{fv} {cur}".strip() if cur and not cur.isdigit() else fv
+    color = d.get("Colors")
+    if colors and str(color).isdigit() and int(color) in colors:
+        out["colors"] = colors[int(color)]
+    return out
+
+
+# --------------------------------------------------------------------------- étapes
+
+
+class ColnectStore:
+    def __init__(self, root: Path):
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True)
+        self.fields_file = root / "fields.json"
+        self.items_file = root / "items.jsonl"        # {"id": N, "row": [...]} ; row null = inconnu
+        self.overlay_file = root / "overlay.json"
+
+    def fields(self) -> list[str] | None:
+        return json.loads(self.fields_file.read_text(encoding="utf-8")) if self.fields_file.exists() else None
+
+    def done(self) -> dict[int, list | None]:
+        out: dict[int, list | None] = {}
+        if self.items_file.exists():
+            for line in self.items_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                try:
+                    rec = json.loads(line)
+                    out[int(rec["id"])] = rec.get("row")
+                except (json.JSONDecodeError, KeyError, ValueError):
+                    pass
+        return out
+
+    def append(self, cid: int, row) -> None:
+        with self.items_file.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"id": cid, "row": row}, ensure_ascii=False) + "\n")
+
+
+def probe(client: ColnectClient, store: ColnectStore, sample_id: int | None = None) -> dict:
+    fields = client.get(f"field_titles/cat/{CATEGORY}", use_cache=False)
+    store.fields_file.write_text(json.dumps(fields, ensure_ascii=False), encoding="utf-8")
+    countries = client.get(f"countries/cat/{CATEGORY}")
+    info: dict = {"champs": fields, "pays": len(countries or []), "quota": dict(client.quota)}
+    if sample_id:
+        row = client.get(f"item/cat/{CATEGORY}/id/{sample_id}")
+        if row:
+            info["exemple"] = dict(zip(fields, row))
+            info["exemple_jeu"] = to_overlay(fields, row)
+    return info
+
+
+def fetch_colors(client: ColnectClient) -> dict[int, str]:
+    rows = client.get(f"colors/cat/{CATEGORY}") or []
+    return {int(r[0]): str(r[1]) for r in rows if isinstance(r, list) and len(r) >= 2 and str(r[0]).isdigit()}
+
+
+def sync(client: ColnectClient, store: ColnectStore, ids: list[int], max_requests: int | None = None) -> int:
+    fields = store.fields() or client.get(f"field_titles/cat/{CATEGORY}")
+    store.fields_file.write_text(json.dumps(fields, ensure_ascii=False), encoding="utf-8")
+    done = store.done()
+    todo = [i for i in ids if i not in done]
+    log.info("Colnect : %d timbres déjà lus, %d à lire", len(done), len(todo))
+    start = client.requests_made
+    fetched = 0
+    try:
+        for cid in todo:
+            if max_requests is not None and client.requests_made - start >= max_requests:
+                break
+            row = client.get(f"item/cat/{CATEGORY}/id/{cid}")
+            if row is not None and (not isinstance(row, list) or len(row) != len(fields)):
+                raise ColnectError(f"réponse inattendue pour {cid} : l'API a changé ? Relance --phase probe")
+            store.append(cid, row)
+            fetched += 1
+            if fetched % 100 == 0:
+                log.info("  %d/%d (quota restant : %s)", fetched, len(todo), client.quota.get("remaining", "?"))
+    except QuotaExhausted as e:
+        log.warning("Arrêt : %s. Relance la même commande plus tard, elle reprendra.", e)
+    return fetched
+
+
+def build_overlay(client: ColnectClient | None, store: ColnectStore) -> dict:
+    fields = store.fields()
+    if not fields:
+        raise ColnectError("Lance d'abord --phase probe")
+    colors: dict[int, str] = {}
+    if client is not None:
+        try:
+            colors = fetch_colors(client)
+        except ColnectError:
+            colors = {}
+    overlay: dict[str, dict] = {}
+    for cid, row in store.done().items():
+        if row:
+            try:
+                o = to_overlay(fields, row, colors)
+            except ColnectError:
+                continue
+            if o:
+                overlay[str(cid)] = o
+    store.overlay_file.write_text(json.dumps(overlay, ensure_ascii=False, indent=0), encoding="utf-8")
+    return overlay
+
+
+def status(store: ColnectStore, stamps: list[dict]) -> dict:
+    ids = wanted_ids(stamps)
+    done = store.done()
+    overlay = json.loads(store.overlay_file.read_text(encoding="utf-8")) if store.overlay_file.exists() else {}
+    return {
+        "timbres_catalogue": len(stamps),
+        "avec_identifiant_colnect": len(ids),
+        "lus": sum(1 for i in ids if i in done),
+        "introuvables": sum(1 for i in ids if i in done and done[i] is None),
+        "enrichis (overlay.json)": len(overlay),
+        "avec_tirage": sum(1 for o in overlay.values() if "tirage" in o),
+        "avec_impression": sum(1 for o in overlay.values() if "printing" in o),
+        "avec_dessinateur": sum(1 for o in overlay.values() if "designer" in o),
+    }

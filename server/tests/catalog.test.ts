@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogBoosters, loadCatalog, relativeRarities, REGIONS } from '../prisma/data/catalog';
+import { applyColnect, catalogBoosters, colnectIdOf, loadCatalog, relativeRarities, REGIONS, type CatalogStamp } from '../prisma/data/catalog';
 import { allStamps } from '../prisma/data';
 
 const catalog = loadCatalog();
@@ -40,5 +40,31 @@ describe('catalogue étendu (Wikimedia Commons)', () => {
     expect([n('LEGENDARY'), n('EPIC'), n('RARE'), n('UNCOMMON'), n('COMMON')]).toEqual([5, 20, 80, 250, 645]);
     expect(r[999]).toBe('LEGENDARY');
     expect(r[0]).toBe('COMMON');
+  });
+});
+
+describe('enrichissement Colnect', () => {
+  const base = {
+    slug: 'hongrie-1900-turul', commons_title: 'File:Stamp of Hungary - 1900 - Colnect 992912 - Turul.jpeg', country_key: 'hongrie',
+    country: 'Hongrie', year: 1900, name: 'Turul', face_value: 'non indiquée', issued_on: null, series: null,
+    catalog_ref: 'Colnect 992912', themes: ['Histoire'], cote_eur: 3, cote_estimated: true, image_url: 'https://x/y.jpg',
+    image_author: 'Magyar Posta', image_license: 'PD', source_url: 'https://x', history: 'h', source: 'Wikimedia Commons', album: 'a',
+  } satisfies CatalogStamp;
+
+  it('repère l’identifiant Colnect', () => {
+    expect(colnectIdOf(base)).toBe('992912');
+    expect(colnectIdOf({ catalog_ref: null, commons_title: 'File:Stamp of Hungary - 1916 - Colnect 248750 - x.jpg' })).toBe('248750');
+    expect(colnectIdOf({ catalog_ref: 'CPA 101', commons_title: 'File:USSR.jpg' })).toBeNull();
+  });
+
+  it('complète sans écraser les données Commons', () => {
+    const s = applyColnect({ ...base, series: 'Turul (Commons)' }, {
+      tirage: 12_500_000, printing: 'Typography', catalog_codes: 'Mi:HU 54', face_value: '5 Fillér', series: 'Turul', issued_on: '1900-01-01',
+    });
+    expect(s).toMatchObject({
+      tirage: 12_500_000, printing: 'Typography', designer: null, catalog_ref: 'Mi:HU 54 · Colnect 992912',
+      face_value: '5 Fillér', series: 'Turul (Commons)', issued_on: '1900-01-01', source: "Wikimedia Commons, d'après Colnect",
+    });
+    expect(applyColnect(base, undefined)).toBe(base);
   });
 });

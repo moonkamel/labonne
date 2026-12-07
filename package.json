@@ -8,7 +8,8 @@
     "test": "npm --prefix server test && npm --prefix client test",
     "build": "npm --prefix server run build && npm --prefix client run build",
     "catalog:mass": "cd catalog && python -m timbres_catalog mass",
-    "catalog:status": "cd catalog && python -m timbres_catalog mass --phase status"
+    "catalog:status": "cd catalog && python -m timbres_catalog mass --phase status",
+    "catalog:colnect": "cd catalog && python -m timbres_catalog colnect"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

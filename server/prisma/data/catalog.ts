@@ -30,6 +30,22 @@ export interface CatalogStamp {
   source: string;
   album: string;
   region?: string;
+  // Complétés par l'overlay Colnect (facultatif)
+  designer?: string | null;
+  printing?: string | null;
+  tirage?: number | null;
+}
+
+/** Fiche Colnect réduite (`python -m timbres_catalog colnect` → overlay.json). */
+export interface ColnectOverlay {
+  tirage?: number;
+  printing?: string;
+  designer?: string;
+  catalog_codes?: string;
+  issued_on?: string;
+  series?: string;
+  face_value?: string;
+  colors?: string;
 }
 
 export interface CatalogAlbum { slug: string; name: string; country: string; region: string; count: number }
@@ -56,6 +72,41 @@ const REGION_BY_COUNTRY: Record<string, string> = {
   'Colonies françaises': 'monde',
 };
 export const regionOf = (country: string): string => REGION_BY_COUNTRY[country] ?? 'monde';
+
+/** Enrichissement Colnect, non versionné : tirage, impression, références Michel/Yvert/SG… */
+export const COLNECT_OVERLAY = process.env.CATALOG_COLNECT ?? join(here, '..', '..', '..', 'catalog', 'data', 'colnect', 'overlay.json');
+const COLNECT_ID = /\bColnect (\d+)\b/;
+
+export function colnectIdOf(s: Pick<CatalogStamp, 'catalog_ref' | 'commons_title'>): string | null {
+  return (s.catalog_ref ?? '').match(COLNECT_ID)?.[1] ?? s.commons_title.match(COLNECT_ID)?.[1] ?? null;
+}
+
+/** Applique une fiche Colnect : n'écrase jamais une donnée Commons renseignée, sauf la valeur faciale absente. */
+export function applyColnect(s: CatalogStamp, o: ColnectOverlay | undefined): CatalogStamp {
+  if (!o) return s;
+  const id = colnectIdOf(s);
+  const ref = [o.catalog_codes, id && `Colnect ${id}`].filter(Boolean).join(' · ');
+  return {
+    ...s,
+    tirage: s.tirage ?? o.tirage ?? null,
+    printing: s.printing ?? o.printing ?? null,
+    designer: s.designer ?? o.designer ?? null,
+    catalog_ref: ref || s.catalog_ref,
+    issued_on: s.issued_on ?? o.issued_on ?? null,
+    series: s.series ?? o.series ?? null,
+    face_value: !s.face_value || s.face_value === 'non indiquée' ? (o.face_value ?? s.face_value) : s.face_value,
+    source: s.source.includes('Colnect') ? s.source : `${s.source}, d'après Colnect`,
+  };
+}
+
+function withColnect(stamps: CatalogStamp[]): CatalogStamp[] {
+  if (!existsSync(COLNECT_OVERLAY)) return stamps;
+  const overlay: Record<string, ColnectOverlay> = JSON.parse(readFileSync(COLNECT_OVERLAY, 'utf8'));
+  return stamps.map((s) => {
+    const id = colnectIdOf(s);
+    return id ? applyColnect(s, overlay[id]) : s;
+  });
+}
 
 const PERIODS: [number, number, string][] = [
   [1840, 1899, '1840–1899'], [1900, 1939, '1900–1939'], [1940, 1969, '1940–1969'], [1970, 1999, '1970–1999'], [2000, 2100, 'depuis 2000'],
@@ -89,13 +140,13 @@ export function loadCatalog(): { albums: CatalogAlbum[]; stamps: CatalogStamp[];
     ? JSON.parse(readFileSync(SMALL, 'utf8'))
     : { albums: [], stamps: [] };
   if (!existsSync(FULL_CATALOG)) {
-    const stamps = small.stamps.map((s) => ({ ...s, region: s.region ?? regionOf(s.country) }));
+    const stamps = withColnect(small.stamps).map((s) => ({ ...s, region: s.region ?? regionOf(s.country) }));
     return { albums: small.albums.map((a) => ({ ...a, region: regionOf(a.country) })), stamps, massive: false };
   }
   const full = readFull(FULL_CATALOG);
   const titles = new Set(full.map((s) => s.commons_title));
   const slugs = new Set(full.map((s) => s.slug));
-  const stamps = [...full, ...small.stamps.filter((s) => !titles.has(s.commons_title) && !slugs.has(s.slug))].map((s) => {
+  const stamps = withColnect([...full, ...small.stamps.filter((s) => !titles.has(s.commons_title) && !slugs.has(s.slug))]).map((s) => {
     const [p] = period(s.year);
     return { ...s, region: s.region ?? regionOf(s.country), album: `m-${s.country_key}-${p}` };
   });

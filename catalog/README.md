@@ -51,6 +51,32 @@ cd ../server && npm run db:seed                    # importe ce qui est prêt, �
 - Noms des pays en français et régions : `timbres_catalog/countries.py` (un pays absent garde son nom anglais).
 - Même politesse que ci-dessous : `/wiki/Category:` et `/wiki/File:` seulement, `robots.txt` vérifié, recul sur 429.
 
+## Enrichissement Colnect (clé CAPI)
+
+Plus de la moitié des timbres Commons sont des imports Colnect (« Stamp of Hungary - 1916 - Colnect 248750 - … ») :
+leur fiche Colnect apporte **tirage, impression, dentelure, papier, références Michel / Yvert / SG / Scott,
+date d'émission, valeur faciale**. (L'API Colnect ne donne pas de cote : la cote reste une estimation.)
+
+1. Crée `catalog/.env` (ignoré par git, ne le partage pas) :
+   ```
+   COLNECT_APP_ID=ton_app_id
+   COLNECT_API_KEY=ta_cle_secrete
+   ```
+2. Puis :
+   ```bash
+   py -m timbres_catalog colnect --phase probe    # vérifie la clé, affiche les champs, le quota, une fiche d'exemple
+   py -m timbres_catalog colnect                  # lit les fiches (les mieux cotées d'abord), écrit l'overlay
+   py -m timbres_catalog colnect --phase status   # combien de timbres enrichis
+   cd ../server && npm run db:seed                # applique l'enrichissement
+   ```
+
+- Une requête signée par timbre (`item/cat/stamps/id/N`, HMAC-SHA256 avec la clé), une par seconde, **cache disque**
+  (`data/colnect/cache/`) : rien n'est redemandé. La commande s'arrête d'elle-même avant la fin du quota annoncé par
+  Colnect (`x-ratelimit-remaining`) et **reprend** là où elle s'était arrêtée au lancement suivant.
+- Sortie : `data/colnect/overlay.json` (id Colnect → champs), lue par le seed (chemin modifiable : `CATALOG_COLNECT`).
+  Elle complète les fiches sans écraser ce que Commons fournit déjà, et la source devient « …, d'après Colnect ».
+- La clé n'est écrite nulle part (ni cache, ni journaux, ni fichiers produits).
+
 ## Étapes (petit catalogue)
 
 1. **harvest** — pour chaque pays de `config.py`, ~30 années échantillonnées ; lit la page
