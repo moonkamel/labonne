@@ -55,7 +55,7 @@ class Credentials:
 def load_credentials(env_file: Path | None = None) -> Credentials:
     values = dict(os.environ)
     if env_file and env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
+        for line in env_file.read_text(encoding="utf-8-sig").splitlines():  # BOM PowerShell toléré
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
