@@ -29,7 +29,7 @@ Les 29 cartes se chargent avec tout activé ; mémoire maximale 2,5 Go, d'où le
 
 Reste à faire : lancement et fluidité sous Windows.
 
-## Modèles affinés (aliens, œuf, ruche, structures aliens, vues à la première personne)
+## Modèles affinés (aliens, marines, armes, bâtiments des deux camps, vues à la première personne)
 
 Les fichiers `.mdl` ne changent pas (le serveur contrôle qu'ils sont d'origine) : le maillage est arrondi et découpé à l'affichage
 (triangles PN, moins de loin), puis déplacé par la hauteur de `<texture>_nsr.tga`. `tools/modeles/aliens.sh` fabrique les
@@ -40,11 +40,15 @@ Les fichiers `.mdl` ne changent pas (le serveur contrôle qu'ils sont d'origine)
 - Fade : ses normales sont à l'envers dans le fichier d'origine ; le rendu le détecte et inverse le relief.
 - Aliens camouflés : visibilité de 0,89 à 1,04 fois l'original (`camou.sh`, deux cartes).
 - Contraste avec le décor (couleur, médiane) : 0,97 à 1,47 fois l'original selon la vue ; dans une vue de ns_eclipse, 2 mesures sur 8 baissent de 15 à 18 %.
+- Marines, armes, bâtiments (`tools/modeles/marines.sh`, `metal.py`, 85 textures) : une arête à plus de 63° (100° pour le tissu) reste vive,
+  les bords ronds (lunettes, canons, casques) sont arrondis, le métal n'est pas déplacé par son relief.
+  Surface visible : 0,987 à 1,008 fois l'original. Contraste avec le décor : 0,96 à 1,50 fois (11 mesures, 3 lieux, `contraste_pose.py`).
 - Coût mesuré pour un skulk très proche : 1 à 3 ms de processeur. Non mesuré sous Windows.
 
 ## Mémoire
 
-`r_nsr_compress 1` (par défaut) fait compresser les textures refaites par le pilote. Pic mesuré sur les 29 cartes : 1,26 Go au lieu de
-3,1 Go, pour un jeu 32 bits limité à 4 Go. Écart d'image moyen : 1,2 sur 255. Prix : environ 7 s de plus au premier chargement de
-ns_hera sur la machine d'essai (`duree.sh`). `r_nsr_compress 0` puis redémarrage pour comparer.
+L'installateur (`kit/Textures.cs`) range à côté de chaque grande image un `.dds` déjà compressé (DXT1, DXT5 pour les reliefs) avec ses
+réductions ; `r_nsr_compress 1` (par défaut) le charge tel quel. Sans `.dds`, le pilote compresse au chargement, bien plus lentement.
+Chargement mesuré sur la machine d'essai (rendu logiciel) : ns_hera en 2 s environ. Pic mesuré sur les 29 cartes : 1,84 Go, pour un jeu
+32 bits limité à 4 Go. L'ancien rendu et `r_nsr_compress 0` lisent les `.tga`.
 Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les mieux gardées par la compression.

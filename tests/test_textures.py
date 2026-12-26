@@ -47,3 +47,25 @@ def test_eclaircit_comme_le_moteur_les_images_opaques_seulement(exe, tmp_path):
     assert (lit("ns/materials/common/mur.tga") == attendu).all()
     assert (lit("ns_addon/gfx/env/ciel_up.tga") == a[..., :3]).all()
     assert (lit("ns/materials/common/{grille.tga")[:, :16] == a[:, :16, :3]).all()
+
+def test_compresse_les_grandes_images_pour_le_nouveau_rendu(exe, tmp_path):
+    """À côté du .tga, un .dds avec toutes ses réductions ; le relief n'a plus besoin que d'un petit .tga pour les hauteurs."""
+    p = tmp_path / "pack"; (p / "images").mkdir(parents=True)
+    y, x = np.mgrid[0:256, 0:512]
+    a = np.dstack([x // 2, y, 128 + 0 * x]).astype(np.uint8); Image.fromarray(a).save(p / "images/c.png")
+    y, x = np.mgrid[0:512, 0:512]
+    n = np.dstack([x // 2, y // 2, 60 + 0 * x, 1 + x // 3]).astype(np.uint8); Image.fromarray(n).save(p / "images/c_nsr.png")
+    Image.fromarray(a[:64, :64]).save(p / "images/petit.png")
+    (p / "liste.txt").write_text("c.png|ns/materials/m/c\nc_nsr.png|ns/materials/m/c_nsr\npetit.png|ns/materials/m/petit\n")
+    m = tmp_path / "out/ns/materials/m"; m.mkdir(parents=True); (m / "petit.dds").write_bytes(b"vieux")
+    r = convert(exe, p, tmp_path / "out"); assert r.returncode == 0, r.stdout
+    tga = np.asarray(Image.open(m / "c.tga").convert("RGB")).astype(int); dds = Image.open(m / "c.dds")
+    assert dds.size == (512, 256) and abs(np.asarray(dds.convert("RGB")).astype(int) - tga).mean() < 2.5
+    size = sum(max(1, (max(1, 512 >> i) + 3) // 4) * max(1, (max(1, 256 >> i) + 3) // 4) * 8 for i in range(10))
+    assert (m / "c.dds").stat().st_size == 128 + size
+    # relief : brillance, pente y, hauteur, pente x
+    d = np.asarray(Image.open(m / "c_nsr.dds").convert("RGBA")).astype(int); w = n.astype(int)
+    assert all(abs(d[..., i] - w[..., j]).mean() < 4 for i, j in ((0, 2), (1, 1), (2, 3), (3, 0)))
+    h = Image.open(m / "c_nsr.tga"); assert h.size == (256, 256)
+    assert abs(np.asarray(h)[..., 3].astype(int) - w[::2, ::2, 3]).mean() < 2
+    assert not (m / "petit.dds").exists()
