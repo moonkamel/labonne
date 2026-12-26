@@ -72,4 +72,18 @@ Describe 'Install-NSR' {
         { Install $W } | Should -Throw '*déjà*'
         Join-Path $W.Dest 'photos/vacances.jpg' | Should -Exist
     }
+    It 'installe le jeu même si les textures sont illisibles' {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path $pack 'liste.txt') 'a.jpg|common/a'
+        New-File (Join-Path $pack 'images/a.jpg') 'pas une image'
+        Install $W @{ TexturesPath = $pack } 3>$null
+        Join-Path $W.Dest 'xash3d.exe' | Should -Exist
+        Join-Path $W.Dest 'Lancer-NSR-remaster.cmd' | Should -Not -Exist
+    }
+    It 'demande de compléter le kit si une image manque' {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path $pack 'liste.txt') 'a.jpg|common/a'
+        { Install $W @{ TexturesPath = $pack } } | Should -Throw '*incomplet*'
+        $W.Dest | Should -Not -Exist
+    }
 }

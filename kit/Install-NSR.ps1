@@ -12,6 +12,7 @@ param(
     [string]$Destination = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'NSRemastered'),
     [string]$SteamPath,
     [string]$XashPath = (Join-Path $PSScriptRoot 'xash3d'),
+    [string]$TexturesPath = (Join-Path $PSScriptRoot 'textures'),
     [string]$NsZipSha256 = '5fcde859156f613f6cd968ac614b089b2059280582f71d7f23bb989c1f8d0fe1'
 )
 $ErrorActionPreference = 'Stop'
@@ -42,6 +43,14 @@ if (-not $HalfLifePath -or -not (Test-Path -LiteralPath (Join-Path $HalfLifePath
 }
 if (-not (Test-Path -LiteralPath (Join-Path $XashPath 'xash3d.exe'))) {
     throw "Le dossier xash3d du kit est incomplet : $XashPath. Extrayez tout le kit avant de lancer l'installation."
+}
+$list = Join-Path $TexturesPath 'liste.txt'
+$hasTextures = Test-Path -LiteralPath $list
+if ($hasTextures) {
+    $images = @{}
+    Get-ChildItem -LiteralPath $TexturesPath -Filter 'images*' -Directory -ErrorAction SilentlyContinue | Get-ChildItem -File | ForEach-Object { $images[$_.Name] = 1 }
+    $missing = @([IO.File]::ReadAllLines($list) | Where-Object { $_ -and -not $images[$_.Split('|')[0]] })
+    if ($missing) { throw "Le dossier textures du kit est incomplet : il manque $($missing.Count) images. Extrayez tous les fichiers zip au même endroit, puis relancez." }
 }
 $installed = Test-Path -LiteralPath $Destination
 if ($installed -and -not (Test-Path -LiteralPath (Join-Path $Destination $Marker))) {
@@ -76,14 +85,24 @@ try {
     if (Test-Path -LiteralPath $downloaded) { Remove-Item -LiteralPath $downloaded }
 
     Get-ChildItem -LiteralPath $XashPath | Copy-Item -Destination $staging -Recurse -Force
-    foreach ($name in 'materials') {
-        $extra = Join-Path $PSScriptRoot $name
-        if (Test-Path -LiteralPath $extra) { Copy-Item -LiteralPath $extra -Destination (Join-Path $staging 'ns') -Recurse -Force }
+    if ($hasTextures) {
+        Write-Host 'Préparation des nouvelles textures (quelques minutes, environ 2 Go)...'
+        try {
+            Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Textures.cs'))) -ReferencedAssemblies System.Drawing
+            $count = [NsrTextures]::Convert($TexturesPath, (Join-Path $staging 'ns/materials'))
+            Write-Host "$count textures installées."
+        }
+        catch {
+            Write-Warning "Les nouvelles textures n'ont pas pu être installées. Le jeu gardera les textures d'origine. Détail : $_"
+            $hasTextures = $false
+            $partial = Join-Path $staging 'ns/materials'
+            if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+        }
     }
 
     $run = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" xash3d.exe -game ns -bugcomp always_textinput -log -dev 1"
     [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR.cmd'), "$run +host_allow_materials 0`r`n")
-    [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR-nouveau-marine.cmd'), "$run +host_allow_materials 1`r`n")
+    if ($hasTextures) { [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR-remaster.cmd'), "$run +host_allow_materials 1`r`n") }
 
     if ($installed) {
         foreach ($file in $Preserved) {
@@ -102,4 +121,5 @@ catch {
 if ($env:WINDIR -and -not (Test-Path (Join-Path $env:WINDIR 'SysWOW64\msvcp140.dll'))) {
     Write-Warning 'Il manque le composant Microsoft Visual C++ (x86). Installez-le : https://aka.ms/vc14/vc_redist.x86.exe'
 }
-Write-Host "Terminé. Lancez : $(Join-Path $Destination 'Lancer-NSR.cmd')"
+$launcher = if ($hasTextures) { 'Lancer-NSR-remaster.cmd' } else { 'Lancer-NSR.cmd' }
+Write-Host "Terminé. Lancez : $(Join-Path $Destination $launcher)"
