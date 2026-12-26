@@ -14,9 +14,10 @@ def make_zip(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def fetch(archive, sha256, work):
-    env = dict(os.environ, WORK_DIR=str(work), NS_ZIP_URL=archive.as_uri(), NS_ZIP_SHA256=sha256)
-    return subprocess.run(["bash", str(ROOT / "scripts/fetch.sh"), "ns"], env=env, capture_output=True, text=True)
+def fetch(archive, sha256, work, target="ns"):
+    prefix = {"ns": "NS_ZIP", "xash-win32": "XASH_WIN32"}[target]
+    env = dict(os.environ, WORK_DIR=str(work), **{f"{prefix}_URL": archive.as_uri(), f"{prefix}_SHA256": sha256})
+    return subprocess.run(["bash", str(ROOT / "scripts/fetch.sh"), target], env=env, capture_output=True, text=True)
 
 
 def test_good_archive(tmp_path):
@@ -41,3 +42,11 @@ def test_retry_after_failure(tmp_path):
     result = fetch(tmp_path / "ns.zip", sha, tmp_path / "work")
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "work/ns/liblist.gam").is_file()
+
+
+def test_xash_win32_bad_checksum_fails(tmp_path):
+    (tmp_path / "x.7z").write_bytes(b"autre version")
+    result = fetch(tmp_path / "x.7z", "0" * 64, tmp_path / "work", target="xash-win32")
+    assert result.returncode != 0
+    assert "empreinte" in result.stderr
+    assert not (tmp_path / "work/xash-win32").exists()
