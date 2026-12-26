@@ -1,6 +1,6 @@
 # NS Remastered : cadrage
 
-26 décembre 2026. Statut : **à valider**.
+26 décembre 2026. Statut : **validé le 26 décembre 2026**, référence NS 3.3 beta 9.
 
 ## 1. Intention
 
@@ -34,7 +34,7 @@ Constaté dans les dépôts le 26 décembre 2026. Rien n'a encore été compilé
 | Xash3D charge des textures de remplacement depuis un dossier `materials` | Les textures peuvent être améliorées sans modifier les cartes |
 | Xash3D charge son moteur de rendu comme un module séparé | Le nouveau rendu peut être développé sans toucher au code du jeu |
 | NS 3.3 contient son propre effet d'image (`cl_dll/shader.cpp`), qui dessine directement en OpenGL | Conflit possible avec le nouveau rendu. Il se désactive par une option |
-| Contenu de 3.3b9 : 33 cartes, 184 modèles, 432 sprites environ | Le volume est trop grand pour tout refaire d'un coup |
+| Contenu du dépôt en 3.3b9 : 33 cartes (29 dans l'archive officielle), 184 modèles, 432 sprites environ | Le volume est trop grand pour tout refaire d'un coup |
 | Aucun fichier source de carte trouvé, ni chez ENSL ni chez Unknown Worlds | À demander à Unknown Worlds. Sinon, travail à partir des cartes compilées |
 | ENSL fournit un dossier HD de 105 modèles, avec 779 fichiers sources de géométrie et d'animation | Bon point de départ pour les modèles |
 
