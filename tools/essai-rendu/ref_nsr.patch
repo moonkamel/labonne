@@ -1087,3 +1087,25 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	}
  
  	// generate shared normals for properly scaling glowing shell
+diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
+--- a/ref/gl/gl_warp.c	2026-12-26 17:02:44.387172393 +0000
++++ b/ref/gl/gl_warp.c	2026-12-26 18:17:11.333895646 +0000
+@@ -318,6 +318,9 @@
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+ 
++	// le ciel est à l'infini : sinon le rendu remaster ombre les angles de sa boîte
++	if( NSR_Wanted() ) pglDepthRange( gldepthmax, gldepthmax );
++
+ 	for( int i = 0; i < SKYBOX_MAX_SIDES; i++ )
+ 	{
+ 		if( RI.skyMins[0][i] >= RI.skyMaxs[0][i] || RI.skyMins[1][i] >= RI.skyMaxs[1][i] )
+@@ -335,6 +338,8 @@
+ 		pglEnd();
+ 	}
+ 
++	if( NSR_Wanted() ) pglDepthRange( gldepthmin, gldepthmax );
++
+ 	if( !RI.fogSkybox )
+ 		R_AllowFog( true );
+ 

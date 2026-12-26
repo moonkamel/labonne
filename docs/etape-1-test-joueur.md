@@ -1,8 +1,8 @@
 # Premier test sur votre PC
 
-Il faut Windows 10 ou 11 et Half-Life installé depuis Steam.
+Il faut Windows 10 ou 11 en 64 bits et Half-Life installé depuis Steam.
 
-1. Extrayez tous les fichiers zip **au même endroit** : ils se complètent. Prévoyez 4 Go libres.
+1. Extrayez tous les fichiers zip **au même endroit** : ils se complètent. Prévoyez 6 Go libres.
 2. Double-cliquez sur `Installer.cmd`. Il télécharge Natural Selection (219 Mo) et copie les fichiers de Half-Life. Votre installation Steam n'est pas modifiée.
 3. Ouvrez le dossier `%LOCALAPPDATA%\NSRemastered` et lancez `Lancer-NSR-remaster.cmd`.
 
@@ -10,6 +10,8 @@ Il faut Windows 10 ou 11 et Half-Life installé depuis Steam.
 
 `Lancer-NSR-nouveau-rendu.cmd` ajoute le nouveau rendu : lumières, ombres, reflets et matières. Il est à l'essai.
 En jeu, **F9** passe de l'ancien rendu au nouveau. S'il ne démarre pas ou s'il est lent, revenez à `Lancer-NSR-remaster.cmd`.
+
+Les nouvelles textures sont réglées pour le gamma livré avec NS (2.95). Si vous le changez, elles paraîtront un peu plus claires ou plus sombres que l'original.
 
 Windows peut afficher un avertissement : ces fichiers ne sont pas signés.
 Si Half-Life n'est pas trouvé, ouvrez une invite de commandes dans le dossier du kit et tapez :

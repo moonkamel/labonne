@@ -86,7 +86,7 @@ try {
 
     Get-ChildItem -LiteralPath $XashPath | Copy-Item -Destination $staging -Recurse -Force
     if ($hasTextures) {
-        Write-Host 'Préparation des nouvelles textures (quelques minutes, environ 2 Go)...'
+        Write-Host 'Préparation des nouvelles textures (quelques minutes, environ 3 Go)...'
         try {
             Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Textures.cs'))) -ReferencedAssemblies System.Drawing
             $count = 0

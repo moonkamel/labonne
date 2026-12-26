@@ -10,6 +10,23 @@ using System.Threading.Tasks;
 // liste.txt : "image|chemin 1|chemin 2..." (chemins relatifs, sans extension)
 public static class NsrTextures
 {
+    // Xash3D éclaircit au chargement les images d'origine opaques (texgamma 2.0, gamma 2.95 dans NS), mais pas celles
+    // de materials/ : sans cette correction, le jeu serait nettement plus sombre qu'avec les images d'origine.
+    static readonly byte[] Gamma = MakeGamma();
+    static byte[] MakeGamma()
+    {
+        byte[] t = new byte[256];
+        for (int i = 0; i < 256; i++) t[i] = (byte)(Math.Pow(i / 255.0, 2.0 / 2.95) * 255.0);
+        return t;
+    }
+
+    static byte[] Brighten(byte[] tga)
+    {
+        byte[] o = (byte[])tga.Clone();
+        for (int i = 18; i < o.Length; i++) o[i] = Gamma[o[i]];
+        return o;
+    }
+
     public static int Convert(string pack, string destination)
     {
         string[] lines = File.ReadAllLines(Path.Combine(pack, "liste.txt"));
@@ -24,12 +41,13 @@ public static class NsrTextures
             string[] parts = line.Split('|');
             if (parts.Length < 2) return;
             byte[] tga = ToTga(images[parts[0]]);
+            byte[] material = tga[16] == 24 ? Brighten(tga) : tga;   // 24 bits : image opaque
             for (int i = 1; i < parts.Length; i++)
             {
                 string path = Path.GetFullPath(Path.Combine(root, parts[i] + ".tga"));
                 if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Chemin refusé : " + parts[i]);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllBytes(path, tga);
+                File.WriteAllBytes(path, parts[i].StartsWith("ns/materials/") ? material : tga);
                 System.Threading.Interlocked.Increment(ref count);
             }
         });

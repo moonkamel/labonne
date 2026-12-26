@@ -36,3 +36,14 @@ def test_refuse_un_chemin_hors_du_dossier(exe, tmp_path):
     make_pack(tmp_path / "pack", "b.jpg|../../dehors")
     assert convert(exe, tmp_path / "pack", tmp_path / "o/p").returncode == 1
     assert not list(tmp_path.glob("**/dehors.tga"))
+
+def test_eclaircit_comme_le_moteur_les_images_opaques_seulement(exe, tmp_path):
+    # Xash3D applique texgamma/gamma (2.0/2.95 avec NS) aux images d'origine opaques, jamais à leurs remplaçantes
+    a = make_pack(tmp_path / "pack", "a.png|ns/materials/common/{grille\nc.png|ns/materials/common/mur|ns_addon/gfx/env/ciel_up\n")
+    Image.fromarray(a[..., :3]).save(tmp_path / "pack/images/c.png")
+    r = convert(exe, tmp_path / "pack", tmp_path / "out"); assert (r.returncode, r.stdout) == (0, "3")
+    lit = lambda f: np.asarray(Image.open(tmp_path / "out" / f))[..., :3]
+    attendu = (np.power(a[..., :3] / 255.0, 2 / 2.95) * 255).astype(np.uint8)
+    assert (lit("ns/materials/common/mur.tga") == attendu).all()
+    assert (lit("ns_addon/gfx/env/ciel_up.tga") == a[..., :3]).all()
+    assert (lit("ns/materials/common/{grille.tga")[:, :16] == a[:, :16, :3]).all()

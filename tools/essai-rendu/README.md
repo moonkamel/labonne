@@ -18,4 +18,8 @@ Aucune carte de NS ne contient d'entité de brouillard.
 
 `scripts/build-nsr.sh` compile `out/ref_nsr.dll` ; le kit l'inclut avec ce correctif, et F9 change de rendu en jeu.
 
-Reste à faire : lancement et fluidité sous Windows, essai avec les nouvelles textures.
+Avec les nouvelles textures (ns_eclipse, 16 mesures d'aliens) : contraste médian 1,10 fois l'original, 3 mesures sur 16 en baisse
+de plus de 15 %, comme avec les textures d'origine aux mêmes endroits ; les trois viennent de la même salle. À reprendre.
+Les 29 cartes se chargent avec tout activé ; mémoire maximale 2,5 Go, d'où le Windows 64 bits.
+
+Reste à faire : lancement et fluidité sous Windows.
