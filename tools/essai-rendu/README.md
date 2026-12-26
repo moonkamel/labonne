@@ -29,11 +29,22 @@ Les 29 cartes se chargent avec tout activé ; mémoire maximale 2,5 Go, d'où le
 
 Reste à faire : lancement et fluidité sous Windows.
 
-## Modèles affinés (pilote : skulk)
+## Modèles affinés (aliens, œuf, ruche, structures aliens, vues à la première personne)
 
 Les fichiers `.mdl` ne changent pas (le serveur contrôle qu'ils sont d'origine) : le maillage est arrondi et découpé à l'affichage
-(triangles PN, 986 -> 24 650 triangles de près, moins de loin), puis déplacé par la hauteur de `<texture>_nsr.tga`, que fabrique
-`tools/modeles/relief.py`. Squelette, animations et zones de tir sont donc ceux d'origine. `r_nsr_models 0` coupe l'effet.
-Mesuré : surface visible 0,999 fois l'original (0,990 à 1,008, six poses, `silhouette.py`), pas de fente, 1 à 3 ms de calcul par
-skulk très proche (processeur de la machine d'essai, occupé à dessiner sans carte graphique). Non mesuré sous Windows.
-Le rendu gardait mal la couleur et le grain des peaux (bleu écrasé, lissage des bords appliqué partout) : corrigé pour tous les modèles.
+(triangles PN, moins de loin), puis déplacé par la hauteur de `<texture>_nsr.tga`. `tools/modeles/aliens.sh` fabrique les
+27 textures et leurs reliefs avec `relief.py`. Squelette, animations et zones de tir sont donc ceux d'origine. `r_nsr_models 0` coupe l'effet.
+
+- Taille : surface visible de 0,98 à 1,02 fois l'original (`silhouette.py`). Le retrait se calcule seul pour chaque modèle.
+- Les bords ouverts et les raccords entre deux textures restent en place, sinon des fentes apparaissent.
+- Fade : ses normales sont à l'envers dans le fichier d'origine ; le rendu le détecte et inverse le relief.
+- Aliens camouflés : visibilité de 0,89 à 1,04 fois l'original (`camou.sh`, deux cartes).
+- Contraste avec le décor (couleur, médiane) : 0,97 à 1,47 fois l'original selon la vue ; dans une vue de ns_eclipse, 2 mesures sur 8 baissent de 15 à 18 %.
+- Coût mesuré pour un skulk très proche : 1 à 3 ms de processeur. Non mesuré sous Windows.
+
+## Mémoire
+
+`r_nsr_compress 1` (par défaut) fait compresser les textures refaites par le pilote. Pic mesuré sur les 29 cartes : 1,26 Go au lieu de
+3,1 Go, pour un jeu 32 bits limité à 4 Go. Écart d'image moyen : 1,2 sur 255. Prix : environ 7 s de plus au premier chargement de
+ns_hera sur la machine d'essai (`duree.sh`). `r_nsr_compress 0` puis redémarrage pour comparer.
+Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les mieux gardées par la compression.

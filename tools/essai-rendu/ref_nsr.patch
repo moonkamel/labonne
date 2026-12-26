@@ -136,6 +136,28 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  		{
  			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
  		}
+diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
+--- a/ref/gl/gl_image.c	2026-12-26 17:02:44.386941102 +0000
++++ b/ref/gl/gl_image.c	2026-12-26 19:55:07.337549335 +0000
+@@ -628,6 +628,18 @@
+ 		// NOTE: not all the types will be compressed
+ 		int	bits = gpGlobals->desktopBitsPixel;
+ 
++		// ref_nsr: high definition textures are compressed by the driver, 4 to 8 times less memory
++		extern convar_t r_nsr_compress;
++		if( r_nsr_compress.value && !Q_strncmp( tex->name, "materials/", 10 ) && tex->width >= 256 && tex->height >= 256 && GL_Support( GL_TEXTURE_COMPRESSION_EXT ))
++		{
++			int samples = GL_CalcTextureSamples( channelMask );
++			if( samples >= 3 )
++			{
++				tex->format = samples == 3 ? GL_COMPRESSED_RGB_S3TC_DXT1_EXT : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
++				return;
++			}
++		}
++
+ 		switch( GL_CalcTextureSamples( channelMask ))
+ 		{
+ 		case 1:
 diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 --- a/ref/gl/gl_local.h	2026-12-26 17:02:44.386972186 +0000
 +++ b/ref/gl/gl_local.h	2026-12-26 19:07:47.674030804 +0000
@@ -198,8 +220,8 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  // engine shared convars
 diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 --- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_nsr.c	2026-12-26 19:09:05.328192436 +0000
-@@ -0,0 +1,1093 @@
++++ b/ref/gl/gl_nsr.c	2026-12-26 19:55:07.343436475 +0000
+@@ -0,0 +1,1164 @@
 +/*
 +gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
 +appliqués à la scène 3D avant le dessin de l'interface.
@@ -219,6 +241,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +#define GL_TEXTURE_HEIGHT 0x1001
 +
 +CVAR_DEFINE_AUTO( r_nsr, "1", FCVAR_GLCONFIG, "remastered rendering (0: classic)" );
++CVAR_DEFINE_AUTO( r_nsr_compress, "1", FCVAR_GLCONFIG, "compress high definition textures in video memory (next start)" );
 +static CVAR_DEFINE_AUTO( r_nsr_debug, "0", 0, "show only: 1 added light, 2 shafts, 3 reflections, 4 contact shadows, 5 relief" );
 +static CVAR_DEFINE_AUTO( r_nsr_ao, "1", FCVAR_GLCONFIG, "contact shadows strength" );
 +static CVAR_DEFINE_AUTO( r_nsr_bloom, "1", FCVAR_GLCONFIG, "glow strength" );
@@ -328,8 +351,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"vec2 u1=dFdx(uv),u2=dFdy(uv);vec3 a=cross(p2,N),b=cross(N,p1),T=a*u1.x+b*u2.x,B=a*u1.y+b*u2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));\n"
 +"vec2 e=texel.xy;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)));vec3 M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.);\n"
 +"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);float gloss=mix(clamp((1.-sat*1.4)*.7+.2,.1,.9),.7+.25*h(uv),texel.w);\n"
-+"if(rel>0.){vec4 R=texture2D(t3,uv);g=R.xy*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel);gloss=R.z;}\n"
-+"vec3 u=normalize(mat3(gl_ModelViewMatrix)*vec3(0.,0.,1.)+vec3(0.,0.,.7));float s=clamp(dot(M-N,u)*(rel>0.?.85:.5)+.5,0.,1.);if(rel>0.)c.rgb*=.72+.56*texture2D(t3,uv).a;\n"
++"if(rel>0.){vec4 R=texture2D(t3,uv);g=R.ag*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel);gloss=R.r;}\n"
++"vec3 u=normalize(mat3(gl_ModelViewMatrix)*vec3(0.,0.,1.)+vec3(0.,0.,.7));float s=clamp(dot(M-N,u)*(rel>0.?.85:.5)+.5,0.,1.);if(rel>0.)c.rgb*=.72+.56*texture2D(t3,uv).b;\n"
 +"gl_FragData[0]=vec4(c.rgb*gl_Color.rgb,c.a<.5?c.a:.55+.45*s);gl_FragData[1]=vec4(M.xy,gloss+(texel.w>.5?4.:2.),vp.z);}";
 +
 +static const char fs_down[] = "#version 120\nvarying vec2 uv;uniform sampler2D t0;uniform vec2 px;uniform float cut;\n"
@@ -412,7 +435,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +
 +void NSR_Register( void )
 +{
-+	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models };
++	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_compress };
 +	for( int i = 0; i < ARRAYSIZE( v ); i++ )
 +		gEngfuncs.Cvar_RegisterVariable( v[i] );
 +}
@@ -422,10 +445,13 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	return r_nsr.value && !nsr.failed && GL_Support( GL_SHADER_OBJECTS_EXT ) && GL_Support( GL_FRAMEBUFFER_BLIT_EXT );
 +}
 +
++static void ForgetSheets( void );
++
 +void NSR_Shutdown( void )
 +{
 +	// le contexte OpenGL disparaît avec tous ses objets
 +	memset( &nsr, 0, sizeof( nsr ));
++	ForgetSheets();
 +}
 +
 +static qboolean Glows( const char *n )
@@ -863,6 +889,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +
 +	if( !NSR_Wanted() || !depthtex || !WORLDMODEL ) return false;
 +
++	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) ForgetModels();
 +	pglPushAttrib( GL_ALL_ATTRIB_BITS );
 +	if( !nsr.ready )
 +	{
@@ -885,7 +912,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		gEngfuncs.Con_Printf( S_ERROR "ref_nsr: rendu classique conserve\n" );
 +		return false;
 +	}
-+	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); ForgetModels(); }
++	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); }
 +
 +	pglDisable( GL_DEPTH_TEST ); pglDepthMask( GL_FALSE ); pglDisable( GL_BLEND ); pglDisable( GL_ALPHA_TEST );
 +	pglDisable( GL_CULL_FACE ); pglDisable( GL_FOG ); pglDisable( GL_SCISSOR_TEST ); pglDisable( GL_STENCIL_TEST );
@@ -1024,11 +1051,13 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +// ---- modèles affinés : carte de matière <texture>_nsr.tga (pente x, pente y, brillance, hauteur) et maillage arrondi.
 +// Les fichiers .mdl ne changent pas : mêmes animations, mêmes zones de tir, contrôle des fichiers du serveur respecté.
 +#define HMAP 256
-+#define NSR_MATS 64
-+#define NSR_REFINED 48
++#define NSR_MATS 256
++#define NSR_REFINED 128
 +typedef struct { int tex, relief; char name[128]; float *h; } mat_t;
 +typedef struct { word tri; float b[3], d, w; } pt_t; // point unique : triangle, coordonnées barycentriques, déplacement, épaisseur de chair
-+typedef struct { const void *key; uint numverts, numelems; int level, numpts, numv, numi, *point; uint *index; vec2_t *uv; pt_t *pt; float len; } refined_t;
++typedef struct { const void *key; uint numverts, numelems; int level, numpts, numv, numi, *point; uint *index; byte *open; vec2_t *uv; pt_t *pt; float len, inset, side; } refined_t;
++static struct { char path[128]; int relief; float *h; } sheets[64]; // reliefs lus : gardés d'une carte à l'autre
++static int numsheets;
 +static mat_t mats[NSR_MATS], *curmat;
 +static int nummats;
 +static refined_t refined[NSR_REFINED];
@@ -1041,11 +1070,12 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	if( nummats == NSR_MATS ) return NULL;
 +
 +	mat_t *m = &mats[nummats++];
-+	string path;
++	char path[128];
 +	m->tex = tex; m->relief = 0; m->h = NULL; Q_strncpy( m->name, t->name, sizeof( m->name ));
 +	if( Q_strncmp( t->name, "materials/", 10 )) return m;
 +	Q_strncpy( path, t->name, sizeof( path )); COM_StripExtension( path ); Q_strncat( path, "_nsr.tga", sizeof( path ));
-+	if( !gEngfuncs.fsapi->FileExists( path, false )) return m;
++	for( int i = 0; i < numsheets; i++ ) if( !Q_strcmp( sheets[i].path, path )) { m->relief = sheets[i].relief; m->h = sheets[i].h; return m; }
++	if( numsheets == ARRAYSIZE( sheets ) || !gEngfuncs.fsapi->FileExists( path, false )) return m;
 +
 +	rgbdata_t *pic = gEngfuncs.FS_LoadImage( path, NULL, 0 );
 +	if( !pic ) return m;
@@ -1059,7 +1089,16 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +			for( int j = 0; j < sy; j++ ) for( int i = 0; i < sx; i++ ) sum += pic->buffer[(( y * sy + j ) * pic->width + x * sx + i ) * 4 + 3];
 +			m->h[y * HMAP + x] = sum / ( 255.0f * sx * sy ) - 0.5f;
 +		}
-+		m->relief = GL_LoadTexture( path, NULL, 0, 0 );
++		// l'image compressée garde mieux sa composante alpha et son vert : on y met les pentes, brillance en rouge, hauteur en bleu
++		int red = pic->type == PF_RGBA_32 ? 0 : 2;
++		for( byte *p = pic->buffer, *end = p + pic->width * pic->height * 4; p < end; p += 4 )
++		{
++			byte x = p[red], gloss = p[2 - red], height = p[3];
++			p[3] = x; p[red] = gloss; p[2 - red] = height;
++		}
++		SetBits( pic->flags, IMAGE_HAS_ALPHA|IMAGE_HAS_COLOR );
++		m->relief = GL_LoadTextureFromBuffer( path, pic, 0, false );
++		Q_strncpy( sheets[numsheets].path, path, sizeof( sheets[0].path )); sheets[numsheets].relief = m->relief; sheets[numsheets++].h = m->h;
 +		gEngfuncs.Con_Reportf( "ref_nsr: matiere %s\n", path );
 +	}
 +	gEngfuncs.FS_FreeImage( pic );
@@ -1089,11 +1128,22 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	r->pt = Mem_Calloc( r_temppool, sizeof( pt_t ) * r->numv ); r->index = Mem_Malloc( r_temppool, sizeof( uint ) * tris * level * level * 3 );
 +	for( uint i = 0; i < m->numverts; i++ ) maxweld = Q_max( maxweld, m->idx[i] );
 +	int *corner = Mem_Malloc( r_temppool, sizeof( int ) * ( maxweld + 1 )), *hash = Mem_Malloc( r_temppool, sizeof( int ) * 8192 );
-+	typedef struct { int a, b, first, next; } edge_t;
++	typedef struct { int a, b, first, next, uses; } edge_t;
++	int *side = Mem_Malloc( r_temppool, sizeof( int ) * tris * 3 ); r->open = Mem_Calloc( r_temppool, tris );
 +	edge_t *edges = Mem_Malloc( r_temppool, sizeof( edge_t ) * tris * 3 ); int numedges = 0;
 +	float *len = Mem_Calloc( r_temppool, sizeof( float ) * ( maxweld + 1 )), *cnt = Mem_Calloc( r_temppool, sizeof( float ) * r->numv ); int *deg = Mem_Calloc( r_temppool, sizeof( int ) * ( maxweld + 1 ));
 +	memset( corner, -1, sizeof( int ) * ( maxweld + 1 )); memset( hash, -1, sizeof( int ) * 8192 );
-+	r->len = 0;
++	r->len = 0; r->inset = -1;
++
++	// normales à l'envers dans le fichier d'origine (fade) : le relief se creuserait au lieu de ressortir
++	float facing = 0;
++	for( int t = 0; t < tris && RI.currententity != tr.viewent; t++ )
++	{
++		const word *q = &m->elems[t * 3]; vec3_t a, b, f, s; int c0 = q[0] - m->base, c1 = q[1] - m->base, c2 = q[2] - m->base;
++		VectorSubtract( m->weld[m->idx[c1]], m->weld[m->idx[c0]], a ); VectorSubtract( m->weld[m->idx[c2]], m->weld[m->idx[c0]], b ); CrossProduct( a, b, f );
++		VectorAdd( m->norms[c0], m->norms[c1], s ); VectorAdd( s, m->norms[c2], s ); facing += DotProduct( f, s );
++	}
++	r->side = facing > 0 ? -1 : 1;
 +
 +	for( int t = 0; t < tris; t++ ) for( int k = 0; k < 3; k++ )
 +	{
@@ -1109,8 +1159,20 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		{
 +			int a = Q_min( w[k], w[( k + 1 ) % 3] ), b = Q_max( w[k], w[( k + 1 ) % 3] ), q = ( a * 31 + b ) & 8191;
 +			for( e[k] = hash[q]; e[k] >= 0 && ( edges[e[k]].a != a || edges[e[k]].b != b ); e[k] = edges[e[k]].next );
-+			if( e[k] < 0 ) { e[k] = numedges++; edges[e[k]] = ( edge_t ){ a, b, -1, hash[q] }; hash[q] = e[k]; }
++			if( e[k] < 0 ) { e[k] = numedges++; edges[e[k]] = ( edge_t ){ a, b, -1, hash[q], 0 }; hash[q] = e[k]; }
++			edges[e[k]].uses++; side[t * 3 + k] = e[k];
 +		}
++	}
++	// bord du maillage ou couture entre deux textures : reste exactement à sa place, sinon une fente s'ouvre
++	for( int t = 0; t < tris; t++ ) for( int k = 0; k < 3; k++ ) if( edges[side[t * 3 + k]].uses == 1 )
++	{
++		SetBits( r->open[t], BIT( k ));
++		len[edges[side[t * 3 + k]].a] = len[edges[side[t * 3 + k]].b] = 0;
++	}
++	for( int t = 0; t < tris; t++ )
++	{
++		int c[3], w[3], *e = &side[t * 3];
++		for( int k = 0; k < 3; k++ ) { c[k] = m->elems[t * 3 + k] - m->base; w[k] = m->idx[c[k]]; }
 +		int start = n;
 +		for( int i = 0; i <= level; i++ ) for( int j = 0; j <= level - i; j++, n++ )
 +		{
@@ -1145,16 +1207,28 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	}
 +	for( int i = 0; i < r->numpts; i++ ) if( cnt[i] ) r->pt[i].d /= cnt[i];
 +	gEngfuncs.Con_Reportf( "ref_nsr: maillage %d -> %d triangles, %d aretes\n", tris, r->numi / 3, numedges );
-+	Mem_Free( corner ); Mem_Free( hash ); Mem_Free( edges ); Mem_Free( len ); Mem_Free( cnt ); Mem_Free( deg );
++	Mem_Free( corner ); Mem_Free( hash ); Mem_Free( edges ); Mem_Free( side ); Mem_Free( len ); Mem_Free( cnt ); Mem_Free( deg );
 +	return r;
++}
++
++static void ForgetSheets( void )
++{
++	for( int i = 0; i < numsheets; i++ ) Mem_Free( sheets[i].h );
++	numsheets = nummats = 0;
 +}
 +
 +// changement de carte : les adresses et numéros de textures peuvent resservir
 +static void ForgetModels( void )
 +{
-+	for( int i = 0; i < numrefined; i++ ) { Mem_Free( refined[i].point ); Mem_Free( refined[i].uv ); Mem_Free( refined[i].pt ); Mem_Free( refined[i].index ); }
-+	for( int i = 0; i < nummats; i++ ) if( mats[i].h ) Mem_Free( mats[i].h );
++	for( int i = 0; i < numrefined; i++ ) { Mem_Free( refined[i].point ); Mem_Free( refined[i].uv ); Mem_Free( refined[i].pt ); Mem_Free( refined[i].index ); Mem_Free( refined[i].open ); }
 +	numrefined = nummats = 0;
++
++	// lit les reliefs pendant le chargement de la carte : rien à charger quand un alien apparaît
++	for( int i = 1; i < MAX_TEXTURES && r_nsr_models.value; i++ )
++	{
++		const char *n = R_GetTexture( i )->name;
++		if( !Q_strncmp( n, "materials/models/", 17 ) && !Q_stristr( n, "_nsr.tga" )) Material( i );
++	}
 +}
 +
 +qboolean NSR_DrawRefined( const nsr_mesh_t *m )
@@ -1164,6 +1238,14 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +
 +	if( !curmat || !curmat->h || !r_nsr_models.value || !e ) return false;
 +	float dist = VectorDistance( RI.rvp.vieworigin, e->origin );
++	if( e == tr.viewent ) dist = 0;
++	else
++	{
++		// les grands modèles ont de grandes facettes : ils restent affinés de plus loin (4,4 : skulk)
++		float side = 0; uint n = Q_min( m->numelems, 96 );
++		for( uint i = 0; i < n; i += 3 ) side += VectorDistance( m->weld[m->idx[m->elems[i] - m->base]], m->weld[m->idx[m->elems[i + 1] - m->base]] );
++		dist /= sqrt( bound( 1.0f, side / ( Q_max( n / 3, 1 ) * 4.4f ), 6.0f ));
++	}
 +	int level = dist < 180 ? 5 : dist < 350 ? 4 : dist < 600 ? 3 : dist < 1100 ? 2 : 0;
 +	refined_t *r = level ? Refined( m, level, curmat->h ) : NULL;
 +	if( !r ) return false;
@@ -1174,12 +1256,12 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		nor = Mem_Realloc( r_temppool, nor, sizeof( vec3_t ) * room ); col = Mem_Realloc( r_temppool, col, 4 * room );
 +	}
 +	for( uint i = 0; i < m->numverts; i++ ) VectorClear( wn[m->idx[i]] );
-+	for( uint i = 0; i < m->numverts; i++ ) VectorAdd( wn[m->idx[i]], m->norms[i], wn[m->idx[i]] );
++	for( uint i = 0; i < m->numverts; i++ ) VectorMA( wn[m->idx[i]], r->side, m->norms[i], wn[m->idx[i]] );
 +	for( uint i = 0; i < m->numverts; i++ ) VectorNormalizeFast( wn[m->idx[i]] );
 +
 +	// triangles courbes (Vlachos et al., PN triangles) : les bords ne dépendent que de leurs deux extrémités
 +	int last = -1; vec3_t V[3], N[3], C[3][2], M = { 0 }; float amp = r->len * 0.17f * r_nsr_models.value;
-+	float inset = r->len * 0.043f; // arrondir gonfle : on rentre d'autant, pour garder la surface visible d'origine
++	float swell = 0, flesh = 0, inset = r->inset;
 +	for( int i = 0; i < r->numpts; i++ )
 +	{
 +		const pt_t *p = &r->pt[i];
@@ -1190,7 +1272,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +			for( int k = 0; k < 3; k++ ) for( int o = 0; o < 2; o++ )
 +			{
 +				int q = ( k + 1 + o ) % 3; vec3_t d; VectorSubtract( V[q], V[k], d );
-+				float l = VectorLength( d ) * 0.22f, s = bound( -l, DotProduct( d, N[k] ), l );
++				float l = VectorLength( d ) * 0.22f, s = FBitSet( r->open[last], BIT( o ? q : k )) ? 0 : bound( -l, DotProduct( d, N[k] ), l );
 +				for( int c = 0; c < 3; c++ ) { C[k][o][c] = ( 2 * V[k][c] + V[q][c] - s * N[k][c] ) / 3; M[c] += C[k][o][c] / 4; }
 +			}
 +			for( int c = 0; c < 3; c++ ) M[c] -= ( V[0][c] + V[1][c] + V[2][c] ) / 6;
@@ -1202,7 +1284,18 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +			for( int k = 0; k < 3; k++ ) { x += b[k] * b[k] * ( b[k] * V[k][c] + 3 * b[( k + 1 ) % 3] * C[k][0][c] + 3 * b[( k + 2 ) % 3] * C[k][1][c] ); n[c] += b[k] * N[k][c]; }
 +			pts[i][c] = x;
 +		}
-+		VectorNormalizeFast( n ); VectorMA( pts[i], p->d * amp - p->w * inset, n, pts[i] );
++		VectorNormalizeFast( n );
++		if( r->inset < 0 )
++		{
++			vec3_t flat; for( int c = 0; c < 3; c++ ) flat[c] = pts[i][c] - ( b[0] * V[0][c] + b[1] * V[1][c] + b[2] * V[2][c] );
++			swell += DotProduct( flat, n ) + p->d * amp; flesh += p->w; inset = 0;
++		}
++		VectorMA( pts[i], p->d * amp - p->w * inset, n, pts[i] );
++	}
++	if( r->inset < 0 )
++	{
++		// arrondir gonfle : on rentre d'autant, pour garder la surface visible d'origine
++		r->inset = 1.32f * Q_max( 0, swell / Q_max( flesh, 1 )); // 1,32 : mesuré sur les silhouettes
 +	}
 +	for( int t = 0, v = 0; t < (int)m->numelems / 3; t++ )
 +	{
@@ -1211,7 +1304,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		{
 +			float b2 = i / (float)r->level, b1 = j / (float)r->level, b0 = 1 - b1 - b2;
 +			VectorCopy( pts[r->point[v]], pos[v] );
-+			for( int c = 0; c < 3; c++ ) nor[v][c] = m->norms[c0][c] * b0 + m->norms[c1][c] * b1 + m->norms[c2][c] * b2;
++			for( int c = 0; c < 3; c++ ) nor[v][c] = r->side * ( m->norms[c0][c] * b0 + m->norms[c1][c] * b1 + m->norms[c2][c] * b2 );
 +			for( int c = 0; c < 4; c++ ) col[v][c] = m->color[c0][c] * b0 + m->color[c1][c] * b1 + m->color[c2][c] * b2 + 0.5f;
 +		}
 +	}
@@ -1234,7 +1327,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	if( !nsr.wallon || !WallReady() || RI.fogEnabled || RI.fogCustom || !Opaque( flags ) || glState.activeTMU != XASH_TEXTURE0 ) return false;
 +
 +	const char *name = RI.currentmodel ? RI.currentmodel->name : "";
-+	static const char *wet[] = { "skulk", "gorge", "lerk", "fade", "onos", "alien", "hive", "egg", "spore", "chamber", "resource_alien", "web", "bite", "spit", "claw", "swipe", "umbra" };
++	static const char *wet[] = { "skulk", "gorge", "lerk", "fade", "onos", "alien", "hive", "egg", "spore", "chamber", "resource_alien", "web", "bite", "spit", "claw", "swipe", "umbra", "gestat", "models/ba_", "models/v_lvl", "agibs" };
 +	float flesh = 0;
 +	for( int i = 0; i < ARRAYSIZE( wet ); i++ ) if( Q_stristr( name, wet[i] )) flesh = 1;
 +
@@ -1244,7 +1337,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglUseProgramObjectARB( nsr.skin );
 +	pglUniform4fARB( nsr.skin_texel, 0.5f / Q_max( t->srcWidth, 1 ), 0.5f / Q_max( t->srcHeight, 1 ), r_nsr_relief.value, flesh );
 +	curmat = r_nsr_models.value ? Material( glState.currentTexturesIndex[XASH_TEXTURE0] ) : NULL;
-+	pglUniform1fARB( nsr.skin_rel, curmat && curmat->relief ? 1.3f : 0.0f );
++	pglUniform1fARB( nsr.skin_rel, !curmat || !curmat->relief ? 0.0f : RI.currententity == tr.viewent ? 0.75f : 1.3f ); // collé à l'œil : relief plus doux
 +	if( curmat && curmat->relief ) BindRelief( curmat->relief );
 +	DrawTo( true );
 +	return true;
