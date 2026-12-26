@@ -18,8 +18,13 @@ Aucune carte de NS ne contient d'entité de brouillard.
 
 `scripts/build-nsr.sh` compile `out/ref_nsr.dll` ; le kit l'inclut avec ce correctif, et F9 change de rendu en jeu.
 
-Avec les nouvelles textures (ns_eclipse, 16 mesures d'aliens) : contraste médian 1,10 fois l'original, 3 mesures sur 16 en baisse
-de plus de 15 %, comme avec les textures d'origine aux mêmes endroits ; les trois viennent de la même salle. À reprendre.
+Avec les nouvelles textures et les ombres adoucies : contraste médian des aliens 1,13 et 1,15 fois l'original dans deux salles de
+ns_eclipse, 1,60 sur ns_tanith ; aucune des 33 mesures d'aliens ne baisse de plus de 15 %. Côté marines, une mesure sur 5
+baisse de plus de 15 % sur ns_tanith (7 % des mesures sur ns_eclipse).
+
+Aliens camouflés : leur volume est retiré de la profondeur après leur dessin (`GL_HoldDepth`) et ils ne touchent plus au relief
+(`NSR_KeepRelief`). Sans cela, l'éclairage dessinait leur silhouette (jusqu'à 3,1 fois plus visibles). Mesuré après correction :
+visibilité de 0,90 à 1,04 fois l'original (skulk, fade, onos ; opacités 30 et 90 ; ns_eclipse et ns_tanith). Outils : `camou.sh`, `vue.cpp`.
 Les 29 cartes se chargent avec tout activé ; mémoire maximale 2,5 Go, d'où le Windows 64 bits.
 
 Reste à faire : lancement et fluidité sous Windows.
