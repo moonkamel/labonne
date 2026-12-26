@@ -3,7 +3,7 @@
 # Usage : scripts/build-xash.sh linux|win32
 # Prérequis (Ubuntu 24.04) : gcc-multilib g++-multilib mingw-w64 cmake ninja-build
 #   libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386
-#   libxi-dev:i386 libxss-dev:i386 libasound2-dev:i386
+#   libxi-dev:i386 libxss-dev:i386 libasound2-dev:i386 mesa-common-dev:i386 libgl-dev:i386
 set -euo pipefail
 
 TARGET="${1:-}"

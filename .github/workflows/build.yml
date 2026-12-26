@@ -12,7 +12,7 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends gcc-multilib g++-multilib cmake ninja-build 7zip python3-pytest \
-            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxss-dev:i386 libasound2-dev:i386
+            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxss-dev:i386 libasound2-dev:i386 mesa-common-dev:i386 libgl-dev:i386
       - run: python3 -m pytest tests -q
       - run: scripts/build-xash.sh linux
       - uses: actions/upload-artifact@v7
