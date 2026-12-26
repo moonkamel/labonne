@@ -28,3 +28,12 @@ visibilité de 0,90 à 1,04 fois l'original (skulk, fade, onos ; opacités 30 et
 Les 29 cartes se chargent avec tout activé ; mémoire maximale 2,5 Go, d'où le Windows 64 bits.
 
 Reste à faire : lancement et fluidité sous Windows.
+
+## Modèles affinés (pilote : skulk)
+
+Les fichiers `.mdl` ne changent pas (le serveur contrôle qu'ils sont d'origine) : le maillage est arrondi et découpé à l'affichage
+(triangles PN, 986 -> 24 650 triangles de près, moins de loin), puis déplacé par la hauteur de `<texture>_nsr.tga`, que fabrique
+`tools/modeles/relief.py`. Squelette, animations et zones de tir sont donc ceux d'origine. `r_nsr_models 0` coupe l'effet.
+Mesuré : surface visible 0,999 fois l'original (0,990 à 1,008, six poses, `silhouette.py`), pas de fente, 1 à 3 ms de calcul par
+skulk très proche (processeur de la machine d'essai, occupé à dessiner sans carte graphique). Non mesuré sous Windows.
+Le rendu gardait mal la couleur et le grain des peaux (bleu écrasé, lissage des bords appliqué partout) : corrigé pour tous les modèles.

@@ -42,14 +42,14 @@ static void StartFrame()
 		e->v.velocity[0] = e->v.velocity[1] = 0; e->v.takedamage = 0; e->v.angles[1] = e->v.v_angle[1] = vyaw + 150 + k * 25; e->v.angles[0] = e->v.v_angle[0] = 0; k++;
 	}
 	// NSR_OBJET=<fichier> : "modèle séquence distance hauteur" ; pose un modèle seul devant le joueur
-	static edict_t *obj; static char ol[128]; char oo[128] = "", mo[96]; int sq; float di, ha; int am = 255; const char *no = getenv( "NSR_OBJET" ); FILE *fo = pose && no ? fopen( no, "r" ) : 0;
+	static edict_t *obj; static char ol[128]; char oo[128] = "", mo[96]; int sq; float di, ha; int am = 255; float ya = 142; const char *no = getenv( "NSR_OBJET" ); FILE *fo = pose && no ? fopen( no, "r" ) : 0;
 	if( fo ) { fgets( oo, 128, fo ); fclose( fo ); }
-	if( strcmp( oo, ol ) && sscanf( oo, "%95s %d %f %f %d", mo, &sq, &di, &ha, &am ) >= 4 )
+	if( strcmp( oo, ol ) && sscanf( oo, "%95s %d %f %f %d %f", mo, &sq, &di, &ha, &am, &ya ) >= 4 )
 	{
 		strcpy( ol, oo );
 		if( !obj ) obj = eng.pfnCreateNamedEntity( eng.pfnAllocString( "info_target" ));
 		float r = vyaw * M_PI / 180, p[3] = { vx + cosf( r ) * di, vy + sinf( r ) * di, vz }, q[3] = { p[0], p[1], vz - 300 }; TraceResult t; eng.pfnTraceLine( p, q, 1, obj, &t );
-		p[2] = t.vecEndPos[2] + ha; eng.pfnSetModel( obj, eng.pfnSzFromIndex( eng.pfnAllocString( mo ))); obj->v.solid = 0; obj->v.movetype = 0; obj->v.sequence = sq; obj->v.framerate = 1; obj->v.animtime = globals->time; obj->v.angles[1] = vyaw + 180 - 38; for( int k = 0; k < 4; k++ ) obj->v.controller[k] = 127;
+		p[2] = t.vecEndPos[2] + ha; eng.pfnSetModel( obj, eng.pfnSzFromIndex( eng.pfnAllocString( mo ))); obj->v.solid = 0; obj->v.movetype = 0; obj->v.sequence = sq; obj->v.framerate = getenv( "NSR_FIGE" ) ? 0 : 1; obj->v.frame = 60; obj->v.animtime = globals->time; obj->v.angles[1] = vyaw + ya; for( int k = 0; k < 4; k++ ) obj->v.controller[k] = 127;
 		eng.pfnSetOrigin( obj, p ); obj->v.rendermode = am < 255 ? kRenderTransTexture : kRenderNormal; obj->v.renderamt = am; printf( "UI: objet %s sol %.0f\n", mo, t.vecEndPos[2] ); fflush( stdout );
 	}
 	static float next; static char lu[128];
