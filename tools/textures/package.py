@@ -1,27 +1,36 @@
 """Prépare le pack de textures : pack/liste.txt et pack/images-N/ (parties d'environ 90 Mo). Usage : package.py <sortie>"""
 import json,os,sys,shutil,collections
 from PIL import Image
+from budget import plan
 I=json.load(open('index.json'))['tex']; out=sys.argv[1]; HL=out+'-halflife'   # textures de Valve : pack séparé, usage personnel
-for d in(out,HL):
-    if os.path.isdir(d): shutil.rmtree(d)
-place=collections.defaultdict(list); byname=collections.defaultdict(collections.Counter); case={}
+F=plan(I); place=collections.defaultdict(list); byname=collections.defaultdict(collections.Counter); case={}   # clés : (image, facteur)
 for k,v in I.items():
     for u in v['uses']:
-        if u.startswith('maps/'): n=u.split('/',2)[2]; byname[n.lower()][k]+=1; case.setdefault(n.lower(),n)
-        elif u.startswith('sky/'): place[k].append('ns_addon/gfx/env/'+u[4:])
-        else: place[k].append('ns/materials/'+u)
+        q=(k,F[k,u])
+        if u.startswith('maps/'): n=u.split('/',2)[2]; byname[n.lower()][q]+=1; case.setdefault(n.lower(),n)
+        elif u.startswith('sky/'): place[q].append('ns_addon/gfx/env/'+u[4:])
+        else: place[q].append('ns/materials/'+u)
 # le moteur cherche d'abord dans maps/<carte>, puis dans common : la version la plus courante va dans common
-for n,c in byname.items(): place[c.most_common(1)[0][0]].append('ns/materials/common/'+case[n])
+common={n:max(c,key=lambda q:(c[q],q[1],q[0])) for n,c in byname.items()}
+for n,q in common.items(): place[q].append('ns/materials/common/'+case[n])
 for k,v in I.items():
     for u in v['uses']:
-        if u.startswith('maps/') and byname[u.split('/',2)[2].lower()].most_common(1)[0][0]!=k: place[k].append('ns/materials/'+u)
+        q=(k,F[k,u])
+        if u.startswith('maps/') and common[u.split('/',2)[2].lower()]!=q: place[q].append('ns/materials/'+u)
 def write(dst,keys):
-    part,size,lines,tot,tga=1,0,[],0,0
-    for k in keys:
-        f=next((f'out/base/{k}{e}' for e in('.png','.jpg') if os.path.exists(f'out/base/{k}{e}')),None)
-        if f is None: sys.exit(f'texture absente : {k} {place[k][:2]}')
-        s=os.path.getsize(f)
-        if size+s>90e6: part+=1; size=0
-        size+=s; tot+=s; d=f'{dst}/images-{part}'; os.makedirs(d,exist_ok=True); shutil.copy(f,d); lines.append('|'.join([os.path.basename(f)]+place[k])); w,h=Image.open(f).size; tga+=w*h*(4 if f.endswith('png') else 3)*len(place[k])
-    open(f'{dst}/liste.txt','w').write('\n'.join(lines)+'\n'); print(dst,'images',len(lines),'emplacements',sum(len(place[k]) for k in keys),'parties',part,'Mo',round(tot/1e6),'Mo TGA',round(tga/1e6))
-write(out,[k for k in sorted(place) if not I[k].get('valve')]); write(HL,[k for k in sorted(place) if I[k].get('valve')])
+    part,size,lines,tot,tga=1,0,[],0,0; os.makedirs(dst)
+    for q in keys:
+        k,s=q; f=next((f'out/base/{k}{e}' for e in('.png','.jpg') if os.path.exists(f'out/base/{k}{e}')),None)
+        if f is None: sys.exit(f'texture absente : {k} {place[q][:2]}')
+        t=f'{dst}/tmp{f[-4:]}'
+        if s==4: shutil.copy(f,t)
+        else: im=Image.open(f); im=im.resize((im.width*s//4,im.height*s//4),Image.LANCZOS); im.save(t,**({} if f.endswith('png') else dict(quality=93,subsampling=0)))
+        n=os.path.getsize(t)
+        if size+n>90e6: part+=1; size=0
+        size+=n; tot+=n; d=f'{dst}/images-{part}'; os.makedirs(d,exist_ok=True); nom=k+('' if s==4 else f'-x{s}')+f[-4:]; w,h=Image.open(t).size; os.rename(t,f'{d}/{nom}')
+        lines.append('|'.join([nom]+place[q])); tga+=w*h*(4 if nom.endswith('png') else 3)*len(place[q])
+    open(f'{dst}/liste.txt','w').write('\n'.join(lines)+'\n'); print(dst,'images',len(lines),'emplacements',sum(len(place[q]) for q in keys),'parties',part,'Mo',round(tot/1e6),'Mo TGA',round(tga/1e6))
+if __name__=='__main__':
+    for d in(out,HL):
+        if os.path.isdir(d): shutil.rmtree(d)
+    write(out,[q for q in sorted(place) if not I[q[0]].get('valve')]); write(HL,[q for q in sorted(place) if I[q[0]].get('valve')])

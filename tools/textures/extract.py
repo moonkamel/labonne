@@ -24,6 +24,13 @@ for f in sorted(glob.glob(R+'models/**/*.mdl',recursive=True)):
         nm,fl,w,h,ix=struct.unpack_from('<64s4i',d,ti+80*i); nm=os.path.splitext(os.path.basename(nm.split(b'\0')[0].decode('latin1').replace('\\','/')))[0]
         if nm.lower().startswith(('dm_base','remap')) : skipm.append(rel+'/'+nm); continue
         add(d[ix:ix+w*h],d[ix+w*h:ix+w*h+768],w,h,bool(fl&0x40),'mdl',f'{rel}/{nm}')
+HLM='../steam/hlds/valve/models/'  # modèles de Half-Life chargés par NS (débris, caisse d'arme), fournis par le joueur
+for rel in('w_weaponbox','fleshgibs','computergibs','glassgibs','metalplategibs','cindergibs','rockgibs','ceilinggibs','woodgibs'):
+    if not os.path.exists(HLM+rel+'.mdl') or 'models/'+rel+'.mdl' in low: continue
+    d=open(HLM+rel+'.mdl','rb').read(); nt,ti=struct.unpack_from('<ii',d,180)
+    for i in range(nt):
+        nm,fl,w,h,ix=struct.unpack_from('<64s4i',d,ti+80*i); nm=os.path.splitext(os.path.basename(nm.split(b'\0')[0].decode('latin1').replace('\\','/')))[0]
+        add(d[ix:ix+w*h],d[ix+w*h:ix+w*h+768],w,h,bool(fl&0x40),'mdl',f'models/{rel}/{nm}',True)
 def mip(d,o):
     nm,w,h,*of=struct.unpack_from('<16s6I',d,o); return nm.split(b'\0')[0].decode('latin1'),w,h,of
 def pixpal(d,o,w,h,of):
