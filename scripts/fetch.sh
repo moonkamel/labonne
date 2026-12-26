@@ -38,7 +38,7 @@ fetch_xash() {
 # Compilation officielle (MSVC), indispensable sous Windows : le client.dll de NS attend
 # un vgui.dll compilé avec MSVC, qu'une compilation MinGW ne peut pas fournir.
 fetch_xash_win32() {
-	[ -d "$WORK_DIR/xash-win32" ] && { echo "Xash3D Windows déjà présent"; return; }
+	[ -d "$WORK_DIR/xash-official" ] && { echo "Xash3D Windows déjà présent"; return; }
 	local tmp
 	tmp="$(mktemp -d "$WORK_DIR/.xash.XXXXXX")"
 	# shellcheck disable=SC2064
@@ -50,7 +50,7 @@ fetch_xash_win32() {
 		exit 1
 	fi
 	7z x -y -o"$tmp/xash" "$tmp/xash.7z" > /dev/null
-	mv "$tmp/xash" "$WORK_DIR/xash-win32"
+	mv "$tmp/xash" "$WORK_DIR/xash-official"
 }
 
 case "${1:-all}" in

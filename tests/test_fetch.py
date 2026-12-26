@@ -49,4 +49,4 @@ def test_xash_win32_bad_checksum_fails(tmp_path):
     result = fetch(tmp_path / "x.7z", "0" * 64, tmp_path / "work", target="xash-win32")
     assert result.returncode != 0
     assert "empreinte" in result.stderr
-    assert not (tmp_path / "work/xash-win32").exists()
+    assert not (tmp_path / "work/xash-official").exists()
