@@ -91,4 +91,12 @@ Describe 'Install-NSR' {
         New-File (Join-Path "$pack-halflife" 'liste.txt') 'z.jpg|common/z'
         { Install $W @{ TexturesPath = $pack } } | Should -Throw '*incomplet*'
     }
+    It "copie tels quels les fichiers d'interface du pack" {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path $pack 'liste.txt') ''
+        New-File (Join-Path $pack 'fichiers/ns_addon/sprites/mainhud.spr') 'interface fine'
+        Install $W @{ TexturesPath = $pack } 3>$null
+        [IO.File]::ReadAllText((Join-Path $W.Dest 'ns_addon/sprites/mainhud.spr')) | Should -Be 'interface fine'
+        Join-Path $W.Dest 'Lancer-NSR-remaster.cmd' | Should -Exist
+    }
 }

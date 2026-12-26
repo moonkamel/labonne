@@ -90,7 +90,12 @@ try {
         try {
             Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Textures.cs'))) -ReferencedAssemblies System.Drawing
             $count = 0
-            foreach ($pack in $packs) { $count += [NsrTextures]::Convert($pack, $staging) }
+            foreach ($pack in $packs) {
+                $count += [NsrTextures]::Convert($pack, $staging)
+                # interface et menus : déjà au format du jeu, copiés tels quels
+                $files = Join-Path $pack 'fichiers'
+                if (Test-Path -LiteralPath $files) { Get-ChildItem -LiteralPath $files | Copy-Item -Destination $staging -Recurse -Force }
+            }
             Write-Host "$count textures installées."
         }
         catch {
