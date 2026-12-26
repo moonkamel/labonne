@@ -69,3 +69,29 @@ def test_compresse_les_grandes_images_pour_le_nouveau_rendu(exe, tmp_path):
     h = Image.open(m / "c_nsr.tga"); assert h.size == (256, 256)
     assert abs(np.asarray(h)[..., 3].astype(int) - w[::2, ::2, 3]).mean() < 2
     assert not (m / "petit.dds").exists()
+
+def test_calcule_le_relief_des_murs(exe, tmp_path):
+    """Un joint sombre peint sur un mur devient un creux ; l'aplat reste plat ; ni les décalcomanies ni les images découpées n'en ont."""
+    p = tmp_path / "pack"; (p / "images").mkdir(parents=True)
+    a = np.full((256, 512, 3), 130, np.uint8); a[:, 200:212] = 25
+    Image.fromarray(a).save(p / "images/mur.png"); Image.fromarray(np.dstack([a, a[..., 0]])).save(p / "images/trou.png")
+    (p / "liste.txt").write_text("mur.png|ns/materials/common/mur|ns/materials/maps/x.bsp/mur|ns/materials/decals/mur\ntrou.png|ns/materials/common/{trou\n")
+    r = convert(exe, p, tmp_path / "out"); assert (r.returncode, r.stdout) == (0, "4"), r.stdout
+    m = tmp_path / "out/ns/materials"
+    d = np.asarray(Image.open(m / "common/mur_nsr.dds").convert("RGBA")).astype(int)   # brillance, pente y, hauteur, pente x
+    assert d.shape == (256, 512, 4) and (m / "maps/x.bsp/mur_nsr.dds").exists()
+    assert d[:, 204:208, 2].mean() < d[:, 100:110, 2].mean() - 40
+    assert abs(d[:, 60:120, 3].mean() - 128) < 2 and abs(d[:, 60:120, 1].mean() - 128) < 2
+    left, right = d[:, 197:202, 3].mean() - 128, d[:, 210:215, 3].mean() - 128
+    assert left < -8 and right > 8
+    assert not list(m.glob("**/*trou_nsr*")) and not list(m.glob("decals/*_nsr*")) and not list(m.glob("**/*_nsr.tga"))
+
+def test_murs_en_pleine_taille(exe, tmp_path):
+    """Pack « textures-cartes » : image compressée en pleine taille, image .tga de secours réduite de moitié (mémoire)."""
+    p = tmp_path / "textures-cartes"; (p / "images").mkdir(parents=True)
+    Image.new("RGB", (1024, 512), (90, 100, 110)).save(p / "images/m.png")
+    (p / "liste.txt").write_text("m.png|ns/materials/common/m\n")
+    assert convert(exe, p, tmp_path / "out").returncode == 0
+    m = tmp_path / "out/ns/materials/common"
+    assert Image.open(m / "m.dds").size == (1024, 512) and Image.open(m / "m_nsr.dds").size == (1024, 512)
+    assert Image.open(m / "m.tga").size == (512, 256)

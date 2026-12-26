@@ -32,18 +32,24 @@ public static class NsrTextures
         string[] lines = File.ReadAllLines(Path.Combine(pack, "liste.txt"));
         string root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
         int count = 0;
+        bool full = Path.GetFileName(pack.TrimEnd('/', '\\')) == "textures-cartes";
         // les images peuvent être réparties dans images, images-1, images-2...
         Dictionary<string, string> images = new Dictionary<string, string>();
         foreach (string dir in Directory.GetDirectories(pack, "images*"))
             foreach (string f in Directory.GetFiles(dir)) images[Path.GetFileName(f)] = f;
-        Parallel.ForEach(lines, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, line =>
+        Parallel.ForEach(lines, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(8, Math.Max(1, Environment.ProcessorCount - 1)) }, line =>
         {
             string[] parts = line.Split('|');
             if (parts.Length < 2) return;
             byte[] tga = ToTga(images[parts[0]]);
             byte[] material = tga[16] == 24 ? Brighten(tga) : tga;   // 24 bits : image opaque
             bool relief = tga[16] == 32 && Path.GetFileNameWithoutExtension(parts[0]).EndsWith("_nsr");
-            byte[] small = relief ? Heights(tga) : null, dds = relief || tga[16] == 24 ? Compress(material, relief) : null;
+            byte[] wall = null;
+            for (int i = 1; i < parts.Length && wall == null; i++)
+                if (tga[16] == 24 && IsWall(parts[i])) wall = Compress(WallRelief(tga, parts[0].Contains("-x2.") ? 0.5f : 1f), true, 64);
+            byte[] small = relief ? Heights(tga) : null, dds = relief || tga[16] == 24 ? Compress(material, relief, 256) : null;
+            // murs en pleine taille : le moteur lit le .dds ; le .tga de secours, non compressé, est réduit pour tenir en mémoire
+            if (full && dds != null) small = Half(material);
             for (int i = 1; i < parts.Length; i++)
             {
                 string path = Path.GetFullPath(Path.Combine(root, parts[i] + ".tga"));
@@ -53,6 +59,8 @@ public static class NsrTextures
                 File.WriteAllBytes(path, inGame ? (small ?? material) : tga);
                 string packed = path.Substring(0, path.Length - 4) + ".dds";
                 if (inGame && dds != null) File.WriteAllBytes(packed, dds); else File.Delete(packed);
+                packed = path.Substring(0, path.Length - 4) + "_nsr.dds";
+                if (IsWall(parts[i])) { if (wall != null) File.WriteAllBytes(packed, wall); else File.Delete(packed); }
                 System.Threading.Interlocked.Increment(ref count);
             }
         });
@@ -98,10 +106,120 @@ public static class NsrTextures
         return o;
     }
 
-    static byte[] Compress(byte[] tga, bool relief)
+    // murs, sols et plafonds des cartes, sauf l'eau
+    static bool IsWall(string path)
+    {
+        return (path.StartsWith("ns/materials/common/") || path.StartsWith("ns/materials/maps/")) && !Path.GetFileName(path).StartsWith("!");
+    }
+
+    // relief d'un mur lu dans sa peinture : ce qui est plus sombre que son entourage est creux. Même format que relief.py et metal.py
+    // (pente x, pente y, brillance, hauteur) ; k : taille du détail (1 pour une image agrandie 4 fois).
+    static byte[] WallRelief(byte[] tga, float k)
+    {
+        int w = tga[12] | tga[13] << 8, h = tga[14] | tga[15] << 8, n = w * h;
+        float[] L = new float[n], sat = new float[n], t = new float[n];
+        for (int i = 0, s = 18; i < n; i++, s += 3)
+        {
+            float r = tga[s + 2], g = tga[s + 1], b = tga[s], mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
+            L[i] = (float)Math.Pow((r * .3f + g * .59f + b * .11f) / 255, .678); sat[i] = (mx - mn) / Math.Max(mx, 12);
+        }
+        float[] scale = { 1.1f, 2.6f, 6, 15 }, weight = { .34f, .40f, .38f, .22f };
+        for (int q = 0; q < 4; q++)
+        {
+            float[] a = Blur(L, w, h, scale[q] * k), b = Blur(L, w, h, scale[q] * 2.2f * k), e = new float[n];
+            for (int i = 0; i < n; i++) { a[i] -= b[i]; e[i] = a[i] * a[i]; }
+            e = Blur(e, w, h, scale[q] * 6 * k);
+            for (int i = 0; i < n; i++)
+            {
+                // un seuil écarte le grain de la peinture
+                float m = (float)Math.Sqrt(e[i]), d = Math.Max(Math.Abs(a[i]) - .006f - .22f * m, 0) * Math.Sign(a[i]);
+                t[i] += weight[q] * (float)Math.Tanh(d / (1.5f * m + .025f));
+            }
+        }
+        // grain fin, invisible de loin, pour que la paroi ne soit pas lisse de près
+        float[] grain = new float[n]; uint seed = 7;
+        for (int i = 0; i < n; i++) { seed = seed * 1664525 + 1013904223; grain[i] = (seed >> 8) / 16777216f - .5f; }
+        grain = Blur(grain, w, h, .9f);
+        float[] soft = Blur(L, w, h, 2 * k), wide = Blur(L, w, h, 40 * k), sat2 = Blur(sat, w, h, 4 * k);
+        for (int i = 0; i < n; i++)
+        {
+            float lamp = Math.Min(1, Math.Max(0, (.97f - soft[i]) * 8));   // une lampe reste lisse
+            t[i] = (float)Math.Tanh(t[i] * 1.15f) * lamp;
+        }
+        float[] high = Blur(t, w, h, 1.2f * k);
+        byte[] o = new byte[18 + n * 4];
+        Array.Copy(tga, o, 18); o[16] = 32; o[17] = 8;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+        {
+            int i = y * w + x, l = y * w + (x + w - 1) % w, r = y * w + (x + 1) % w, u = (y + 1) % h * w + x, d = (y + h - 1) % h * w + x;   // première ligne en bas
+            float gx = (t[r] - t[l]) * .62f + (grain[r] - grain[l]) * .22f, gy = (t[d] - t[u]) * .62f + (grain[d] - grain[u]) * .22f;
+            // métal gris : brillant ; couleur, mousse, rouille : mat ; creux ternes, arêtes polies
+            float gloss = (1 - sat2[i] * 1.3f) * .75f + .15f - Math.Abs(soft[i] - .45f) * .5f - .20f * Math.Abs(t[i]) + (wide[i] - soft[i]) * -.35f + grain[i] * .12f;
+            int s = 18 + i * 4;
+            o[s] = Unit(gloss, 12); o[s + 1] = Unit(gy * .5f + .5f, 0); o[s + 2] = Unit(gx * .5f + .5f, 0); o[s + 3] = Unit(.55f + .45f * high[i], 1);
+        }
+        return o;
+    }
+
+    static byte[] Half(byte[] tga)
+    {
+        int w = tga[12] | tga[13] << 8, h = tga[14] | tga[15] << 8, b = tga[16] / 8, hw = w / 2, hh = h / 2;
+        byte[] o = new byte[18 + hw * hh * b]; Array.Copy(tga, o, 18);
+        o[12] = (byte)hw; o[13] = (byte)(hw >> 8); o[14] = (byte)hh; o[15] = (byte)(hh >> 8);
+        for (int y = 0; y < hh; y++) for (int x = 0; x < hw; x++) for (int c = 0; c < b; c++)
+        {
+            int s = 18 + (y * 2 * w + x * 2) * b + c;
+            o[18 + (y * hw + x) * b + c] = (byte)((tga[s] + tga[s + b] + tga[s + w * b] + tga[s + w * b + b] + 2) / 4);
+        }
+        return o;
+    }
+
+    static byte Unit(float v, int least) { int i = (int)(v * 255 + .5f); return (byte)(i < least ? least : i > 255 ? 255 : i); }
+
+    // flou gaussien qui se raccorde d'un bord à l'autre ; les grands rayons sont calculés sur une image réduite
+    static float[] Blur(float[] a, int w, int h, float s)
+    {
+        if (s >= 2.4f && w >= 32 && h >= 32 && w % 2 == 0 && h % 2 == 0)
+        {
+            int hw = w / 2, hh = h / 2; float[] m = new float[hw * hh], o = new float[w * h];
+            for (int y = 0; y < hh; y++) for (int x = 0; x < hw; x++) { int i = y * 2 * w + x * 2; m[y * hw + x] = (a[i] + a[i + 1] + a[i + w] + a[i + w + 1]) / 4; }
+            m = Blur(m, hw, hh, s / 2);
+            for (int y = 0; y < h; y++)
+            {
+                int y0 = y / 2, y1 = (y0 + ((y & 1) == 0 ? hh - 1 : 1)) % hh;
+                for (int x = 0; x < w; x++)
+                {
+                    int x0 = x / 2, x1 = (x0 + ((x & 1) == 0 ? hw - 1 : 1)) % hw;
+                    o[y * w + x] = .5625f * m[y0 * hw + x0] + .1875f * (m[y0 * hw + x1] + m[y1 * hw + x0]) + .0625f * m[y1 * hw + x1];
+                }
+            }
+            return o;
+        }
+        int r = Math.Max(1, (int)Math.Ceiling(s * 2.7f)); float[] c = new float[r + 1]; float sum = 0;
+        for (int i = 0; i <= r; i++) { c[i] = (float)Math.Exp(-i * i / (2 * s * s)); sum += i == 0 ? c[i] : 2 * c[i]; }
+        for (int i = 0; i <= r; i++) c[i] /= sum;
+        float[] p = new float[w * h], z = new float[w * h], line = new float[w + 2 * r];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = -r; x < w + r; x++) line[x + r] = a[y * w + ((x % w) + w) % w];
+            for (int x = 0; x < w; x++) { float v = line[x + r] * c[0]; for (int i = 1; i <= r; i++) v += (line[x + r - i] + line[x + r + i]) * c[i]; p[y * w + x] = v; }
+        }
+        for (int y = 0; y < h; y++)
+        {
+            int at = y * w;
+            for (int i = 0; i <= r; i++)
+            {
+                int u = ((y - i) % h + h) % h * w, d = (y + i) % h * w; float q = i == 0 ? c[0] / 2 : c[i];
+                for (int x = 0; x < w; x++) z[at + x] += (p[u + x] + p[d + x]) * q;
+            }
+        }
+        return z;
+    }
+
+    static byte[] Compress(byte[] tga, bool relief, int least)
     {
         int w = tga[12] | tga[13] << 8, h = tga[14] | tga[15] << 8, bpp = tga[16] / 8;
-        if (w < 256 || h < 256) return null;
+        if (w < least || h < least) return null;
         // pixels R, G, B, A, première ligne en haut
         byte[] p = new byte[w * h * 4];
         for (int y = 0; y < h; y++) for (int x = 0, s = 18 + (h - 1 - y) * w * bpp, d = y * w * 4; x < w; x++, s += bpp, d += 4)

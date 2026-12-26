@@ -45,10 +45,22 @@ Les fichiers `.mdl` ne changent pas (le serveur contrôle qu'ils sont d'origine)
   Surface visible : 0,987 à 1,008 fois l'original. Contraste avec le décor : 0,96 à 1,50 fois (11 mesures, 3 lieux, `contraste_pose.py`).
 - Coût mesuré pour un skulk très proche : 1 à 3 ms de processeur. Non mesuré sous Windows.
 
+## Décors des cartes
+
+L'installateur calcule pour chaque mur, sol et plafond un relief `<texture>_nsr.dds`, lu dans la peinture : ce qui est plus sombre que
+son entourage est creux (`WallRelief` dans `kit/Textures.cs`). Les fichiers des cartes ne changent pas.
+Le rendu s'en sert pour la profondeur des creux (`r_nsr_depth`, 0 à 2), la brillance, la réaction du relief aux lampes et à la lumière
+d'origine, et ajoute un grain fin visible de près. `r_nsr_depth -1` : ancien relief déduit, pour comparer.
+Pas de relief sur les textures découpées (`{`), l'eau (`!`) et les décalcomanies.
+Pack `textures-cartes` : 197 textures rendues en pleine taille ; leur `.tga` de secours reste réduit de moitié.
+Mesuré : clarté des salles 0,96 à 1,08 fois celle d'avant ; visibilité des personnages 0,95 à 1,78 fois l'original (8 mesures, 2 lieux) ;
+29 cartes chargées, pic de 1,66 Go ; mémoire rendue au changement de carte. Coût sur une vraie carte graphique : non mesuré.
+Outils : `tools/decors/decor.sh` (deux photos par endroit, à une seconde d'écart) et `ab.py` (planche et clarté).
+
 ## Mémoire
 
 L'installateur (`kit/Textures.cs`) range à côté de chaque grande image un `.dds` déjà compressé (DXT1, DXT5 pour les reliefs) avec ses
 réductions ; `r_nsr_compress 1` (par défaut) le charge tel quel. Sans `.dds`, le pilote compresse au chargement, bien plus lentement.
-Chargement mesuré sur la machine d'essai (rendu logiciel) : ns_hera en 2 s environ. Pic mesuré sur les 29 cartes : 1,84 Go, pour un jeu
+Chargement mesuré sur la machine d'essai (rendu logiciel) : ns_hera en 2 s environ. Pic mesuré sur les 29 cartes : 1,66 Go, pour un jeu
 32 bits limité à 4 Go. L'ancien rendu et `r_nsr_compress 0` lisent les `.tga`.
 Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les mieux gardées par la compression.

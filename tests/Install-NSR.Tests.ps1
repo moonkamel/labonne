@@ -96,6 +96,11 @@ Describe 'Install-NSR' {
         New-File (Join-Path "$pack-modeles" 'liste.txt') 'z.jpg|common/z'
         { Install $W @{ TexturesPath = $pack } } | Should -Throw '*incomplet*'
     }
+    It 'vérifie aussi le pack de murs en pleine taille' {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path "$pack-cartes" 'liste.txt') 'z.jpg|common/z'
+        { Install $W @{ TexturesPath = $pack } } | Should -Throw '*incomplet*'
+    }
     It "copie tels quels les fichiers d'interface du pack" {
         $pack = Join-Path $Root 'textures'
         New-File (Join-Path $pack 'liste.txt') ''

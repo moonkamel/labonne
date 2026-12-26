@@ -44,7 +44,7 @@ if (-not $HalfLifePath -or -not (Test-Path -LiteralPath (Join-Path $HalfLifePath
 if (-not (Test-Path -LiteralPath (Join-Path $XashPath 'xash3d.exe'))) {
     throw "Le dossier xash3d du kit est incomplet : $XashPath. Extrayez tout le kit avant de lancer l'installation."
 }
-$packs = @($TexturesPath, "$TexturesPath-halflife", "$TexturesPath-modeles" | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'liste.txt') })
+$packs = @($TexturesPath, "$TexturesPath-halflife", "$TexturesPath-cartes", "$TexturesPath-modeles" | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'liste.txt') })
 $hasTextures = $packs.Count -gt 0
 foreach ($pack in $packs) {
     $images = @{}
@@ -86,7 +86,7 @@ try {
 
     Get-ChildItem -LiteralPath $XashPath | Copy-Item -Destination $staging -Recurse -Force
     if ($hasTextures) {
-        Write-Host 'Préparation des nouvelles textures (quelques minutes, environ 3 Go)...'
+        Write-Host 'Préparation des nouvelles textures (5 à 10 minutes, environ 4 Go)...'
         try {
             Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Textures.cs'))) -ReferencedAssemblies System.Drawing
             $count = 0
