@@ -28,12 +28,21 @@ def mip(d,o):
 def pixpal(d,o,w,h,of):
     e=o+of[3]+(w//8)*(h//8); n=struct.unpack_from('<H',d,e)[0]; return d[o+of[0]:o+of[0]+w*h],d[e+2:e+2+3*min(n,256)]
 W={}
-for f in glob.glob(R+'**/*.wad',recursive=True):
+HL='../hlwad/'  # halflife.wad et xeno.wad, fournis par le joueur
+for f in glob.glob(R+'**/*.wad',recursive=True)+[g for g in glob.glob(HL+'*') if g.lower().endswith('.wad')]:
     d=open(f,'rb').read(); c,o=struct.unpack_from('<ii',d,4)
     for i in range(c):
         fp,_,_,t=struct.unpack_from('<iiib',d,o+32*i)
         if t==0x43: nm,w,h,of=mip(d,fp); W.setdefault(nm.lower(),{})[os.path.basename(f).lower()]=(w,h)+pixpal(d,fp,w,h,of)
 miss={};skip=set();amb=0
+# à défaut : textures de Half-Life intégrées dans d'anciennes cartes de NS
+OLD={}
+for f in sorted(glob.glob('/home/user/unknownworlds/ns/main/maps/*.bsp')+glob.glob('/home/user/unknownworlds/ns/dev/3.2-LUA/maps/*.bsp')):
+    d=open(f,'rb').read(); o,_=struct.unpack_from('<ii',d,20); c=struct.unpack_from('<i',d,o)[0]
+    for q in struct.unpack_from('<%di'%c,d,o+4):
+        if q<0: continue
+        nm,w,h,of=mip(d,o+q)
+        if of[0]: OLD.setdefault(nm.lower(),((w,h)+pixpal(d,o+q,w,h,of)))
 for f in sorted(glob.glob(R+'maps/*.bsp')):
     d=open(f,'rb').read(); mp=os.path.basename(f)
     eo,el=struct.unpack_from('<ii',d,4); ent=d[eo:eo+el].decode('latin1'); wl=[os.path.basename(x.replace('\\','/')).lower() for x in ent.split('"wad" "',1)[1].split('"',1)[0].split(';')] if '"wad" "' in ent else []
@@ -46,6 +55,7 @@ for f in sorted(glob.glob(R+'maps/*.bsp')):
         if of[0]: r=(w,h)+pixpal(d,o+q,w,h,of)
         elif l in W:
             c2=[x for x in wl if x in W[l]] or list(W[l]); r=W[l][c2[0]]; amb+=len(W[l])>1
+        elif l in OLD and OLD[l][:2]==(w,h): r=OLD[l]
         else: miss.setdefault(nm,[]).append(mp); continue
         add(r[2],r[3],r[0],r[1],nm.startswith('{'),'map',f'maps/{mp}/{nm.replace(chr(42),chr(33),1) if nm[0]==chr(42) else nm}')
 for f in sorted(glob.glob(R+'gfx/env/*')):
