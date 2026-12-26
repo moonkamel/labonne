@@ -44,13 +44,13 @@ if (-not $HalfLifePath -or -not (Test-Path -LiteralPath (Join-Path $HalfLifePath
 if (-not (Test-Path -LiteralPath (Join-Path $XashPath 'xash3d.exe'))) {
     throw "Le dossier xash3d du kit est incomplet : $XashPath. Extrayez tout le kit avant de lancer l'installation."
 }
-$list = Join-Path $TexturesPath 'liste.txt'
-$hasTextures = Test-Path -LiteralPath $list
-if ($hasTextures) {
+$packs = @($TexturesPath, "$TexturesPath-halflife" | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'liste.txt') })
+$hasTextures = $packs.Count -gt 0
+foreach ($pack in $packs) {
     $images = @{}
-    Get-ChildItem -LiteralPath $TexturesPath -Filter 'images*' -Directory -ErrorAction SilentlyContinue | Get-ChildItem -File | ForEach-Object { $images[$_.Name] = 1 }
-    $missing = @([IO.File]::ReadAllLines($list) | Where-Object { $_ -and -not $images[$_.Split('|')[0]] })
-    if ($missing) { throw "Le dossier textures du kit est incomplet : il manque $($missing.Count) images. Extrayez tous les fichiers zip au même endroit, puis relancez." }
+    Get-ChildItem -LiteralPath $pack -Filter 'images*' -Directory | Get-ChildItem -File | ForEach-Object { $images[$_.Name] = 1 }
+    $missing = @([IO.File]::ReadAllLines((Join-Path $pack 'liste.txt')) | Where-Object { $_ -and -not $images[$_.Split('|')[0]] })
+    if ($missing) { throw "Le dossier $(Split-Path $pack -Leaf) du kit est incomplet : il manque $($missing.Count) images. Extrayez tous les fichiers zip au même endroit, puis relancez." }
 }
 $installed = Test-Path -LiteralPath $Destination
 if ($installed -and -not (Test-Path -LiteralPath (Join-Path $Destination $Marker))) {
@@ -89,7 +89,8 @@ try {
         Write-Host 'Préparation des nouvelles textures (quelques minutes, environ 2 Go)...'
         try {
             Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Textures.cs'))) -ReferencedAssemblies System.Drawing
-            $count = [NsrTextures]::Convert($TexturesPath, $staging)
+            $count = 0
+            foreach ($pack in $packs) { $count += [NsrTextures]::Convert($pack, $staging) }
             Write-Host "$count textures installées."
         }
         catch {

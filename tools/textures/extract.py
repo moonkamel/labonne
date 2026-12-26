@@ -3,13 +3,14 @@ import struct,glob,os,hashlib,json,numpy as np
 from PIL import Image
 R='/tmp/claude-0/s/890200121774/scratchpad/ns-remastered/work/ns/'; os.makedirs('src',exist_ok=True)
 IDX={}   # id -> dict(w,h,kind,masked,uses=[chemin materials])
-def add(pix,pal,w,h,masked,kind,use):
+def add(pix,pal,w,h,masked,kind,use,valve=False):
     k=hashlib.md5(pix+pal+bytes([masked,kind=='map'])).hexdigest()[:16]
     if k not in IDX:
         p=np.frombuffer(pal,np.uint8).reshape(-1,3); p=np.vstack([p,np.zeros((256-len(p),3),np.uint8)]) if len(p)<256 else p
         ix=np.frombuffer(pix,np.uint8).reshape(h,w); im=p[ix]
         if masked: im=np.dstack([im,np.where(ix==255,0,255).astype(np.uint8)])
-        Image.fromarray(im).save(f'src/{k}.png'); IDX[k]=dict(w=w,h=h,kind=kind,masked=bool(masked),uses=[])
+        Image.fromarray(im).save(f'src/{k}.png'); IDX[k]=dict(w=w,h=h,kind=kind,masked=bool(masked),uses=[],valve=True)
+    if not valve: IDX[k]['valve']=False   # une seule source NS suffit
     if use not in IDX[k]['uses']: IDX[k]['uses'].append(use)
 low={os.path.relpath(f,R).lower() for f in glob.glob(R+'models/**/*',recursive=True)}
 skipm=[]
@@ -52,12 +53,13 @@ for f in sorted(glob.glob(R+'maps/*.bsp')):
         if q<0: continue
         nm,w,h,of=mip(d,o+q); l=nm.lower()
         if l.startswith(('sky','aaatrigger','clip','null','origin','hint','skip','bevel','black','white','env_')) or w*h<=256: skip.add(l); continue
+        vv=False
         if of[0]: r=(w,h)+pixpal(d,o+q,w,h,of)
         elif l in W:
-            c2=[x for x in wl if x in W[l]] or list(W[l]); r=W[l][c2[0]]; amb+=len(W[l])>1
+            c2=[x for x in wl if x in W[l]] or list(W[l]); r=W[l][c2[0]]; vv=c2[0] in('halflife.wad','xeno.wad'); amb+=len(W[l])>1
         elif l in OLD and OLD[l][:2]==(w,h): r=OLD[l]
         else: miss.setdefault(nm,[]).append(mp); continue
-        add(r[2],r[3],r[0],r[1],nm.startswith('{'),'map',f'maps/{mp}/{nm.replace(chr(42),chr(33),1) if nm[0]==chr(42) else nm}')
+        add(r[2],r[3],r[0],r[1],nm.startswith('{'),'map',f'maps/{mp}/{nm.replace(chr(42),chr(33),1) if nm[0]==chr(42) else nm}',vv)
 for f in sorted(glob.glob(R+'gfx/env/*')):
     im=Image.open(f).convert('RGB'); k='sky'+hashlib.md5(im.tobytes()).hexdigest()[:13]; u='sky/'+os.path.splitext(os.path.basename(f))[0]
     if k not in IDX: im.save(f'src/{k}.png'); IDX[k]=dict(w=im.width,h=im.height,kind='sky',masked=False,uses=[])

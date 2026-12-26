@@ -86,4 +86,9 @@ Describe 'Install-NSR' {
         { Install $W @{ TexturesPath = $pack } } | Should -Throw '*incomplet*'
         $W.Dest | Should -Not -Exist
     }
+    It 'vérifie aussi le pack de textures Half-Life' {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path "$pack-halflife" 'liste.txt') 'z.jpg|common/z'
+        { Install $W @{ TexturesPath = $pack } } | Should -Throw '*incomplet*'
+    }
 }
