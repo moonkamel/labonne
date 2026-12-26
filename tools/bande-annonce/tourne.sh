@@ -1,0 +1,8 @@
+#!/bin/bash
+# tourne.sh <nom> <port> <carte> <xp> <attente s> <durée s> : partie de robots enregistrée par un spectateur
+cd /tmp/claude-0/s/890200121774/scratchpad/jeu; export LD_LIBRARY_PATH=. LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy HOME=$PWD/h$2 NSR_FILM=1 NSR_XP=$4 NSR_JOURNAL=/tmp/claude-0/s/890200121774/scratchpad/film/mes/$1-journal.txt; mkdir -p $HOME; T=$(($5+$6+24))
+(sleep 1; echo 'sv_cheats 1'; echo 'mp_botautomode 1'; echo 'mp_botusemapdefaults 0'; echo "mp_botminplayers ${BOTS:-14}"; echo 'mp_botsenabled 1'; sleep $T; echo quit) | timeout $((T+4)) ./xash3d -dedicated -game ns -ip 127.0.0.1 -port $2 +sv_lan 1 +sv_cheats 1 +sv_novis 1 +sv_maxupdaterate 60 +mp_limitteams 0 +maxplayers 20 +map $3 > /tmp/claude-0/s/890200121774/scratchpad/film/mes/$1-srv.txt 2>&1 & D=$!
+LD_PRELOAD=/tmp/claude-0/s/890200121774/scratchpad/film/marge.so ./xash3d -game ns -console -windowed -width 640 -height 480 -ref gl -bugcomp always_textinput +host_allow_materials 0 +cl_updaterate 60 +cl_cmdrate 60 +rate 100000 +fps_max 60 > /tmp/claude-0/s/890200121774/scratchpad/film/mes/$1-cli.txt 2>&1 & C=$!
+t() { xdotool type --delay 8 "$1"; xdotool key Return; sleep .2; }
+sleep 4; xdotool mousemove 115 293 click 1; sleep 1; t ''; t 'bind F5 spectate'; t "bind F6 \"record $1\""; t 'bind F7 stop'; t "connect 127.0.0.1:$2"
+sleep $((5+5)); xdotool key F5; sleep $5; import -window root /tmp/claude-0/s/890200121774/scratchpad/film/mes/$1.png; xdotool key F6; sleep $6; xdotool key F7; sleep 1.5; import -window root /tmp/claude-0/s/890200121774/scratchpad/film/mes/$1-fin.png; kill $C; pkill -P $D; pkill -P $$ sleep; sleep 1; ls -la ns/$1.dem
