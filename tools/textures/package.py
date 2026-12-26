@@ -30,7 +30,17 @@ def write(dst,keys):
         size+=n; tot+=n; d=f'{dst}/images-{part}'; os.makedirs(d,exist_ok=True); nom=k+('' if s==4 else f'-x{s}')+f[-4:]; w,h=Image.open(t).size; os.rename(t,f'{d}/{nom}')
         lines.append('|'.join([nom]+place[q])); tga+=w*h*(4 if nom.endswith('png') else 3)*len(place[q])
     open(f'{dst}/liste.txt','w').write('\n'.join(lines)+'\n'); print(dst,'images',len(lines),'emplacements',sum(len(place[q]) for q in keys),'parties',part,'Mo',round(tot/1e6),'Mo TGA',round(tga/1e6))
+def effets(dst,src):
+    """ajoute les images et les fichiers préparés par effets.py"""
+    if not os.path.exists(src+'/liste.txt'): sys.exit('effets et interface absents : lancer effets.py')
+    t=open(src+'/liste.txt').read(); manque=[l for l in t.split('\n') if l and not os.path.exists(f'{src}/images-1/{l.split("|")[0]}')]
+    if manque: sys.exit(f'{len(manque)} images d\'effets absentes')
+    n=1+max([int(d.split('-')[1]) for d in os.listdir(dst) if d.startswith('images-')],default=0)
+    if t.strip(): shutil.copytree(src+'/images-1',f'{dst}/images-{n}'); open(dst+'/liste.txt','a').write(t)
+    if os.path.isdir(src+'/fichiers'): shutil.copytree(src+'/fichiers',dst+'/fichiers')
+    print(dst,'effets',t.count('\n'),'fichiers',sum(len(f) for *_,f in os.walk(dst+'/fichiers')))
 if __name__=='__main__':
     for d in(out,HL):
         if os.path.isdir(d): shutil.rmtree(d)
     write(out,[q for q in sorted(place) if not I[q[0]].get('valve')]); write(HL,[q for q in sorted(place) if I[q[0]].get('valve')])
+    effets(out,'effets/ns'); effets(HL,'effets/valve')

@@ -15,42 +15,60 @@ def up(a,pad=8):
     t=np.ascontiguousarray(np.pad(a,((pad,pad),(pad,pad),(0,0)),'edge').astype(np.float32).transpose(2,0,1)); m=ncnn.Mat(t).clone()   # copie : ncnn ne garde pas le tableau en vie
     ex=_n.create_extractor(); ex.input('data',m); r=np.array(ex.extract('output')[1]).transpose(1,2,0); p=pad*4
     return r[p:-p,p:-p].clip(0,1)
+def soft(a):
+    """fumées et lueurs : surtout un agrandissement doux, le modèle seul leur donne des bords durs"""
+    c=np.dstack([nd.zoom(a[...,k],4,order=3,mode='grid-constant',grid_mode=True) for k in range(3)]).clip(0,1); return .35*up(a)+.65*c
 def halve(x): return x.reshape(x.shape[0]//2,2,x.shape[1]//2,2,-1).mean((1,3))
+def damier(m):
+    """zones où un pixel sur deux est transparent : c'est la demi-transparence de NS, à garder telle quelle"""
+    p=np.pad(m,1,'edge'); c=sum((p[1+y:1+y+m.shape[0],1+x:1+x+m.shape[1]]!=m).astype(int) for y,x in((0,1),(1,0),(0,-1),(-1,0)))==4
+    return nd.binary_dilation(nd.uniform_filter(c.astype(float),5)>.6,np.ones((3,3)),iterations=2)
+def bouche(im,m):
+    if not m.any() or m.all(): return im
+    i=nd.distance_transform_edt(~m,return_distances=False,return_indices=True); return im[i[0],i[1]]
+def gros(x,s): return np.kron(x,np.ones((s,s)))>0
 def masked(rgb,m,s=4):
     """image à trous : les couleurs débordent sous les trous, le contour est lissé"""
-    if m.any() and not m.all():
-        i=nd.distance_transform_edt(~m,return_distances=False,return_indices=True); rgb=rgb[i[0],i[1]]
+    rgb=bouche(rgb,m); z=damier(m)
     c=up(rgb); al=up(np.repeat(m[...,None].astype(np.float32),3,2)).mean(2)
     if s==2: c=halve(c); al=halve(al[...,None])[...,0]
-    return c,al>.5
+    return c,np.where(gros(z,s),gros(m,s),al>.5)
 def spr(f):
     d=open(f,'rb').read(); head=struct.unpack_from('<iiifiiifi',d,4); n,=struct.unpack_from('<h',d,40); pal=np.frombuffer(d[42:42+3*n],np.uint8).reshape(-1,3); p=42+3*n; fr=[]
     for _ in range(head[6]):
         t,ox,oy,w,h=struct.unpack_from('<iiiii',d,p); assert t==0,f; fr.append((ox,oy,np.frombuffer(d[p+20:p+20+w*h],np.uint8).reshape(h,w))); p+=20+w*h
     return head,pal,fr
-def frame(tf,pal,a,mini,s):
+def frame(tf,pal,a,mini,s,f=up):
     """-> image x s : (rgb, alpha ou None)"""
     pal=np.vstack([pal,np.zeros((256-len(pal),3),np.uint8)])/255.
     if tf==2:                                       # couleur unique, transparence = indice
-        g=up(np.repeat((a/255.)[...,None],3,2)).mean(2,keepdims=True); g=halve(g) if s==2 else g; return np.broadcast_to(pal[255],g.shape[:2]+(3,)),g[...,0]
+        g=f(np.repeat((a/255.)[...,None],3,2)).mean(2,keepdims=True); g=halve(g) if s==2 else g; return np.broadcast_to(pal[255],g.shape[:2]+(3,)),g[...,0]
     im=pal[a]
     if tf==3:
         m=a!=255
-        if mini:                                    # minicarte : les traits en pointillé deviennent continus, le texte blanc reste net
-            im=np.where(m[...,None],im,0); white=im.min(2)>.85; near=nd.binary_dilation(white,iterations=2)[...,None]
-            c=up(np.where(near,im,np.clip(nd.gaussian_filter(im,(.8,.8,0))*1.5,0,1))); c=halve(c) if s==2 else c
-            solid=nd.uniform_filter(m.astype(float),5)>.95; k=np.kron(solid,np.ones((s,s)))>0; return c,(c.max(2)>.12)|k
+        if mini:                                    # minicarte : les traits en pointillé deviennent continus, le texte reste net
+            z=damier(m); trait=m&(im.max(2)>.4); fond=bouche(im,m&~trait); im=np.where(m[...,None],im,0)
+            text=im.max(2)>.85; near=nd.binary_dilation(text,np.ones((3,3)),iterations=2)[...,None]   # noms de salles, contour noir compris
+            solid=nd.uniform_filter(m.astype(float),5)>.95; keep=near|nd.binary_dilation(solid,np.ones((3,3)),iterations=2)[...,None]   # zones pleines : teinte d'origine
+            flou=lambda a: np.clip(nd.gaussian_filter(a,(.8,.8,0))*1.5,0,1)
+            cov=flou(trait[...,None].astype(float))[...,0]; zone=np.where((cov>.2)[...,None],bouche(im,trait)*.8,fond)   # traits en pointillé : continus, un peu moins vifs
+            c=up(np.where(keep,im,np.where(z[...,None],zone,flou(im)))); lc=nd.zoom(cov,4,order=1,mode='grid-constant',grid_mode=True)
+            if s==2: c=halve(c); lc=halve(lc[...,None])[...,0]
+            black=m&(im.max(2)<.08)&near[...,0]; full=gros(solid|black,s)
+            return c,np.where(gros(z,s),gros(m,s)|(lc>.27)|(gros(near[...,0],s)&(c.max(2)>.5)),(c.max(2)>.12)|full)
         return masked(im,m,s)
-    c=up(im); return (halve(c) if s==2 else c),None
+    c=f(im); return (halve(c) if s==2 else c),None
 def write_spr(dst,head,pal,res):
     """même type et même format que l'original, images plus grandes, palette de 256 couleurs refaite"""
-    tf=head[2]; H=[x[2].shape[0] for x in res]; W=max(x[2].shape[1] for x in res); stack=Image.fromarray(np.vstack([np.pad((c.clip(0,1)*255+.5).astype(np.uint8),((0,0),(0,W-c.shape[1]),(0,0))) for _,_,c,_ in res]))
+    tf=head[2]; H=[x[2].shape[0] for x in res]; W=max(x[2].shape[1] for x in res); px=np.vstack([np.pad((c.clip(0,1)*255+.5).astype(np.uint8),((0,0),(0,W-c.shape[1]),(0,0))) for _,_,c,_ in res])
     if tf==2: npal=np.vstack([pal,np.zeros((256-len(pal),3),np.uint8)]); idx=None
     else:
-        q=stack.quantize(255,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE); P=np.array(q.getpalette()[:765],np.uint8).reshape(-1,3); npal=np.zeros((256,3),np.uint8); npal[:len(P)]=P
+        vis=np.vstack([(c[al] if al is not None else c.reshape(-1,3)) for _,_,c,al in res]); vis=vis if len(vis) else np.zeros((1,3)); vis=(vis[::max(1,len(vis)//300000)].clip(0,1)*255+.5).astype(np.uint8)
+        q=Image.fromarray(vis[None]).quantize(255,method=Image.Quantize.MEDIANCUT,kmeans=2,dither=Image.Dither.NONE); P=np.array(q.getpalette()[:765],np.uint8).reshape(-1,3); npal=np.zeros((256,3),np.uint8); npal[:len(P)]=P
         if tf==1: npal[npal.max(1)<6]=0              # le noir d'une image additive doit rester invisible
         if tf==3: npal[255]=[0,0,255]
-        idx=np.asarray(q)
+        t=Image.new('P',(1,1)); t.putpalette(np.vstack([npal[:len(P)],np.repeat(npal[:1],256-len(P),0)]).tobytes()); idx=np.array(Image.fromarray(px).quantize(palette=t,dither=Image.Dither.FLOYDSTEINBERG))
+        if tf==1: idx[px.max(2)<3]=npal[:len(P)].astype(int).sum(1).argmin()
     r,wmax,hmax=head[3],max(x[2].shape[1] for x in res),max(H); o=b'IDSP'+struct.pack('<iiifiiifi',head[0],head[1],tf,head[3]*wmax/head[4],wmax,hmax,len(res),head[7],head[8])+struct.pack('<h',256)+npal.tobytes(); y=0
     for (ox,oy,c,al),h in zip(res,H):
         w=c.shape[1]; a=(al*255+.5).astype(np.uint8) if tf==2 else idx[y:y+h,:w].copy(); y+=h
@@ -75,11 +93,11 @@ NOTWORLD=('xhair','320','640','font_','topdown','small640','iplayer')
 def do_spr(j):
     src,rel,side,hud=j; head,pal,fr=spr(src); tf=head[2]; big=max(a.size for *_,a in fr)*len(fr); mini=rel.startswith('minimaps'); base=rel[:-4]
     s=2 if mini or big>256*256*5 or max(max(a.shape) for *_,a in fr)>256 else 4; out=[]
-    if not hud and big*s*s*4*1.334>40e6: s=2
+    if not hud and (len(fr)>4 or big*s*s*4*1.334>5e6): s=2   # effets animés : x2, pour rester dans la mémoire d'un programme 32 bits
     res=[]
     for ox,oy,a in fr:
         if max(a.shape)<8: return 0,rel,[]
-        c,al=frame(tf,pal,a,mini,s); res.append((ox,oy,c,al))
+        c,al=frame(tf,pal,a,mini,s,up if hud else soft); res.append((ox,oy,c,al))
     if hud: write_spr(f'{OUT}{side}/fichiers/ns_addon/sprites/{rel}',head,pal,res); return len(fr),rel,[]
     for i,(ox,oy,c,al) in enumerate(res):
         n=f'spr-{base.replace("/","-")}-{i//10}{i%10}.png'; png(f'{OUT}{side}/images-1/{n}',c,al); out.append(f'{n}|ns/materials/sprites/{base}/frame{i//10}{i%10}')
