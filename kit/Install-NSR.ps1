@@ -89,20 +89,22 @@ try {
         Write-Host 'Préparation des nouvelles textures (quelques minutes, environ 2 Go)...'
         try {
             Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Textures.cs'))) -ReferencedAssemblies System.Drawing
-            $count = [NsrTextures]::Convert($TexturesPath, (Join-Path $staging 'ns/materials'))
+            $count = [NsrTextures]::Convert($TexturesPath, $staging)
             Write-Host "$count textures installées."
         }
         catch {
             Write-Warning "Les nouvelles textures n'ont pas pu être installées. Le jeu gardera les textures d'origine. Détail : $_"
             $hasTextures = $false
-            $partial = Join-Path $staging 'ns/materials'
-            if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+            foreach ($name in 'ns/materials', 'ns_addon') {
+                $partial = Join-Path $staging $name
+                if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force }
+            }
         }
     }
 
     $run = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" xash3d.exe -game ns -bugcomp always_textinput -log -dev 1"
-    [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR.cmd'), "$run +host_allow_materials 0`r`n")
-    if ($hasTextures) { [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR-remaster.cmd'), "$run +host_allow_materials 1`r`n") }
+    [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR.cmd'), "$run +host_allow_materials 0 +fs_mount_addon 0`r`n")
+    if ($hasTextures) { [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR-remaster.cmd'), "$run +host_allow_materials 1 +fs_mount_addon 1 +r_ripple 0`r`n") }
 
     if ($installed) {
         foreach ($file in $Preserved) {

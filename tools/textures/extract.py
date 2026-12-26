@@ -42,13 +42,18 @@ for f in sorted(glob.glob(R+'maps/*.bsp')):
         q=struct.unpack_from('<i',d,o+4+4*i)[0]
         if q<0: continue
         nm,w,h,of=mip(d,o+q); l=nm.lower()
-        if l.startswith(('sky','aaatrigger','clip','null','origin','hint','skip','bevel','!','black','white','env_')) or w*h<=256: skip.add(l); continue
+        if l.startswith(('sky','aaatrigger','clip','null','origin','hint','skip','bevel','black','white','env_')) or w*h<=256: skip.add(l); continue
         if of[0]: r=(w,h)+pixpal(d,o+q,w,h,of)
         elif l in W:
             c2=[x for x in wl if x in W[l]] or list(W[l]); r=W[l][c2[0]]; amb+=len(W[l])>1
         else: miss.setdefault(nm,[]).append(mp); continue
-        add(r[2],r[3],r[0],r[1],nm.startswith('{'),'map',f'maps/{mp}/{nm}')
+        add(r[2],r[3],r[0],r[1],nm.startswith('{'),'map',f'maps/{mp}/{nm.replace(chr(42),chr(33),1) if nm[0]==chr(42) else nm}')
+for f in sorted(glob.glob(R+'gfx/env/*')):
+    im=Image.open(f).convert('RGB'); k='sky'+hashlib.md5(im.tobytes()).hexdigest()[:13]; u='sky/'+os.path.splitext(os.path.basename(f))[0]
+    if k not in IDX: im.save(f'src/{k}.png'); IDX[k]=dict(w=im.width,h=im.height,kind='sky',masked=False,uses=[])
+    IDX[k]['uses'].append(u)
+bad=[u for v in IDX.values() for u in v['uses'] if set(u)&set('<>:"|?*')]; print('noms interdits sous Windows',bad)
 json.dump(dict(tex=IDX,miss=miss),open('index.json','w'))
-for k in('mdl','map'): t=[v for v in IDX.values() if v['kind']==k]; print(k,len(t),'Mpx',round(sum(v['w']*v['h'] for v in t)/1e6,2),'masques',sum(v['masked'] for v in t),'emplacements',sum(len(v['uses']) for v in t))
+for k in('mdl','map','sky'): t=[v for v in IDX.values() if v['kind']==k]; print(k,len(t),'Mpx',round(sum(v['w']*v['h'] for v in t)/1e6,2),'masques',sum(v['masked'] for v in t),'emplacements',sum(len(v['uses']) for v in t))
 print('absentes (WAD Half-Life)',len(miss),'cartes',sorted({m for v in miss.values() for m in v})); print('ignorees',sorted(skip)); print(skipm)
 import collections; print(collections.Counter((v['w'],v['h']) for v in IDX.values()).most_common(8))

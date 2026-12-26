@@ -25,4 +25,8 @@ for k in order:
         o=up(rgb,mode); e=np.pad(m.astype(np.float32),4,mode='wrap' if mode=='wrap' else 'edge')
         al=nd.gaussian_filter(np.kron(e,np.ones((4,4),np.float32)),1.8)[16:-16,16:-16]; o=np.dstack([o,np.clip((al-.5)*3+.5,0,1)])
     else: o=up(a,mode)
+    if v['kind']=='sky':
+        # raccord entre les faces : au bord, on revient exactement à l'image d'origine agrandie
+        H,W=o.shape[:2]; b=np.stack([nd.zoom(a[...,c],4,order=1,mode='nearest',grid_mode=True) for c in range(3)],2)
+        y,x=np.mgrid[0:H,0:W]; e=np.minimum(np.minimum(x,W-1-x),np.minimum(y,H-1-y)); t=np.clip(e/20,0,1)[...,None]; o=b*(1-t)+o*t
     Image.fromarray((o*255+.5).astype(np.uint8)).save(f'up/{k}.tmp.png'); os.rename(f'up/{k}.tmp.png',f'up/{k}.png'); os.remove(f'up/{k}.lock')

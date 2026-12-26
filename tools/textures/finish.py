@@ -35,6 +35,9 @@ def finish(src,up,tile,organic=False,light=False,pbr=True,seed=7):
 LIGHTW=('light','lite','lamp','glow','spot','screen','monitor')
 def one(k,v,pbr=True):
     src=np.asarray(Image.open(f'src/{k}.png'),np.float32)/255; up=np.asarray(Image.open(f'up/{k}.png'),np.float32)/255
+    if v['kind']=='sky':
+        G=lambda x,s:np.stack([nd.gaussian_filter(x[...,i],s,mode='nearest') for i in range(3)],2)
+        return {'base':np.clip(up+G(np.kron(src,np.ones((4,4,1),np.float32))-up,6),0,1)}
     u=' '.join(v['uses']).lower(); org=any(t in u for t in('alien','v_lvl','hive','ba_','skulk','lerk','fade','onos','gestate','web','spore','umbra','bilebomb','acid')) and v['kind']=='mdl' or any(t in u for t in('/tex_org','organ','infest','hive_'))
     li=v['kind']=='map' and any(os.path.basename(x).startswith(('~','+0~','+a~')) or any(t in os.path.basename(x).lower() for t in LIGHTW) for x in v['uses'])
     return finish(src,up,v['kind']=='map',org,li,pbr,int(k[:6],16))

@@ -7,12 +7,13 @@ place=collections.defaultdict(list); byname=collections.defaultdict(collections.
 for k,v in I.items():
     for u in v['uses']:
         if u.startswith('maps/'): n=u.split('/',2)[2]; byname[n.lower()][k]+=1; case.setdefault(n.lower(),n)
-        else: place[k].append(u)
+        elif u.startswith('sky/'): place[k].append('ns_addon/gfx/env/'+u[4:])
+        else: place[k].append('ns/materials/'+u)
 # le moteur cherche d'abord dans maps/<carte>, puis dans common : la version la plus courante va dans common
-for n,c in byname.items(): place[c.most_common(1)[0][0]].append('common/'+case[n])
+for n,c in byname.items(): place[c.most_common(1)[0][0]].append('ns/materials/common/'+case[n])
 for k,v in I.items():
     for u in v['uses']:
-        if u.startswith('maps/') and byname[u.split('/',2)[2].lower()].most_common(1)[0][0]!=k: place[k].append(u)
+        if u.startswith('maps/') and byname[u.split('/',2)[2].lower()].most_common(1)[0][0]!=k: place[k].append('ns/materials/'+u)
 part,size,lines,tot,tga=1,0,[],0,0
 for k in sorted(place):
     f=next((f'out/base/{k}{e}' for e in('.png','.jpg') if os.path.exists(f'out/base/{k}{e}')),None)
