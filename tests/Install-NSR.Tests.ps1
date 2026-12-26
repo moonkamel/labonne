@@ -99,4 +99,25 @@ Describe 'Install-NSR' {
         [IO.File]::ReadAllText((Join-Path $W.Dest 'ns_addon/sprites/mainhud.spr')) | Should -Be 'interface fine'
         Join-Path $W.Dest 'Lancer-NSR-remaster.cmd' | Should -Exist
     }
+    It 'ajoute un lanceur et la touche F9 quand le kit contient le nouveau rendu' {
+        New-File (Join-Path $W.Xash 'ref_nsr.dll') 'rendu'
+        Install $W
+        Join-Path $W.Dest 'ref_nsr.dll' | Should -Exist
+        $new = [IO.File]::ReadAllText((Join-Path $W.Dest 'Lancer-NSR-nouveau-rendu.cmd'))
+        $new | Should -BeLike '*-ref nsr *+host_allow_materials 0 *+exec nsr-rendu.cfg*'
+        [IO.File]::ReadAllText((Join-Path $W.Dest 'ns/nsr-rendu.cfg')) | Should -BeLike 'bind "F9" "toggle r_nsr"*'
+        [IO.File]::ReadAllText((Join-Path $W.Dest 'Lancer-NSR.cmd')) | Should -Not -BeLike '*nsr-rendu*'
+    }
+    It "n'ajoute pas ce lanceur quand le nouveau rendu est absent" {
+        Install $W
+        Join-Path $W.Dest 'Lancer-NSR-nouveau-rendu.cmd' | Should -Not -Exist
+        Join-Path $W.Dest 'ns/nsr-rendu.cfg' | Should -Not -Exist
+    }
+    It 'utilise les nouvelles textures avec le nouveau rendu' {
+        New-File (Join-Path $W.Xash 'ref_nsr.dll') 'rendu'
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path $pack 'liste.txt') ''
+        Install $W @{ TexturesPath = $pack } 3>$null
+        [IO.File]::ReadAllText((Join-Path $W.Dest 'Lancer-NSR-nouveau-rendu.cmd')) | Should -BeLike '*+host_allow_materials 1 +fs_mount_addon 1*'
+    }
 }

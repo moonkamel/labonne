@@ -8,6 +8,9 @@ Il faut Windows 10 ou 11 et Half-Life installé depuis Steam.
 
 `Lancer-NSR.cmd` lance le même jeu avec les textures d'origine, pour comparer.
 
+`Lancer-NSR-nouveau-rendu.cmd` ajoute le nouveau rendu : lumières, ombres, reflets et matières. Il est à l'essai.
+En jeu, **F9** passe de l'ancien rendu au nouveau. S'il ne démarre pas ou s'il est lent, revenez à `Lancer-NSR-remaster.cmd`.
+
 Windows peut afficher un avertissement : ces fichiers ne sont pas signés.
 Si Half-Life n'est pas trouvé, ouvrez une invite de commandes dans le dossier du kit et tapez :
 `Installer.cmd -HalfLifePath "D:\...\Half-Life"`
@@ -21,6 +24,9 @@ Si Half-Life n'est pas trouvé, ouvrez une invite de commandes dans le dossier d
 | On peut choisir son équipe | | |
 | Les nouvelles textures s'affichent, sans couture ni trou | | |
 | Le jeu reste fluide | | |
+| Le nouveau rendu démarre, F9 change l'image | | |
+| Images par seconde (console, touche ² ou ~ : `cl_showfps 1` puis `fps_max 300`) avec puis sans le nouveau rendu | | |
+| Les aliens se voient aussi bien qu'avant avec le nouveau rendu | | |
 | Le chat fonctionne | | |
 | La vue du commandant fonctionne | | |
 | Un marine peut construire un bâtiment | | |

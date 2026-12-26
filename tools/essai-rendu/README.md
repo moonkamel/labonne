@@ -11,8 +11,11 @@ Essai, pas une version finale. `ref_nsr.patch` s'applique au moteur Xash3D fixé
 Ombres : une au sol et les trois lampes qui éclairent le plus les personnages. Un personnage caché derrière un mur,
 transparent ou camouflé n'en projette pas, pour ne pas trahir sa position.
 
-Mesuré sur ns_eclipse et ns_tanith (textures d'origine, 1280x720) : contraste médian personnage/décor entre 0,99 et 1,11 fois
-l'original ; il baisse de plus de 15 % dans 0 à 25 % des cas selon la vue, surtout pour les aliens.
+Mesuré sur ns_eclipse et ns_tanith (textures d'origine, 1280x720) : contraste médian personnage/décor de 1,07 à 1,55 fois
+l'original ; il baisse de plus de 15 % chez 2 aliens sur 21 sur ns_eclipse, aucun sur 6 sur ns_tanith, et chez aucun marine.
+La lumière ajoutée à un personnage est reprise sur sa couleur de base, pour garder sa luminosité moyenne.
 Aucune carte de NS ne contient d'entité de brouillard.
 
-Reste à faire : mesure de fluidité et lancement sous Windows, essai avec les nouvelles textures, réglage des aliens qui perdent en contraste.
+`scripts/build-nsr.sh` compile `out/ref_nsr.dll` ; le kit l'inclut avec ce correctif, et F9 change de rendu en jeu.
+
+Reste à faire : lancement et fluidité sous Windows, essai avec les nouvelles textures.

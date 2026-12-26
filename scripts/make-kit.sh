@@ -13,6 +13,10 @@ cp licences/GPL-3.txt "$k/xash3d/LICENCE-GPL-3.txt"
 cp work/xash/README.md "$k/xash3d/README-Xash3D.md"
 echo "Code source de Xash3D FWGS : https://github.com/FWGS/xash3d-fwgs/tree/$XASH_COMMIT
 Seule modification : xash3d.exe est autorisé à utiliser 4 Go de mémoire au lieu de 2 (drapeau LARGE_ADDRESS_AWARE), pour les textures en haute définition." > "$k/xash3d/SOURCE-Xash3D.txt"
+if [ -f out/ref_nsr.dll ]; then
+	cp out/ref_nsr.dll tools/essai-rendu/ref_nsr.patch "$k/xash3d/"
+	echo "ref_nsr.dll : rendu ajouté par NS Remastered, sous GPL-3. Sa source est le dossier ref/gl du code ci-dessus, modifié par ref_nsr.patch." >> "$k/xash3d/SOURCE-Xash3D.txt"
+fi
 python3 - "$k/xash3d/xash3d.exe" <<'PY'
 import struct, sys
 d = bytearray(open(sys.argv[1], "rb").read()); pe = struct.unpack_from("<I", d, 60)[0]

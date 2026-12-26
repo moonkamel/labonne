@@ -111,6 +111,12 @@ try {
     $run = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" xash3d.exe -game ns -bugcomp always_textinput -log -dev 1"
     [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR.cmd'), "$run +host_allow_materials 0 +fs_mount_addon 0`r`n")
     if ($hasTextures) { [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR-remaster.cmd'), "$run +host_allow_materials 1 +fs_mount_addon 1 +r_ripple 0`r`n") }
+    $hasRenderer = Test-Path -LiteralPath (Join-Path $XashPath 'ref_nsr.dll')
+    if ($hasRenderer) {
+        $mount = if ($hasTextures) { '+host_allow_materials 1 +fs_mount_addon 1 +r_ripple 0' } else { '+host_allow_materials 0 +fs_mount_addon 0' }
+        [IO.File]::WriteAllText((Join-Path $staging 'ns/nsr-rendu.cfg'), "bind `"F9`" `"toggle r_nsr`"`n")
+        [IO.File]::WriteAllText((Join-Path $staging 'Lancer-NSR-nouveau-rendu.cmd'), "$run -ref nsr $mount +exec nsr-rendu.cfg`r`n")
+    }
 
     if ($installed) {
         foreach ($file in $Preserved) {
@@ -131,3 +137,4 @@ if ($env:WINDIR -and -not (Test-Path (Join-Path $env:WINDIR 'SysWOW64\msvcp140.d
 }
 $launcher = if ($hasTextures) { 'Lancer-NSR-remaster.cmd' } else { 'Lancer-NSR.cmd' }
 Write-Host "Terminé. Lancez : $(Join-Path $Destination $launcher)"
+if ($hasRenderer) { Write-Host "Nouveau rendu, à l'essai : Lancer-NSR-nouveau-rendu.cmd, touche F9 pour comparer en jeu." }
