@@ -1,0 +1,14 @@
+diff --git a/common/xash3d_types.h b/common/xash3d_types.h
+index 9b98264..4b7bd59 100644
+--- a/common/xash3d_types.h
++++ b/common/xash3d_types.h
+@@ -123,7 +123,9 @@ typedef int qboolean;
+ 	#define ALLOC_CHECK( x )   __attribute__(( alloc_size( x )))
+ 	#define WARN_UNUSED_RESULT __attribute__(( warn_unused_result ))
+ 	#define MAYBE_UNUSED       __attribute__(( unused ))
++#if !defined( _WIN32 ) // PE has no symbol interposition, and ld can't export such names
+ 	#define RENAME_SYMBOL( x ) asm( x )
++#endif
+ 	#if !defined( offsetof )
+ 		#define offsetof( s, m )   __builtin_offsetof( s, m )
+ 	#endif // !defined( offsetof )

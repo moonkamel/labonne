@@ -1,0 +1,1859 @@
+diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
+--- a/ref/gl/gl_fbo.c	2026-12-26 17:02:44.386892937 +0000
++++ b/ref/gl/gl_fbo.c	2026-12-27 00:16:57.257587619 +0000
+@@ -27,6 +27,12 @@
+ 	if( target->depth )
+ 		pglDeleteRenderbuffers( 1, &target->depth );
+ 
++	if( target->normaltex )
++		pglDeleteTextures( 1, &target->normaltex );
++
++	if( target->depthtex )
++		pglDeleteTextures( 1, &target->depthtex );
++
+ 	if( target->texnum )
+ 		GL_FreeTexture( target->texnum );
+ 
+@@ -89,7 +95,30 @@
+ 		pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex->texnum, 0 );
+ 	}
+ 
+-	if( FBitSet( flags, RT_DEPTH ))
++	if( FBitSet( flags, RT_DEPTH_TEXTURE ))
++	{
++		GLint old;
++		pglGetIntegerv( GL_TEXTURE_BINDING_2D, &old );
++		pglGenTextures( 1, &rt->depthtex );
++		pglBindTexture( GL_TEXTURE_2D, rt->depthtex );
++		pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0, GL_DEPTH_STENCIL, 0x84FA /* GL_UNSIGNED_INT_24_8 */, NULL );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++		pglGenTextures( 1, &rt->normaltex );
++		pglBindTexture( GL_TEXTURE_2D, rt->normaltex );
++		pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA16F_ARB, width, height, 0, GL_RGBA, GL_FLOAT, NULL );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++		pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + 1, GL_TEXTURE_2D, rt->normaltex, 0 );
++		pglBindTexture( GL_TEXTURE_2D, old );
++		pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, rt->depthtex, 0 );
++		pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_TEXTURE_2D, rt->depthtex, 0 );
++	}
++	else if( FBitSet( flags, RT_DEPTH ))
+ 	{
+ 		rt->depth = GL_CreateRenderbuffer( GL_DEPTH24_STENCIL8, width, height, samples );
+ 		pglFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rt->depth );
+@@ -127,10 +156,41 @@
+ {
+ 	GL_FreeRenderTarget( &tr.targets.msaa );
+ 	GL_FreeRenderTarget( &tr.targets.scene );
++	GL_FreeRenderTarget( &tr.targets.hold );
+ 	GL_FreeRenderTarget( &tr.targets.screen );
+ 	glState.sceneTargetDrawn = false;
+ }
+ 
++static void GL_CopyDepth( const gl_rendertarget_t *from, const gl_rendertarget_t *to, GLuint bound )
++{
++	pglBindFramebuffer( GL_READ_FRAMEBUFFER, from->fbo );
++	pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, to->fbo );
++	pglBlitFramebuffer( 0, 0, from->width, from->height, 0, 0, from->width, from->height, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
++	pglBindFramebuffer( GL_FRAMEBUFFER, bound );
++}
++
++// ref_nsr: a see-through model (cloaked alien) must not leave its shape in the depth
++// buffer, the lighting pass would draw its outline on the wall behind it
++qboolean GL_HoldDepth( void )
++{
++	const gl_rendertarget_t *rt = tr.targets.msaa.fbo ? &tr.targets.msaa : &tr.targets.scene;
++
++	if( !rt->fbo || !NSR_SeeThrough( ) || !GL_Support( GL_FRAMEBUFFER_BLIT_EXT )) return false;
++	if( !tr.targets.hold.fbo && !GL_CreateRenderTarget( &tr.targets.hold, "*fbo_hold", rt->width, rt->height, rt->samples, RT_DEPTH ))
++	{
++		pglBindFramebuffer( GL_FRAMEBUFFER, rt->fbo );
++		return false;
++	}
++	GL_CopyDepth( rt, &tr.targets.hold, rt->fbo );
++	return true;
++}
++
++void GL_RestoreDepth( void )
++{
++	const gl_rendertarget_t *rt = tr.targets.msaa.fbo ? &tr.targets.msaa : &tr.targets.scene;
++	GL_CopyDepth( &tr.targets.hold, rt, rt->fbo );
++}
++
+ static int GL_SceneTargetSamples( void )
+ {
+ 	if( glConfig.max_multisamples <= 1 || !gl_msaa.value )
+@@ -198,7 +258,7 @@
+ {
+ 	int width, height;
+ 	float scale = bound( 0.1f, r_scene_scale.value, 8.0f );
+-	qboolean wanted = scale != 1.0f;
++	qboolean wanted = scale != 1.0f || NSR_Wanted();
+ 
+ 	GL_GetWindowSize( &width, &height );
+ 
+@@ -219,9 +279,9 @@
+ 
+ 	int scene_width = Q_max( 1, Q_rint( width * scale ));
+ 	int scene_height = Q_max( 1, Q_rint( height * scale ));
+-	int samples = GL_SceneTargetSamples();
++	int samples = NSR_Wanted() ? 0 : GL_SceneTargetSamples(); // le rendu remaster lisse les bords lui-meme
+ 
+-	if( GL_RenderTargetsActive( ) && tr.targets.scene.width == scene_width && tr.targets.scene.height == scene_height
++	if( GL_RenderTargetsActive( ) && !!tr.targets.scene.depthtex == !!NSR_Wanted() && tr.targets.scene.width == scene_width && tr.targets.scene.height == scene_height
+ 		&& tr.targets.screen.width == width && tr.targets.screen.height == height
+ 		&& tr.targets.msaa.samples == samples )
+ 	{
+@@ -243,7 +303,9 @@
+ 
+ 	rt_flags_t scene_flags = RT_COLOR_TEXTURE;
+ 
+-	if( !samples )
++	if( NSR_Wanted() )
++		SetBits( scene_flags, RT_DEPTH_TEXTURE );
++	else if( !samples )
+ 		SetBits( scene_flags, RT_DEPTH );
+ 
+ 	if( !GL_CreateRenderTarget( &tr.targets.scene, "*fbo_scene", scene_width, scene_height, 0, scene_flags )
+@@ -370,7 +432,14 @@
+ 		if( tr.targets.msaa.fbo )
+ 			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, 0, 0, tr.targets.scene.width, tr.targets.scene.height, GL_NEAREST );
+ 
+-		if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
++		if( tr.targets.msaa.fbo && tr.targets.scene.depthtex )
++			pglBlitFramebuffer( 0, 0, tr.targets.scene.width, tr.targets.scene.height, 0, 0, tr.targets.scene.width, tr.targets.scene.height, GL_DEPTH_BUFFER_BIT, GL_NEAREST );
++
++		if( NSR_Present( R_GetTexture( tr.targets.scene.texnum )->texnum, tr.targets.scene.depthtex, tr.targets.scene.width, tr.targets.scene.height, screen->fbo, screen->width, screen->height ))
++		{
++			// deja dans la cible ecran
++		}
++		else if( GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
+ 		{
+ 			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
+ 		}
+diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
+--- a/ref/gl/gl_image.c	2026-12-26 17:02:44.386941102 +0000
++++ b/ref/gl/gl_image.c	2026-12-27 00:16:57.258963988 +0000
+@@ -628,6 +628,18 @@
+ 		// NOTE: not all the types will be compressed
+ 		int	bits = gpGlobals->desktopBitsPixel;
+ 
++		// ref_nsr: high definition textures are compressed by the driver, 4 to 8 times less memory
++		extern convar_t r_nsr_compress;
++		if( r_nsr_compress.value && !Q_strncmp( tex->name, "materials/", 10 ) && tex->width >= 256 && tex->height >= 256 && GL_Support( GL_TEXTURE_COMPRESSION_EXT ))
++		{
++			int samples = GL_CalcTextureSamples( channelMask );
++			if( samples >= 3 )
++			{
++				tex->format = samples == 3 ? GL_COMPRESSED_RGB_S3TC_DXT1_EXT : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
++				return;
++			}
++		}
++
+ 		switch( GL_CalcTextureSamples( channelMask ))
+ 		{
+ 		case 1:
+@@ -1367,7 +1379,19 @@
+ 	// set some image flags
+ 	gEngfuncs.Image_SetForceFlags( picFlags );
+ 
+-	rgbdata_t *pic = gEngfuncs.FS_LoadImage( name, buf, size );
++	// ref_nsr: the installer stores a compressed copy next to each high definition texture
++	extern convar_t r_nsr_compress;
++	rgbdata_t *pic = NULL;
++	if( !buf && r_nsr_compress.value && GL_Support( GL_TEXTURE_COMPRESSION_EXT ) && !Q_strncmp( name, "materials/", 10 ) && !FBitSet( flags, TF_KEEP_SOURCE ))
++	{
++		char packed[MAX_VA_STRING];
++		Q_strncpy( packed, name, sizeof( packed ));
++		COM_StripExtension( packed );
++		Q_strncat( packed, ".dds", sizeof( packed ));
++		if( gEngfuncs.fsapi->FileExists( packed, false ))
++			pic = gEngfuncs.FS_LoadImage( packed, NULL, 0 );
++	}
++	if( !pic ) pic = gEngfuncs.FS_LoadImage( name, buf, size );
+ 	if( !pic ) return 0; // couldn't loading image
+ 
+ 	// allocate the new one
+diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+--- a/ref/gl/gl_local.h	2026-12-26 17:02:44.386972186 +0000
++++ b/ref/gl/gl_local.h	2026-12-27 00:16:57.260304334 +0000
+@@ -181,6 +181,7 @@
+ typedef enum
+ {
+ 	RT_COLOR_TEXTURE = BIT( 0 ), // otherwise a color renderbuffer
++	RT_DEPTH_TEXTURE = BIT( 2 ), // depth readable by ref_nsr
+ 	RT_DEPTH         = BIT( 1 ), // depth, plus stencil when the context has it
+ } rt_flags_t;
+ 
+@@ -193,6 +194,8 @@
+ 	GLuint color; // color renderbuffer, when not RT_COLOR_TEXTURE
+ 	GLuint depth;
+ 	int texnum;   // color texture, when RT_COLOR_TEXTURE
++	GLuint normaltex; // relief and gloss, when RT_DEPTH_TEXTURE
++	GLuint depthtex; // depth texture, when RT_DEPTH_TEXTURE
+ 	int width;
+ 	int height;
+ 	int samples;
+@@ -204,6 +207,7 @@
+ 	gl_rendertarget_t scene;  // 3D passes, sized by r_scene_scale
+ 	gl_rendertarget_t screen; // 2D pass, sized like the window
+ 	qboolean failed;
++	gl_rendertarget_t hold; // ref_nsr: depth kept while a see-through model is drawn
+ } gl_rendertargets_t;
+ 
+ typedef struct
+@@ -816,6 +820,31 @@
+ extern convar_t r_ripple_spawntime;
+ extern convar_t r_large_lightmaps;
+ extern convar_t r_scene_scale;
++extern convar_t r_nsr;
++void NSR_Register( void );
++void NSR_Shutdown( void );
++void NSR_BeginScene( void );
++qboolean NSR_BeginWall( void );
++void NSR_EndWall( void );
++qboolean NSR_BeginModel( int flags, vec3_t *norms );
++void NSR_EndModel( void );
++typedef struct
++{
++	const void *key;
++	vec3_t *weld, *verts, *norms;
++	vec2_t *coord;
++	GLubyte (*color)[4];
++	const word *idx, *elems;
++	uint base, numverts, numelems;
++} nsr_mesh_t;
++qboolean NSR_DrawRefined( const nsr_mesh_t *m );
++void NSR_CastShadow( int flags, vec3_t *verts, const unsigned short *elems, uint count );
++qboolean NSR_Wanted( void );
++qboolean NSR_SeeThrough( void );
++void NSR_KeepRelief( qboolean on );
++qboolean GL_HoldDepth( void );
++void GL_RestoreDepth( void );
++qboolean NSR_Present( GLuint colortex, GLuint depthtex, int w, int h, GLuint screenfbo, int sw, int sh );
+ 
+ //
+ // engine shared convars
+diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
+--- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
++++ b/ref/gl/gl_nsr.c	2026-12-27 00:16:57.263604328 +0000
+@@ -0,0 +1,1314 @@
++/*
++gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
++appliqués à la scène 3D avant le dessin de l'interface.
++Dérivé de ref_gl (Xash3D FWGS), sous la même licence GPL v3 ou ultérieure.
++*/
++#include "gl_local.h"
++#include "pm_defs.h"
++
++#define NSR_LAMPS 1024	// lampes lues dans la carte
++#define NSR_LIGHTS 24	// lampes actives par image
++#define NSR_BLOOM 5
++#define NSR_MAPS 4	// 0 : ombre au sol ; 1 à 3 : lampes les plus fortes
++#define NSR_MAPSIZE 1024
++#define NSR_CASTVERTS 98304
++#define NSR_CASTERS 48
++#define GL_TEXTURE_WIDTH 0x1000
++#define GL_TEXTURE_HEIGHT 0x1001
++
++CVAR_DEFINE_AUTO( r_nsr, "1", FCVAR_GLCONFIG, "remastered rendering (0: classic)" );
++CVAR_DEFINE_AUTO( r_nsr_compress, "1", FCVAR_GLCONFIG, "compress high definition textures in video memory (next start)" );
++static CVAR_DEFINE_AUTO( r_nsr_debug, "0", 0, "show only: 1 added light, 2 shafts, 3 reflections, 4 contact shadows, 5 relief" );
++static CVAR_DEFINE_AUTO( r_nsr_ao, "1", FCVAR_GLCONFIG, "contact shadows strength" );
++static CVAR_DEFINE_AUTO( r_nsr_bloom, "1", FCVAR_GLCONFIG, "glow strength" );
++static CVAR_DEFINE_AUTO( r_nsr_lights, "1", FCVAR_GLCONFIG, "lamp highlights strength" );
++static CVAR_DEFINE_AUTO( r_nsr_air, "1", FCVAR_GLCONFIG, "light shafts strength" );
++static CVAR_DEFINE_AUTO( r_nsr_shadows, "1", FCVAR_GLCONFIG, "character shadows strength" );
++static CVAR_DEFINE_AUTO( r_nsr_models, "1", FCVAR_GLCONFIG, "refined models" );
++static CVAR_DEFINE_AUTO( r_nsr_depth, "1", FCVAR_GLCONFIG, "depth of wall and floor relief" );
++static CVAR_DEFINE_AUTO( r_nsr_relief, "1", FCVAR_GLCONFIG, "surface relief strength" );
++
++typedef struct { vec3_t origin, dir, color; float cone, radius, fade, shade; } lamp_t;
++typedef struct { GLuint fbo, tex; int w, h; } buf_t;
++
++static struct
++{
++	qboolean ready, failed;
++	GLhandleARB wall, ao, light, down, up, final;
++	GLhandleARB skin;
++	GLint wall_texel, wall_rel, skin_texel, skin_rel;
++	GLuint shadowfbo, shadowtex;
++	qboolean wallon;
++	buf_t bao, blight, bloom[NSR_BLOOM];
++	int w, h;
++	lamp_t lamps[NSR_LAMPS];
++	int numlamps;
++	model_t *world;
++	char worldname[64];
++	// personnages visibles de l'image en cours
++	int castverts, casters, hidden;
++	const cl_entity_t *lastcaster;
++	qboolean lastseen;
++	struct { vec3_t mid; float radius; vec3_t mins, maxs; } caster[NSR_CASTERS];
++	float smat[NSR_MAPS][4][4], sidx[NSR_LIGHTS], sforce[NSR_MAPS];
++} nsr;
++static vec3_t castvert[NSR_CASTVERTS];
++
++static const char vs[] = "#version 120\nvarying vec2 uv;void main(){uv=gl_Vertex.xy*.5+.5;gl_Position=vec4(gl_Vertex.xy,0.,1.);}";
++
++#define COMMON "#version 120\nvarying vec2 uv;uniform sampler2D t0,t1,t2,t3;uniform vec4 proj;uniform vec2 px;\n" \
++	"float dep(vec2 p){float d=texture2D(t1,p).r;return d<.3?d/.3:d;}\n" \
++	"vec3 pos(vec2 p){p=(floor(p/px)+.5)*px;float d=dep(p);float z=-proj.w/(d*2.-1.+proj.z);return vec3((p*2.-1.)/proj.xy*-z,z);}\n" \
++	"vec3 nor(vec2 p,vec3 P){vec3 a=pos(p+vec2(px.x,0.))-P,b=P-pos(p-vec2(px.x,0.)),c=pos(p+vec2(0.,px.y))-P,d=P-pos(p-vec2(0.,px.y));\n" \
++	"return normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));}\n" \
++	"float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}\n"
++
++static const char fs_ao[] = COMMON
++"void main(){vec3 P=pos(uv);if(texture2D(t1,uv).r>=.99999){gl_FragColor=vec4(1.);return;}\n"
++"vec3 N=nor(uv,P);float r=36.,a=ign(gl_FragCoord.xy)*6.2832,o=0.;vec2 s=clamp(r*proj.xy/-P.z*.5,vec2(0.),vec2(.18));\n"
++"for(int i=0;i<14;i++){float k=(float(i)+.5)/14.;float t=a+float(i)*2.39996;vec3 v=pos(uv+vec2(cos(t),sin(t))*s*sqrt(k))-P;float d=length(v)+.001;\n"
++"o+=max(dot(v/d,N)-.16-.02*sqrt(-P.z)/d,0.)*clamp(1.-d*d/(r*r),0.,1.);}\n"
++"gl_FragColor=vec4(clamp(1.-o/14.*4.,.25,1.));}";
++
++static const char fs_light[] = COMMON
++"uniform vec4 lp[24],lc[24],ld[24];uniform int num,dbg;uniform vec3 up;uniform vec4 sm[16];uniform float si[24],sf[4];uniform sampler2D ts;uniform vec4 k;uniform float k2;\n" // k : ombres, reflets, air, relief ; k2 : ombres portées
++"float shad(int m,vec3 p){vec4 q=vec4(p,1.);vec4 h=vec4(dot(sm[m*4],q),dot(sm[m*4+1],q),dot(sm[m*4+2],q),dot(sm[m*4+3],q));if(h.w<=0.)return 0.;h.xyz=h.xyz/h.w*.5+.5;\n"
++"if(h.x<.01||h.y<.01||h.x>.99||h.y>.99||h.z>1.||h.z<0.)return 0.;vec2 o=vec2(m==1||m==3?.5:0.,m>1?.5:0.);float a=ign(gl_FragCoord.xy)*6.2832,s=0.,w=m==0?7.:2.6;\n"
++"for(int i=0;i<10;i++){float t=a+float(i)*2.39996,r=sqrt((float(i)+.5)/10.)*w/1024.;float z=texture2D(ts,clamp(h.xy+vec2(cos(t),sin(t))*r,.002,.998)*.5+o).r;s+=m==0?(z<h.z?max(1.-(h.z-z)*6.,0.):0.):(z<h.z?1.:0.);}return s/10.*sf[m];}\n"
++"vec3 lin(vec3 c){return c*c;}float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}\n"
++"float cone(int i,vec3 v){float d=dot(v,ld[i].xyz);return ld[i].w>0.?smoothstep(ld[i].w,min(1.,ld[i].w+.25),d):ld[i].w<0.?max(d+.15,0.)/1.15:1.;}\n"
++"void main(){vec3 base=texture2D(t0,uv).rgb,c=lin(base);float raw=texture2D(t1,uv).r;vec3 P=pos(uv),V=normalize(-P),add=vec3(0.),air=vec3(0.),ref=vec3(0.);float ao=1.;\n"
++"vec3 spc=vec3(0.);bool solid=raw<.99999;float sd=0.,G0=0.;float j0=ign(gl_FragCoord.xy);\n"
++"if(solid){vec3 N=nor(uv,P),M=N;vec4 G=texture2D(t3,uv);if(abs(G.w-P.z)<1.+abs(P.z)*.02)G0=G.z;bool wall=raw>=.3&&abs(G.w-P.z)<1.+abs(P.z)*.02;float gloss=.45,dark=0.,tot=.012,occ=0.;vec3 amb=vec3(0.);bool wet=false,skin=abs(G.w-P.z)<1.+abs(P.z)*.02&&G.z>1.5;\n"
++"if(skin){M=vec3(G.xy,sqrt(max(1.-dot(G.xy,G.xy),0.)));N=normalize(mix(N,M,.7));wet=G.z>3.5;gloss=G.z-(wet?4.:2.);wall=false;c*=clamp(1.+((texture2D(t0,uv).a-.55)/.45-.5)*4.*k.w,.4,2.);}\n"
++"if(wall){M=vec3(G.xy,sqrt(max(1.-dot(G.xy,G.xy),0.)));gloss=G.z;}\n"
++"float relM=0.,relN=0.,relA=.02;float s=0.,w=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=uv+vec2(float(x),float(y))*px*2.;float g=max(0.,1.-abs(dep(q)-dep(uv))*600.)+.001;s+=texture2D(t2,q).r*g;w+=g;}\n"
++"ao=mix(1.,s/w,k.x);float l=lum(base),shin=mix(skin?28.:10.,skin?90.:120.,gloss*gloss);\n"
++"for(int i=0;i<24;i++){if(i>=num)break;vec3 L=lp[i].xyz-P;float d2=dot(L,L),r=lp[i].w;if(d2>r*r)continue;L*=inversesqrt(d2);\n"
++"float at=1.-d2/(r*r);at*=at/(1.+d2/(r*r)*8.)*cone(i,-L)*smoothstep(0.,90.,sqrt(d2)+12.);if(at*max(lc[i].r,max(lc[i].g,lc[i].b))<.004)continue;\n"
++"float sh=1.,st=min(sqrt(d2),70.)/8.;\n"
++"for(int n=0;n<8;n++){vec3 Q=P+N*.8+L*st*(float(n)+j0+.3);if(Q.z>-2.)break;vec2 q=Q.xy*proj.xy/-Q.z*.5+.5;float z=pos(q).z-Q.z;if(z>.6&&z<14.){sh=skin?.5:.2;break;}}\n"
++"float part=at*lum(lc[i].rgb)*max(dot(N,L),0.);tot+=part;amb+=lc[i].rgb*at;if(wall){float q=at*lum(lc[i].rgb);relM+=q*max(dot(M,L),0.);relN+=q*max(dot(N,L),0.);relA+=q*.22;}\n"
++"if(si[i]>.5&&part>0.){float s=shad(int(si[i]+.5),P+N*1.2+L*(skin?4.:1.5))*k2;sh*=1.-s*.6;occ+=part*s;}\n"
++"float nl=max(dot(M,L),0.),gl=max(dot(N,L),0.);vec3 H=normalize(L+V);float f=.06+.94*pow(1.-max(dot(H,V),0.),5.);\n"
++"float sp=min(pow(max(dot(M,H),0.),shin)*(shin+8.)/25.*f*nl,wall?1.6:4.);\n"
++"add+=lc[i].rgb/(1.+l*1.5)*at*sh*k.y*(c*(nl*2.8+(nl-gl)*2.6*k.w)*(skin?.12:1.)+(skin?0.:sp*(.12+l)*gloss*4.*lc[i].a));if(skin)spc+=lc[i].rgb*at*sh*k.y*sp*gloss*gloss*(wet?26.:12.)*lc[i].a;}\n"
++"if(skin){float nv=max(dot(M,V),0.);amb/=1.+lum(amb)*2.;add+=(amb*.7+c*.8)*pow(1.-nv,3.6)*1.5*(.35+gloss)*(.6+.4*dot(M,up))*k.y;c*=mix(1.,.62+.36*nv,k.y);float lb=lum(c),cap=lb*(wet?3.5:7.)+(wet?.02:.03);if(wet)add=mix(add,lum(add)*c/(lb+.001),.75);add*=cap/(cap+lum(add));float la=lum(add);c*=max(1.-(wet?.85:.65)*la/(la+lb+.001)-.1,.2);float cs=lb*3.+.05;add+=spc*cs/(cs+lum(spc));}\n"
++"if(wall){float lit=(relM+relA)/(relN+relA)+.35*dot(M-N,normalize(up+V*.6));c*=mix(1.,clamp(lit,.45,1.4),min(k.w,1.)*smoothstep(.97,.7,max(base.r,max(base.g,base.b))));}\n"
++"if(wall){float room=max(.5-l,.05),q=lum(add);add*=room/(room+max(q-.05,0.)*1.3);c/=1.+max(l-.45,0.)*.5;}\n"
++"dark=occ/tot*(skin?.3:.45);\n"
++"if(!skin&&raw>=.3){float s=shad(0,P+up*1.5)*k2*max(dot(N,up),0.);dark=1.-(1.-dark)*(1.-s*.3);}c*=1.-dark;sd=1.-dark;\n"
++// reflets de la scène sur les murs et sols lisses
++"if(wall&&gloss>.3&&dot(N,up)>.6){vec3 R=reflect(-V,normalize(mix(N,M,.35)));float fr=.05+.95*pow(1.-max(dot(N,V),0.),4.);float st=8.;float z0=1.+abs(P.z)*.01;vec3 Q=P+N*z0*2.;\n"
++"for(int n=0;n<18;n++){Q+=R*st*(n==0?j0+.2:1.);st*=1.22;if(Q.z>-2.)break;vec2 q=Q.xy*proj.xy/-Q.z*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)break;float z=pos(q).z-Q.z;\n"
++"if(z>z0&&z<st*1.6+4.){if(dot(pos(q)-P,N)<z0*3.)break;vec2 e=min(q,1.-q)*8.;ref=lin(texture2D(t0,q).rgb)*fr*gloss*clamp(min(e.x,e.y),0.,1.)*(.35+l)*1.6;break;}}}\n"
++"}\n"
++"vec3 R=-V;float far=solid?length(P):4000.;\n"
++"for(int i=0;i<24;i++){if(i>=num)break;float b=dot(lp[i].xyz,R),h2=max(dot(lp[i].xyz,lp[i].xyz)-b*b,0.),r=lp[i].w*.75;if(h2>r*r)continue;\n"
++"float e=sqrt(r*r-h2),t0_=max(b-e,0.),t1_=min(b+e,far);if(t1_<=t0_)continue;float st=(t1_-t0_)/8.,g=0.,j=ign(gl_FragCoord.xy+float(i)*7.);\n"
++"for(int n=0;n<8;n++){vec3 q=R*(t0_+st*(float(n)+j))-lp[i].xyz;float d2=dot(q,q),a=max(1.-d2/(r*r),0.);a*=a/(1.+d2/1600.);a*=cone(i,q*inversesqrt(d2+.01));g+=a;}g*=lc[i].a>1.5?.3:ld[i].w>0.?1.3:ld[i].w<0.?.55:1.;\n"
++"air+=lc[i].rgb*g*st;}\n"
++"air*=.0016*k.z;air/=1.+lum(air)*30.;if(G0>1.5)air*=G0>3.5?.12:.3;gl_FragColor=vec4(max(c*ao+add+ref*k.y,0.)+air,G0>1.5?0.:1.);\n"
++"if(dbg==1)gl_FragColor.rgb=add;if(dbg==2)gl_FragColor.rgb=air;if(dbg==3)gl_FragColor.rgb=ref;if(dbg==4)gl_FragColor.rgb=vec3(ao*ao);if(dbg==5)gl_FragColor=texture2D(t3,uv)*.5+.5;if(dbg==6)gl_FragColor=vec4(sd,sd,sd,1.);if(dbg==8)gl_FragColor=vec4(vec3(solid&&raw>=.3&&texture2D(t3,uv).z>1.5?1.:0.),1.);if(dbg==7)gl_FragColor=vec4(vec3(pow(texture2D(ts,uv).r,8.)),1.);}";
++
++static const char vs_wall[] = "#version 120\nvarying vec2 uv;varying vec3 vp;void main(){uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;gl_FrontColor=gl_Color;gl_Position=ftransform();}";
++// couleur d'origine, plus le relief et la brillance : lus dans <texture>_nsr (rel.x), sinon déduits de la texture.
++// Les creux ont une vraie profondeur : l'image glisse dedans selon l'angle de vue ; le mur lui-même ne bouge pas.
++static const char fs_wall[] = "#version 120\n#ifdef GL_ARB_shader_texture_lod\n#extension GL_ARB_shader_texture_lod:enable\n#define TX(t,p) texture2DGradARB(t,p,u1,u2)\n#else\n#define TX(t,p) texture2D(t,p)\n#endif\n"
++"varying vec2 uv;varying vec3 vp;uniform sampler2D t0,t3;uniform vec4 texel,rel;\n"
++"float h(vec2 p){return dot(texture2D(t0,p).rgb,vec3(.3,.59,.11));}\n"
++"float rnd(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}\n"
++"vec3 grain(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),d=6.*f*(1.-f);float a=rnd(i),b=rnd(i+vec2(1.,0.)),c=rnd(i+vec2(0.,1.)),e=rnd(i+1.);return vec3(d*vec2(mix(b-a,e-c,u.y),mix(c-a,e-b,u.x)),mix(mix(a,b,u.x),mix(c,e,u.x),u.y)-.5);}\n"
++"float deep(float v){return clamp((.6-v)*2.,0.,1.);}\n"
++"void main(){vec3 p1=dFdx(vp),p2=dFdy(vp),N=normalize(cross(p1,p2));if(dot(N,vp)>0.)N=-N;vec2 u1=dFdx(uv),u2=dFdy(uv),q=uv;\n"
++"vec3 a=cross(p2,N),b=cross(N,p1),T=a*u1.x+b*u2.x,B=a*u1.y+b*u2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec4 c;vec3 M;float gloss,pit=0.;\n"
++"if(rel.x>.5){\n"
++"float det=dot(p1,a),far=length(vp),k=clamp(1.6-far/500.,0.,1.);det=abs(det)<1e-9?1e-9:det;vec3 gu=T/det,gv=B/det,V=vp/far;\n"
++"if(k>0.&&rel.y>0.){float D=min(rel.y*2.*texel.x/max(length(gu),1e-6),4.)*k;vec2 dq=vec2(dot(gu,V),dot(gv,V))*D/max(-dot(V,N),.45)/14.;\n"
++"float z=0.,s=deep(TX(t3,q).b),ps=s;for(int i=0;i<14;i++){if(z>=s)break;ps=s;z+=1./14.;q+=dq;s=deep(TX(t3,q).b);}\n"
++"float o=z-s,e=ps-(z-1./14.);if(z>0.)q-=dq*clamp(o/max(o+e,1e-4),0.,1.);pit=min(z,1.)*k;}\n"
++"c=TX(t0,q);vec4 R=TX(t3,q);vec2 g=R.ag*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel.z);gloss=clamp(R.r,.05,1.);\n"
++"c.rgb*=1.+texel.z*(.07+.14*(R.b-.55)-.1*deep(R.b)-.75*pit);\n"
++// de très près : grain fin de la matière, plus fin que l'image ; il s'efface avant de scintiller
++"vec2 G=uv/texel.xy*.5;float w=max(length(fwidth(G)),1e-4),n0=clamp(1.4-w*1.6,0.,1.),n1=clamp(1.4-w*3.6,0.,1.),n2=clamp(1.4-w*8.,0.,1.);\n"
++"if(n0>0.){vec3 f=grain(G*1.1)*n0+grain(G*2.6+9.)*n1*.9+grain(G*6.1+17.)*n2*.8;float a=texel.z*(1.-smoothstep(.75,.95,max(c.r,max(c.g,c.b))));c.rgb*=1.+.15*a*f.z;gloss=clamp(gloss+.2*a*f.z,.05,1.);M=normalize(M-(T*f.x+B*f.y)*m*a*.2);}\n"
++"}else{c=texture2D(t0,uv);\n"
++"vec2 e=texel.xy,E=texel.xy*3.;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)))+.6*vec2(h(uv+vec2(E.x,0.))-h(uv-vec2(E.x,0.)),h(uv+vec2(0.,E.y))-h(uv-vec2(0.,E.y)));\n"
++"M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.4);\n"
++"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);gloss=clamp((1.-sat*1.3)*.75+.15-abs(h(uv)-.45)*.5,.05,1.);}\n"
++"gl_FragData[0]=c;gl_FragData[1]=vec4(M.xy,gloss,vp.z);}";
++
++static const char vs_skin[] = "#version 120\nvarying vec2 uv;varying vec3 vp,vn;void main(){uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;vn=mat3(gl_ModelViewMatrix)*gl_Normal;gl_FrontColor=gl_Color;gl_BackColor=gl_Color;gl_Position=ftransform();}";
++// texel.w : 0 matière sèche (armures, armes), 1 chair humide (aliens)
++static const char fs_skin[] = "#version 120\nvarying vec2 uv;varying vec3 vp,vn;uniform sampler2D t0,t3;uniform vec4 texel;uniform float rel;\n"
++"float h(vec2 p){return dot(texture2D(t0,p).rgb,vec3(.3,.59,.11));}\n"
++"void main(){vec4 c=texture2D(t0,uv);vec3 p1=dFdx(vp),p2=dFdy(vp),F=normalize(cross(p1,p2)),N=vn;if(dot(F,vp)>0.)F=-F;float nn=dot(N,N);N=nn>.01?N*inversesqrt(nn):F;if(dot(N,F)<0.)N=F;\n"
++"vec2 u1=dFdx(uv),u2=dFdy(uv);vec3 a=cross(p2,N),b=cross(N,p1),T=a*u1.x+b*u2.x,B=a*u1.y+b*u2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));\n"
++"vec2 e=texel.xy;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)));vec3 M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.);\n"
++"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);float gloss=mix(clamp((1.-sat*1.4)*.7+.2,.1,.9),.7+.25*h(uv),texel.w);\n"
++"if(rel>0.){vec4 R=texture2D(t3,uv);g=R.ag*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel);gloss=R.r;}\n"
++"vec3 u=normalize(mat3(gl_ModelViewMatrix)*vec3(0.,0.,1.)+vec3(0.,0.,.7));float s=clamp(dot(M-N,u)*(rel>0.?.85:.5)+.5,0.,1.);if(rel>0.)c.rgb*=.72+.56*texture2D(t3,uv).b;\n"
++"gl_FragData[0]=vec4(c.rgb*gl_Color.rgb,c.a<.5?c.a:.55+.45*s);gl_FragData[1]=vec4(M.xy,gloss+(texel.w>.5?4.:2.),vp.z);}";
++
++static const char fs_down[] = "#version 120\nvarying vec2 uv;uniform sampler2D t0;uniform vec2 px;uniform float cut;\n"
++"vec3 g(vec2 p){vec3 c=texture2D(t0,p).rgb;if(cut>0.){float l=max(c.r,max(c.g,c.b));c*=max(l-cut,0.)/max(l,.001);c/=1.+max(l-3.,0.);}return c;}\n"
++"void main(){gl_FragColor=vec4(g(uv)*.25+(g(uv+px)+g(uv-px)+g(uv+vec2(px.x,-px.y))+g(uv+vec2(-px.x,px.y)))*.1875,1.);}";
++static const char fs_up[] = "#version 120\nvarying vec2 uv;uniform sampler2D t0;uniform vec2 px;uniform float cut;\n"
++"void main(){vec3 c=vec3(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)c+=texture2D(t0,uv+vec2(float(x),float(y))*px).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(c/16.,1.);}";
++static const char fs_final[] = "#version 120\nvarying vec2 uv;uniform sampler2D t0,t1;uniform vec4 k;uniform vec2 px;\n"
++"vec3 g(vec2 p){vec3 c=texture2D(t0,p).rgb;return c/(1.+max(c.r,max(c.g,c.b)));}float l(vec3 c){return sqrt(dot(c,vec3(.3,.59,.11)));}\n"
++"void main(){vec3 m=g(uv);float a=l(g(uv+vec2(-px.x,-px.y))),b=l(g(uv+vec2(px.x,-px.y))),d=l(g(uv+vec2(-px.x,px.y))),e=l(g(uv+px)),o=l(m),lo=min(o,min(min(a,b),min(d,e))),hi=max(o,max(max(a,b),max(d,e)));vec3 c=m;\n"
++"float W=texture2D(t0,uv).a;bool in_=W+texture2D(t0,uv-px).a+texture2D(t0,uv+px).a+texture2D(t0,uv+vec2(px.x,-px.y)).a+texture2D(t0,uv+vec2(-px.x,px.y)).a<.1;\n" // peau : pas de lissage à l'intérieur, il efface le grain
++"if(!in_&&hi-lo>max(.04,hi*.12)){vec2 r=vec2(-((a+b)-(d+e)),(a+d)-(b+e));r=clamp(r/(min(abs(r.x),abs(r.y))+max((a+b+d+e)*.03,.004)),-6.,6.)*px;\n"
++"vec3 A=.5*(g(uv-r*.1667)+g(uv+r*.1667)),B=A*.5+.25*(g(uv-r*.5)+g(uv+r*.5));float L=l(B);c=L<lo||L>hi?A:B;}\n"
++"c=c/max(1.-max(c.r,max(c.g,c.b)),.01)+texture2D(t1,uv).rgb*k.x*.8;\n"
++"float y=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(y),c,W<.5?1.:1.14),0.);\n"
++"vec3 x=max(c-.55,0.);c=min(c,.55)+x/(1.+x/.45);\n"	// épaule douce : les sombres ne changent pas
++"c=sqrt(c);c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}";
++
++static GLhandleARB Compile( GLenum type, const char *src )
++{
++	char log[1024] = "";
++	GLint ok = 0;
++	GLhandleARB s = pglCreateShaderObjectARB( type );
++	pglShaderSourceARB( s, 1, &src, NULL );
++	pglCompileShaderARB( s );
++	pglGetObjectParameterivARB( s, GL_OBJECT_COMPILE_STATUS_ARB, &ok );
++	if( !ok )
++	{
++		pglGetInfoLogARB( s, sizeof( log ), NULL, log );
++		gEngfuncs.Con_Printf( S_ERROR "ref_nsr: %s\n", log );
++		nsr.failed = true;
++	}
++	return s;
++}
++
++static GLhandleARB ProgramVs( const char *vert, const char *fs )
++{
++	static const char *names[] = { "t0", "t1", "t2", "t3" };
++	GLhandleARB p = pglCreateProgramObjectARB();
++	pglAttachObjectARB( p, Compile( GL_VERTEX_SHADER_ARB, vert ));
++	pglAttachObjectARB( p, Compile( GL_FRAGMENT_SHADER_ARB, fs ));
++	pglLinkProgramARB( p );
++	GLint ok = 0;
++	pglGetObjectParameterivARB( p, GL_OBJECT_LINK_STATUS_ARB, &ok );
++	if( !ok ) nsr.failed = true;
++	if( nsr.failed ) return p;
++	pglUseProgramObjectARB( p );
++	for( int i = 0; i < 4; i++ )
++		pglUniform1iARB( pglGetUniformLocationARB( p, names[i] ), i );
++	pglUseProgramObjectARB( 0 );
++	return p;
++}
++
++static GLhandleARB Program( const char *fs ) { return ProgramVs( vs, fs ); }
++
++static void FreeBuf( buf_t *b )
++{
++	if( b->fbo ) pglDeleteFramebuffers( 1, &b->fbo );
++	if( b->tex ) pglDeleteTextures( 1, &b->tex );
++	memset( b, 0, sizeof( *b ));
++}
++
++static void MakeBuf( buf_t *b, int w, int h, GLenum format )
++{
++	FreeBuf( b );
++	b->w = Q_max( w, 1 ); b->h = Q_max( h, 1 );
++	pglGenTextures( 1, &b->tex );
++	pglBindTexture( GL_TEXTURE_2D, b->tex );
++	pglTexImage2D( GL_TEXTURE_2D, 0, format, b->w, b->h, 0, GL_RGBA, GL_FLOAT, NULL );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	pglGenFramebuffers( 1, &b->fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, b->fbo );
++	pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, b->tex, 0 );
++	if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
++		nsr.failed = true;
++}
++
++void NSR_Register( void )
++{
++	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_compress, &r_nsr_depth };
++	for( int i = 0; i < ARRAYSIZE( v ); i++ )
++		gEngfuncs.Cvar_RegisterVariable( v[i] );
++}
++
++qboolean NSR_Wanted( void )
++{
++	return r_nsr.value && !nsr.failed && GL_Support( GL_SHADER_OBJECTS_EXT ) && GL_Support( GL_FRAMEBUFFER_BLIT_EXT );
++}
++
++static void ForgetSheets( void );
++
++void NSR_Shutdown( void )
++{
++	// le contexte OpenGL disparaît avec tous ses objets
++	memset( &nsr, 0, sizeof( nsr ));
++	ForgetSheets();
++}
++
++static qboolean Glows( const char *n )
++{
++	if( n[0] == '{' ) return false;
++	return n[0] == '~' || Q_stristr( n, "light" ) || Q_stristr( n, "spot" ) || Q_stristr( n, "lamp" ) || Q_stristr( n, "neon" ) || Q_stristr( n, "lite" );
++}
++
++// couleur moyenne de la texture, les pixels brillants comptant plus
++static float GlowColor( texture_t *t, vec3_t out )
++{
++	byte px[64 * 64 * 4];
++	GLint w = 0, h = 0, level = 0, old;
++	float sum = 0, area = 0;
++
++	VectorClear( out );
++	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &old );
++	pglBindTexture( GL_TEXTURE_2D, R_GetTexture( t->gl_texturenum )->texnum );
++	for( ; level < 12; level++ )
++	{
++		pglGetTexLevelParameteriv( GL_TEXTURE_2D, level, GL_TEXTURE_WIDTH, &w );
++		pglGetTexLevelParameteriv( GL_TEXTURE_2D, level, GL_TEXTURE_HEIGHT, &h );
++		if( w <= 64 && h <= 64 ) break;
++	}
++	if( w > 0 && h > 0 && w <= 64 && h <= 64 )
++	{
++		pglGetTexImage( GL_TEXTURE_2D, level, GL_RGBA, GL_UNSIGNED_BYTE, px );
++		for( int i = 0; i < w * h; i++ )
++		{
++			byte *c = px + i * 4;
++			float m = Q_max( c[0], Q_max( c[1], c[2] )) / 255.0f, k = m * m * m;
++			for( int j = 0; j < 3; j++ ) out[j] += k * ( c[j] / 255.0f ) * ( c[j] / 255.0f );
++			sum += k; area += k;
++		}
++		if( sum > 0 ) VectorScale( out, 1.0f / sum, out );
++		area /= w * h;
++	}
++	pglBindTexture( GL_TEXTURE_2D, old );
++	return area;
++}
++
++static void ReadGlowSurfaces( void )
++{
++	texture_t *last = NULL;
++	vec3_t col = { 0 };
++	float part = 0;
++	static float area[NSR_LAMPS];
++	int first = nsr.numlamps;
++
++	for( int i = 0; i < WORLDMODEL->numsurfaces; i++ )
++	{
++		msurface_t *s = &WORLDMODEL->surfaces[i];
++		texture_t *t = s->texinfo ? s->texinfo->texture : NULL;
++		vec3_t c = { 0 }, n, x = { 0 };
++
++		if( !t || !Glows( t->name ) || !s->polys || FBitSet( s->flags, SURF_DRAWSKY | SURF_DRAWTURB )) continue;
++		if( t != last ) { part = GlowColor( t, col ); last = t; }
++
++		glpoly2_t *p = s->polys;
++		for( int j = 0; j < p->numverts; j++ ) VectorAdd( c, p->verts[j], c );
++		VectorScale( c, 1.0f / p->numverts, c );
++		for( int j = 2; j < p->numverts; j++ )
++		{
++			vec3_t a, b, k;
++			VectorSubtract( p->verts[j - 1], p->verts[0], a ); VectorSubtract( p->verts[j], p->verts[0], b );
++			CrossProduct( a, b, k ); VectorAdd( x, k, x );
++		}
++		float size = VectorLength( x ) * 0.5f * part;
++		VectorCopy( s->plane->normal, n );
++		if( FBitSet( s->flags, SURF_PLANEBACK )) VectorNegate( n, n );
++
++		int j;
++		for( j = first; j < nsr.numlamps; j++ )
++			if( DotProduct( nsr.lamps[j].dir, n ) > 0.9f && VectorDistance( nsr.lamps[j].origin, c ) < 110 ) break;
++		if( j == nsr.numlamps )
++		{
++			if( nsr.numlamps == NSR_LAMPS ) break;
++			nsr.numlamps++; memset( &nsr.lamps[j], 0, sizeof( lamp_t )); area[j] = 0;
++			VectorMA( c, 5, n, nsr.lamps[j].origin ); VectorCopy( n, nsr.lamps[j].dir );
++			nsr.lamps[j].cone = -1;
++		}
++		lamp_t *l = &nsr.lamps[j];
++		float k = size / ( area[j] + size + 0.001f );
++		for( int m = 0; m < 3; m++ )
++		{
++			l->origin[m] += ( c[m] + n[m] * 5 - l->origin[m] ) * k;
++			l->color[m] += ( col[m] - l->color[m] ) * k;
++		}
++		area[j] += size;
++	}
++	for( int j = first; j < nsr.numlamps; j++ )
++	{
++		nsr.lamps[j].radius = bound( 90.0f, sqrt( area[j] ) * 9.0f, 520.0f );
++		VectorScale( nsr.lamps[j].color, bound( 0.25f, sqrt( area[j] ) / 40.0f, 1.3f ), nsr.lamps[j].color );
++	}
++	gEngfuncs.Con_Reportf( "ref_nsr: %d surfaces lumineuses\n", nsr.numlamps - first );
++}
++
++static void ReadLamps( void )
++{
++	char *p = WORLDMODEL->entities, key[1024], val[1024];
++
++	nsr.world = WORLDMODEL;
++	Q_strncpy( nsr.worldname, WORLDMODEL->name, sizeof( nsr.worldname ));
++	nsr.numlamps = 0;
++	while( p && ( p = COM_ParseFile( p, key, sizeof( key ))) && key[0] == '{' )
++	{
++		lamp_t l = { 0 };
++		float c[4] = { 255, 255, 255, 200 }, pitch = 0, yaw = 0, cone = 0;
++		qboolean light = false, spot = false;
++		vec3_t ang = { 0 };
++
++		while(( p = COM_ParseFile( p, key, sizeof( key ))) && key[0] != '}' )
++		{
++			if( !( p = COM_ParseFile( p, val, sizeof( val )))) return;
++			if( !Q_strcmp( key, "classname" )) { light = !Q_strcmp( val, "light" ); spot = !Q_strcmp( val, "light_spot" ); }
++			else if( !Q_strcmp( key, "origin" )) sscanf( val, "%f %f %f", &l.origin[0], &l.origin[1], &l.origin[2] );
++			else if( !Q_strcmp( key, "angles" )) sscanf( val, "%f %f %f", &ang[0], &ang[1], &ang[2] );
++			else if( !Q_strcmp( key, "pitch" )) pitch = Q_atof( val );
++			else if( !Q_strcmp( key, "_cone2" )) cone = Q_atof( val );
++			else if( !Q_strcmp( key, "_light" ) && sscanf( val, "%f %f %f %f", &c[0], &c[1], &c[2], &c[3] ) == 1 ) c[1] = c[2] = c[0];
++		}
++		if( !p ) return;
++		if(( !light && !spot ) || nsr.numlamps == NSR_LAMPS || c[3] <= 0 ) continue;
++		yaw = DEG2RAD( ang[1] ); if( !pitch ) pitch = ang[0];
++		pitch = DEG2RAD( pitch );
++		VectorSet( l.dir, cos( yaw ) * cos( pitch ), sin( yaw ) * cos( pitch ), sin( pitch ));
++		l.cone = spot ? cos( DEG2RAD( bound( 10.0f, cone ? cone : 40.0f, 80.0f ))) : 0;
++		l.radius = bound( 120.0f, sqrt( c[3] ) * 32.0f, 700.0f );
++		for( int i = 0; i < 3; i++ ) l.color[i] = pow( c[i] / 255.0f, 2.0f ) * bound( 0.4f, c[3] / 150.0f, 1.6f );
++		nsr.lamps[nsr.numlamps++] = l;
++	}
++	gEngfuncs.Con_Reportf( "ref_nsr: %d lampes\n", nsr.numlamps );
++}
++
++static void ToView( const vec3_t in, float w, float *out )
++{
++	for( int i = 0; i < 3; i++ )
++		out[i] = RI.worldviewMatrix[i][0] * in[0] + RI.worldviewMatrix[i][1] * in[1] + RI.worldviewMatrix[i][2] * in[2] + RI.worldviewMatrix[i][3] * w;
++}
++
++// vrai si aucun mur ne coupe le segment
++static qboolean Clear( const mnode_t *node, const vec3_t a, const vec3_t b )
++{
++	while( node->contents >= 0 )
++	{
++		float da = PlaneDiff( a, node->plane ), db = PlaneDiff( b, node->plane );
++		mnode_t *kids[2] = { node_child( node, 0, WORLDMODEL ), node_child( node, 1, WORLDMODEL ) };
++
++		if( da >= 0 && db >= 0 ) node = kids[0];
++		else if( da < 0 && db < 0 ) node = kids[1];
++		else
++		{
++			vec3_t m;
++			VectorLerp( a, da / ( da - db ), b, m );
++			if( !Clear( kids[da < 0], a, m )) return false;
++			return Clear( kids[db < 0], m, b );
++		}
++	}
++	return node->contents != CONTENTS_SOLID;
++}
++
++static lamp_t *lamplink[NSR_LIGHTS]; // lampe de la carte derrière chaque lumière active
++
++static int GatherLights( float (*lp)[4], float (*lc)[4], float (*ld)[4] )
++{
++	int n = 0;
++	float best[NSR_LIGHTS];
++
++	memset( lamplink, 0, sizeof( lamplink ));
++
++	// tirs, explosions et lampes torches d'abord
++	for( int i = 0; i < MAX_DLIGHTS && n < 6; i++ )
++	{
++		const dlight_t *d = &gp_dlights[i];
++		if( d->die < gp_cl->time || !d->radius || d->dark ) continue;
++		ToView( d->origin, 1, lp[n] ); lp[n][3] = d->radius * 1.3f;
++		lc[n][0] = pow( d->color.r / 255.0f, 2 ); lc[n][1] = pow( d->color.g / 255.0f, 2 ); lc[n][2] = pow( d->color.b / 255.0f, 2 ); lc[n][3] = 2;
++		{ float m = Q_max( lc[n][0], Q_max( lc[n][1], lc[n][2] )); lc[n][0] = lc[n][0] * .45f + m * .5f; lc[n][1] = lc[n][1] * .45f + m * .42f; lc[n][2] = lc[n][2] * .45f + m * .32f; } // l'éclair d'un tir est presque blanc : il éclaire sans repeindre
++		Vector4Set( ld[n], 0, 0, 0, 0 );
++		best[n++] = -1;
++	}
++	int fixed = n;
++
++	for( int i = 0; i < nsr.numlamps; i++ )
++	{
++		lamp_t *l = &nsr.lamps[i];
++		float dist = VectorDistance( l->origin, RI.rvp.vieworigin );
++		qboolean seen = false;
++
++		if( dist < 1800 )
++		{
++			// visible depuis l'oeil : pas de halo à travers les murs
++			vec3_t end;
++			VectorLerp( l->origin, bound( 0, 12 / ( dist + 1 ), 1 ), RI.rvp.vieworigin, end );
++			seen = Clear( WORLDMODEL->nodes, RI.rvp.vieworigin, end );
++		}
++		l->fade = bound( 0, l->fade + ( seen ? 4 : -4 ) * bound( 0.001f, tr.frametime, 0.1f ), 1 );
++		if( l->fade <= 0 ) continue;
++
++		int at = n;
++		if( n == NSR_LIGHTS )
++		{
++			at = fixed;
++			for( int j = fixed; j < n; j++ ) if( best[j] > best[at] ) at = j;
++			if( best[at] <= dist ) continue;
++		}
++		else n++;
++		best[at] = dist; lamplink[at] = l;
++		ToView( l->origin, 1, lp[at] ); lp[at][3] = l->radius;
++		VectorScale( l->color, l->fade, lc[at] ); lc[at][3] = 1;
++		ToView( l->dir, 0, ld[at] ); ld[at][3] = l->cone;
++	}
++	return n;
++}
++
++// matrice « point vu par l'oeil » vers « image d'ombre »
++static void ShadowMatrix( int map, const vec3_t org, const vec3_t dir, float fov, float size, float znear, float zfar, float out[4][4] )
++{
++	vec3_t f, r, u, up = { 0, 0, 1 };
++	float world[4][4], inv[4][4];
++
++	VectorCopy( dir, f ); VectorNormalize( f );
++	if( fabs( f[2] ) > 0.95f ) VectorSet( up, 1, 0, 0 );
++	CrossProduct( f, up, r ); VectorNormalize( r ); CrossProduct( r, f, u );
++	float k = fov ? 1.0f / tan( DEG2RAD( fov ) * 0.5f ) : 1.0f / size;
++	for( int i = 0; i < 3; i++ )
++	{
++		world[0][i] = r[i] * k; world[1][i] = u[i] * k;
++		world[2][i] = fov ? f[i] * ( zfar + znear ) / ( zfar - znear ) : f[i] * 2 / ( zfar - znear );
++		world[3][i] = fov ? f[i] : 0;
++	}
++	world[0][3] = -DotProduct( r, org ) * k; world[1][3] = -DotProduct( u, org ) * k;
++	float d = DotProduct( f, org );
++	if( fov )
++	{
++		world[2][3] = -d * ( zfar + znear ) / ( zfar - znear ) - 2 * zfar * znear / ( zfar - znear );
++		world[3][3] = -d;
++	}
++	else
++	{
++		world[2][3] = -d * 2 / ( zfar - znear ) - ( zfar + znear ) / ( zfar - znear );
++		world[3][3] = 1;
++	}
++	memcpy( out, world, sizeof( world ));
++
++	// inverse de la vue : rotation transposée
++	for( int i = 0; i < 3; i++ )
++	{
++		for( int j = 0; j < 3; j++ ) inv[i][j] = RI.worldviewMatrix[j][i];
++		inv[i][3] = -( RI.worldviewMatrix[0][i] * RI.worldviewMatrix[0][3] + RI.worldviewMatrix[1][i] * RI.worldviewMatrix[1][3] + RI.worldviewMatrix[2][i] * RI.worldviewMatrix[2][3] );
++		inv[3][i] = 0;
++	}
++	inv[3][3] = 1;
++	for( int i = 0; i < 4; i++ ) for( int j = 0; j < 4; j++ )
++	{
++		nsr.smat[map][i][j] = 0;
++		for( int m = 0; m < 4; m++ ) nsr.smat[map][i][j] += world[i][m] * inv[m][j];
++	}
++}
++
++static void DrawShadowMap( int map, float world[4][4] )
++{
++	float m[16];
++
++	for( int i = 0; i < 4; i++ ) for( int j = 0; j < 4; j++ ) m[j * 4 + i] = world[i][j];
++	pglViewport(( map & 1 ) * NSR_MAPSIZE, ( map >> 1 ) * NSR_MAPSIZE, NSR_MAPSIZE, NSR_MAPSIZE );
++	pglMatrixMode( GL_PROJECTION ); pglLoadMatrixf( m );
++	pglDrawArrays( GL_TRIANGLES, 0, nsr.castverts );
++}
++
++static void DrawShadowMaps( int n )
++{
++	static float score[NSR_LIGHTS];
++	float world[4][4];
++	qboolean on = r_nsr_shadows.value && nsr.castverts;
++
++	for( int i = 0; i < NSR_LIGHTS; i++ ) nsr.sidx[i] = 0;
++	memset( nsr.sforce, 0, sizeof( nsr.sforce ));
++	if( !nsr.shadowtex )
++	{
++		pglGenTextures( 1, &nsr.shadowtex );
++		pglBindTexture( GL_TEXTURE_2D, nsr.shadowtex );
++		pglTexImage2D( GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, NSR_MAPSIZE * 2, NSR_MAPSIZE * 2, 0, GL_DEPTH_STENCIL, 0x84FA, NULL );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++		pglGenFramebuffers( 1, &nsr.shadowfbo );
++		pglBindFramebuffer( GL_FRAMEBUFFER, nsr.shadowfbo );
++		pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, nsr.shadowtex, 0 );
++		pglDrawBuffer( GL_NONE ); pglReadBuffer( GL_NONE );
++		if( pglCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE ) nsr.failed = true;
++	}
++	if( !on ) return;
++
++	pglBindFramebuffer( GL_FRAMEBUFFER, nsr.shadowfbo );
++	pglUseProgramObjectARB( 0 );
++	pglDisable( GL_TEXTURE_2D );
++	pglEnable( GL_DEPTH_TEST ); pglDepthMask( GL_TRUE ); pglDepthFunc( GL_LEQUAL ); pglDepthRange( 0, 1 ); pglClearDepth( 1 );
++	pglViewport( 0, 0, NSR_MAPSIZE * 2, NSR_MAPSIZE * 2 );
++	pglClear( GL_DEPTH_BUFFER_BIT );
++	pglMatrixMode( GL_PROJECTION ); pglPushMatrix();
++	pglMatrixMode( GL_MODELVIEW ); pglPushMatrix(); pglLoadIdentity();
++	pglEnableClientState( GL_VERTEX_ARRAY );
++	pglVertexPointer( 3, GL_FLOAT, 0, castvert );
++
++	// ombre au sol, juste sous les personnages
++	vec3_t top, down = { 0, 0, -1 };
++	VectorCopy( RI.rvp.vieworigin, top ); top[2] += 512;
++	ShadowMatrix( 0, top, down, 0, 700, 0, 1024, world );
++	DrawShadowMap( 0, world );
++	nsr.sforce[0] = 1;
++
++	// lampes qui éclairent le plus les personnages
++	for( int i = 0; i < n; i++ )
++	{
++		lamp_t *l = lamplink[i];
++		score[i] = 0;
++		if( !l ) continue;
++		for( int c = 0; c < nsr.casters; c++ )
++		{
++			vec3_t d;
++			VectorSubtract( nsr.caster[c].mid, l->origin, d );
++			float len = VectorNormalizeLength( d ), a = 1 - len / l->radius;
++			if( a <= 0 || len < 24 ) continue;
++			float dot = DotProduct( d, l->dir );
++			if( l->cone > 0 && dot < l->cone - 0.1f ) continue;
++			if( l->cone < 0 ) a *= Q_max( dot + 0.15f, 0 );
++			score[i] += a * a * ( l->color[0] + l->color[1] + l->color[2] ) * l->fade * ( l->shade > 0 ? 1.6f : 1 );
++		}
++	}
++	lamp_t *kept[NSR_MAPS] = { NULL };
++	for( int map = 1; map < NSR_MAPS; map++ )
++	{
++		int b = -1;
++		for( int i = 0; i < n; i++ ) if( score[i] > 0.02f && ( b < 0 || score[i] > score[b] )) b = i;
++		if( b < 0 ) break;
++		lamp_t *l = kept[map] = lamplink[b];
++		score[b] = 0;
++
++		vec3_t aim = { 0 }, d;
++		float w = 0, cosmin = 1;
++		for( int c = 0; c < nsr.casters; c++ )
++		{
++			float dist = VectorDistance( nsr.caster[c].mid, l->origin );
++			if( dist > l->radius + nsr.caster[c].radius ) continue;
++			VectorMA( aim, 1 / ( dist + 32 ), nsr.caster[c].mid, aim ); w += 1 / ( dist + 32 );
++		}
++		if( !w ) continue;
++		VectorScale( aim, 1 / w, aim ); VectorSubtract( aim, l->origin, aim ); VectorNormalize( aim );
++		float half = 0;
++		for( int c = 0; c < nsr.casters; c++ )
++		{
++			VectorSubtract( nsr.caster[c].mid, l->origin, d );
++			float dist = VectorNormalizeLength( d );
++			if( dist > l->radius + nsr.caster[c].radius ) continue;
++			cosmin = bound( -1, DotProduct( d, aim ), 1 );
++			half = Q_max( half, RAD2DEG( acos( cosmin ) + atan( nsr.caster[c].radius / Q_max( dist, 8 ))));
++		}
++		ShadowMatrix( map, l->origin, aim, bound( 20, half * 2 + 4, 130 ), 0, 6, l->radius + 64, world );
++		DrawShadowMap( map, world );
++		nsr.sidx[b] = map;
++		l->shade = bound( 0, l->shade + 5 * bound( 0.001f, tr.frametime, 0.1f ), 1 );
++		nsr.sforce[map] = l->shade * l->fade;
++	}
++	for( int i = 0; i < nsr.numlamps; i++ )
++	{
++		qboolean k = false;
++		for( int m = 1; m < NSR_MAPS; m++ ) k |= kept[m] == &nsr.lamps[i];
++		if( !k ) nsr.lamps[i].shade = 0;
++	}
++
++	pglDisableClientState( GL_VERTEX_ARRAY );
++	pglMatrixMode( GL_PROJECTION ); pglPopMatrix();
++	pglMatrixMode( GL_MODELVIEW ); pglPopMatrix();
++	pglDisable( GL_DEPTH_TEST ); pglDepthMask( GL_FALSE );
++	pglEnable( GL_TEXTURE_2D );
++}
++
++static void Pass( GLhandleARB p, const buf_t *dst, float px, float py )
++{
++	pglBindFramebuffer( GL_FRAMEBUFFER, dst->fbo );
++	pglViewport( 0, 0, dst->w, dst->h );
++	pglUseProgramObjectARB( p );
++	pglUniform2fARB( pglGetUniformLocationARB( p, "px" ), px, py );
++	pglUniform4fARB( pglGetUniformLocationARB( p, "proj" ), RI.projectionMatrix[0][0], RI.projectionMatrix[1][1], RI.projectionMatrix[2][2], RI.projectionMatrix[2][3] );
++}
++
++static void Tri( void )
++{
++	pglBegin( GL_TRIANGLES );
++	pglVertex2f( -1, -1 ); pglVertex2f( 3, -1 ); pglVertex2f( -1, 3 );
++	pglEnd();
++}
++
++static void Tex( int unit, GLuint tex )
++{
++	pglActiveTextureARB( GL_TEXTURE0_ARB + unit );
++	pglBindTexture( GL_TEXTURE_2D, tex );
++}
++
++#ifdef __linux__
++// Contrôle : écrit l'avant, l'après et les matières de la même image (outil de test)
++static void Measure( GLuint colortex, int w, int h )
++{
++	static float next;
++	static int num;
++	const char *prefix = getenv( "NSR_MESURE" );
++	char name[512];
++
++	if( !prefix || ( gp_cl->time < next && gp_cl->time > next - 5 )) return;
++	next = gp_cl->time + 1.5f;
++	byte *buf = malloc( w * h * 16 );
++	Q_snprintf( name, sizeof( name ), "%s-%d.raw", prefix, num++ );
++	FILE *f = fopen( name, "wb" );
++	if( f && buf )
++	{
++		int size[2] = { w, h };
++		fwrite( size, 4, 2, f );
++		pglPixelStorei( GL_PACK_ALIGNMENT, 1 );
++		pglReadPixels( 0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, buf ); fwrite( buf, 3, w * h, f );
++		Tex( 0, colortex ); pglGetTexImage( GL_TEXTURE_2D, 0, GL_RGB, GL_UNSIGNED_BYTE, buf ); fwrite( buf, 3, w * h, f );
++		Tex( 0, tr.targets.scene.normaltex ); pglGetTexImage( GL_TEXTURE_2D, 0, GL_RGBA, GL_FLOAT, buf ); fwrite( buf, 16, w * h, f );
++	}
++	if( f ) fclose( f );
++	free( buf );
++}
++#endif
++
++static void ForgetModels( void );
++
++qboolean NSR_Present( GLuint colortex, GLuint depthtex, int w, int h, GLuint screenfbo, int sw, int sh )
++{
++	float lp[NSR_LIGHTS][4] = {{ 0 }}, lc[NSR_LIGHTS][4] = {{ 0 }}, ld[NSR_LIGHTS][4] = {{ 0 }};
++	buf_t screen = { screenfbo, 0, sw, sh };
++	GLhandleARB p;
++
++	if( !NSR_Wanted() || !depthtex || !WORLDMODEL ) return false;
++
++	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) ForgetModels();
++	pglPushAttrib( GL_ALL_ATTRIB_BITS );
++	if( !nsr.ready )
++	{
++		nsr.wall = ProgramVs( vs_wall, fs_wall ); nsr.wall_texel = pglGetUniformLocationARB( nsr.wall, "texel" ); nsr.wall_rel = pglGetUniformLocationARB( nsr.wall, "rel" ); nsr.skin = ProgramVs( vs_skin, fs_skin ); nsr.skin_texel = pglGetUniformLocationARB( nsr.skin, "texel" ); nsr.skin_rel = pglGetUniformLocationARB( nsr.skin, "rel" ); nsr.ao = Program( fs_ao ); nsr.light = Program( fs_light );
++		nsr.down = Program( fs_down ); nsr.up = Program( fs_up ); nsr.final = Program( fs_final );
++		nsr.ready = true;
++	}
++	pglActiveTextureARB( GL_TEXTURE0_ARB );
++	if( !nsr.failed && ( nsr.w != w || nsr.h != h ))
++	{
++		MakeBuf( &nsr.bao, w / 2, h / 2, GL_RGBA8 );
++		MakeBuf( &nsr.blight, w, h, GL_RGBA16F_ARB );
++		for( int i = 0; i < NSR_BLOOM; i++ )
++			MakeBuf( &nsr.bloom[i], w >> ( i + 1 ), h >> ( i + 1 ), GL_RGBA16F_ARB );
++		nsr.w = w; nsr.h = h;
++	}
++	if( nsr.failed )
++	{
++		pglPopAttrib();
++		gEngfuncs.Con_Printf( S_ERROR "ref_nsr: rendu classique conserve\n" );
++		return false;
++	}
++	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); }
++
++	pglDisable( GL_DEPTH_TEST ); pglDepthMask( GL_FALSE ); pglDisable( GL_BLEND ); pglDisable( GL_ALPHA_TEST );
++	pglDisable( GL_CULL_FACE ); pglDisable( GL_FOG ); pglDisable( GL_SCISSOR_TEST ); pglDisable( GL_STENCIL_TEST );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE ); pglPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
++
++	Tex( 0, colortex ); Tex( 1, depthtex );
++	Pass( nsr.ao, &nsr.bao, 1.0f / w, 1.0f / h ); Tri();
++
++	int n = GatherLights( lp, lc, ld );
++	DrawShadowMaps( n );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
++	Tex( 4, nsr.shadowtex );
++	Tex( 2, nsr.bao.tex ); Tex( 3, tr.targets.scene.normaltex );
++	p = nsr.light;
++	Pass( p, &nsr.blight, 1.0f / w, 1.0f / h );
++	pglUniform4fvARB( pglGetUniformLocationARB( p, "lp" ), NSR_LIGHTS, lp[0] );
++	pglUniform4fvARB( pglGetUniformLocationARB( p, "lc" ), NSR_LIGHTS, lc[0] );
++	pglUniform4fvARB( pglGetUniformLocationARB( p, "ld" ), NSR_LIGHTS, ld[0] );
++	pglUniform1iARB( pglGetUniformLocationARB( p, "num" ), n );
++	pglUniform1iARB( pglGetUniformLocationARB( p, "ts" ), 4 );
++	pglUniform4fvARB( pglGetUniformLocationARB( p, "sm" ), NSR_MAPS * 4, nsr.smat[0][0] );
++	pglUniform1fvARB( pglGetUniformLocationARB( p, "si" ), NSR_LIGHTS, nsr.sidx );
++	pglUniform1fvARB( pglGetUniformLocationARB( p, "sf" ), NSR_MAPS, nsr.sforce );
++	pglUniform1fARB( pglGetUniformLocationARB( p, "k2" ), bound( 0, r_nsr_shadows.value, 1 ));
++	pglUniform3fARB( pglGetUniformLocationARB( p, "up" ), RI.worldviewMatrix[0][2], RI.worldviewMatrix[1][2], RI.worldviewMatrix[2][2] );
++	pglUniform1iARB( pglGetUniformLocationARB( p, "dbg" ), (int)r_nsr_debug.value );
++	if( r_nsr_debug.value )
++	{
++		static float next;
++		if( gp_cl->time > next || gp_cl->time < next - 5 )
++		{
++			next = gp_cl->time + 2;
++			gEngfuncs.Con_Printf( "ref_nsr: %d actives sur %d, %d personnages, %d points (%d masques), forces %.1f %.1f %.1f %.1f\n", n, nsr.numlamps, nsr.casters, nsr.castverts, nsr.hidden, nsr.sforce[0], nsr.sforce[1], nsr.sforce[2], nsr.sforce[3] );
++			for( int i = 0; i < n; i++ ) gEngfuncs.Con_Printf( " %.0f %.0f %.0f r%.0f c %.2f %.2f %.2f d %.1f %.1f %.1f %.1f\n", lp[i][0], lp[i][1], lp[i][2], lp[i][3], lc[i][0], lc[i][1], lc[i][2], ld[i][0], ld[i][1], ld[i][2], ld[i][3] );
++		}
++	}
++	pglUniform4fARB( pglGetUniformLocationARB( p, "k" ), r_nsr_ao.value, r_nsr_lights.value, r_nsr_air.value, r_nsr_relief.value );
++	Tri();
++
++	const buf_t *src = &nsr.blight;
++	for( int i = 0; i < NSR_BLOOM; i++ )
++	{
++		Pass( nsr.down, &nsr.bloom[i], 1.0f / src->w, 1.0f / src->h );
++		pglUniform1fARB( pglGetUniformLocationARB( nsr.down, "cut" ), i ? 0.0f : 0.42f );
++		Tex( 0, src->tex ); Tri();
++		src = &nsr.bloom[i];
++	}
++	pglEnable( GL_BLEND ); pglBlendFunc( GL_ONE, GL_ONE );
++	for( int i = NSR_BLOOM - 1; i > 0; i-- )
++	{
++		Pass( nsr.up, &nsr.bloom[i - 1], 1.0f / nsr.bloom[i].w, 1.0f / nsr.bloom[i].h );
++		Tex( 0, nsr.bloom[i].tex ); Tri();
++	}
++	pglDisable( GL_BLEND );
++
++	Pass( nsr.final, &screen, 1.0f / w, 1.0f / h );
++	pglUniform4fARB( pglGetUniformLocationARB( nsr.final, "k" ), r_nsr_debug.value && r_nsr_debug.value != 9 ? 0 : r_nsr_bloom.value, 0, 0, 0 );
++	Tex( 0, nsr.blight.tex ); Tex( 1, nsr.bloom[0].tex ); Tri();
++#ifdef __linux__
++	if( r_nsr_debug.value == 9 ) Measure( colortex, w, h );
++#endif
++
++	pglUseProgramObjectARB( 0 );
++	pglPopAttrib();
++	return true;
++}
++
++static void (APIENTRY *SetDrawBuffers)( GLsizei n, const GLenum *bufs );
++
++static void DrawTo( qboolean both )
++{
++	static const GLenum bufs[] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT0 + 1 };
++	SetDrawBuffers( both ? 2 : 1, bufs );
++}
++
++static qboolean WallReady( void )
++{
++	return nsr.ready && !nsr.failed && r_nsr.value && glState.sceneTargetDrawn && tr.targets.scene.normaltex;
++}
++
++// modèle transparent (alien camouflé, bâtiment fantôme) dans la passe principale
++qboolean NSR_SeeThrough( void )
++{
++	const cl_entity_t *e = RI.currententity;
++	return nsr.wallon && WallReady() && e && e->curstate.rendermode != kRenderNormal && e->curstate.rendermode != kRenderTransAlpha && tr.blend < 1.0f;
++}
++
++// l'alpha de l'image porte le relief des modèles : ce qui est transparent ne doit pas le changer
++void NSR_KeepRelief( qboolean on )
++{
++	if( nsr.wallon ) pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, on ? GL_FALSE : GL_TRUE );
++}
++
++void NSR_BeginScene( void )
++{
++	if( !SetDrawBuffers ) SetDrawBuffers = gEngfuncs.GL_GetProcAddress( "glDrawBuffers" );
++	nsr.castverts = nsr.casters = nsr.hidden = 0; nsr.lastcaster = NULL;
++	nsr.wallon = SetDrawBuffers && WallReady() && !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP );
++	if( !nsr.wallon ) return;
++
++	// efface le relief de l'image précédente, sans toucher à la couleur
++	const GLenum one[] = { 0, GL_COLOR_ATTACHMENT0 + 1 };
++	SetDrawBuffers( 2, one );
++	pglClearColor( 0, 0, 0, 0 );
++	pglClear( GL_COLOR_BUFFER_BIT );
++	DrawTo( false );
++}
++
++static void BindRelief( int tex );
++static int wallrelief[MAX_TEXTURES], wallbound; // numéro de texture -> son relief, ou 0
++
++// reliefs des murs de la carte, préparés par l'installateur ; ceux de la carte précédente sont rendus
++static void LoadWallReliefs( void )
++{
++	static int kept[MAX_TEXTURES];
++	int old = 0, found = 0;
++	for( int i = 1; i < MAX_TEXTURES; i++ ) { if( wallrelief[i] ) kept[old++] = wallrelief[i]; wallrelief[i] = 0; }
++	for( int i = 1; i < MAX_TEXTURES && r_nsr_compress.value; i++ )
++	{
++		const char *n = R_GetTexture( i )->name;
++		char path[MAX_VA_STRING];
++		if(( Q_strncmp( n, "materials/common/", 17 ) && Q_strncmp( n, "materials/maps/", 15 )) || Q_stristr( n, "_nsr." )) continue;
++		Q_strncpy( path, n, sizeof( path )); COM_StripExtension( path ); Q_strncat( path, "_nsr.dds", sizeof( path ));
++		if( gEngfuncs.fsapi->FileExists( path, false ) && ( wallrelief[i] = GL_LoadTexture( path, NULL, 0, 0 ))) found++;
++	}
++	for( int k = 0; k < old; k++ )
++	{
++		qboolean used = false;
++		for( int i = 1; i < MAX_TEXTURES && !used; i++ ) used = wallrelief[i] == kept[k];
++		if( !used ) GL_FreeTexture( kept[k] );
++	}
++	gEngfuncs.Con_Reportf( "ref_nsr: relief de %d textures de la carte\n", found );
++}
++
++qboolean NSR_BeginWall( void )
++{
++	int mode = RI.currententity ? RI.currententity->curstate.rendermode : kRenderNormal;
++
++	if( !nsr.wallon || !WallReady() || RI.fogEnabled || RI.fogCustom || ( mode != kRenderNormal && mode != kRenderTransAlpha )) return false;
++	if( glState.activeTMU != XASH_TEXTURE0 ) return false;
++
++	gl_texture_t *t = R_GetTexture( glState.currentTexturesIndex[XASH_TEXTURE0] );
++	pglUseProgramObjectARB( nsr.wall );
++	// pas de la texture d'origine : le relief garde la même taille avec les textures agrandies
++	pglUniform4fARB( nsr.wall_texel, 0.5f / Q_max( t->srcWidth, 1 ), 0.5f / Q_max( t->srcHeight, 1 ), r_nsr_relief.value, 0 );
++	wallbound = r_nsr_depth.value < 0.0f ? 0 : wallrelief[t - R_GetTexture( 0 )]; // -1 : relief déduit, pour comparer
++	pglUniform4fARB( nsr.wall_rel, wallbound ? 1.0f : 0.0f, 2.2f * r_nsr_depth.value, 1.9f, 0 );
++	if( wallbound ) BindRelief( wallbound );
++	DrawTo( true );
++	return true;
++}
++
++void NSR_EndWall( void )
++{
++	if( wallbound ) BindRelief( 0 );
++	DrawTo( false );
++	pglUseProgramObjectARB( 0 );
++}
++
++static qboolean Opaque( int flags )
++{
++	const cl_entity_t *e = RI.currententity;
++	return e && e->curstate.rendermode == kRenderNormal && e->curstate.renderfx != kRenderFxGlowShell && !FBitSet( flags, STUDIO_NF_ADDITIVE | STUDIO_NF_CHROME ) && !pglIsEnabled( GL_BLEND );
++}
++
++// ---- modèles affinés : carte de matière <texture>_nsr.tga (pente x, pente y, brillance, hauteur) et maillage arrondi.
++// Les fichiers .mdl ne changent pas : mêmes animations, mêmes zones de tir, contrôle des fichiers du serveur respecté.
++#define HMAP 256
++#define NSR_MATS 512
++#define NSR_REFINED 768
++typedef struct { int tex, relief; char name[128]; float *h; } mat_t;
++typedef struct { word tri; float b[3], d, w; } pt_t; // point unique : triangle, coordonnées barycentriques, déplacement, épaisseur de chair
++typedef struct { const void *key; uint numverts, numelems; int level, numpts, numv, numi, *point; uint *index; byte *open; vec2_t *uv; pt_t *pt; float len, inset, side; int dry, numgroups; word *group; byte *hard; short (*crease)[2]; } refined_t;
++static struct { char path[128]; int relief; float *h; } sheets[192]; // reliefs lus : gardés d'une carte à l'autre
++static int numsheets;
++static mat_t mats[NSR_MATS], *curmat;
++static int curdry; // 0 chair, 1 métal, 2 tissu et mains
++static int nummats;
++static refined_t refined[NSR_REFINED];
++static int numrefined;
++
++static mat_t *Material( int tex )
++{
++	gl_texture_t *t = R_GetTexture( tex );
++	for( int i = 0; i < nummats; i++ ) if( mats[i].tex == tex && !Q_strncmp( mats[i].name, t->name, sizeof( mats[i].name ) - 1 )) return &mats[i];
++	if( nummats == NSR_MATS ) return NULL;
++
++	mat_t *m = &mats[nummats++];
++	char path[128], packed[128];
++	m->tex = tex; m->relief = 0; m->h = NULL; Q_strncpy( m->name, t->name, sizeof( m->name ));
++	if( Q_strncmp( t->name, "materials/", 10 )) return m;
++	Q_strncpy( path, t->name, sizeof( path )); COM_StripExtension( path ); Q_strncat( path, "_nsr.tga", sizeof( path ));
++	for( int i = 0; i < numsheets; i++ ) if( !Q_strcmp( sheets[i].path, path )) { m->relief = sheets[i].relief; m->h = sheets[i].h; return m; }
++	if( numsheets == ARRAYSIZE( sheets ) || !gEngfuncs.fsapi->FileExists( path, false )) return m;
++
++	rgbdata_t *pic = gEngfuncs.FS_LoadImage( path, NULL, 0 );
++	if( !pic ) return m;
++	if(( pic->type == PF_RGBA_32 || pic->type == PF_BGRA_32 ) && pic->width >= HMAP && pic->height >= HMAP )
++	{
++		int sx = pic->width / HMAP, sy = pic->height / HMAP;
++		m->h = Mem_Malloc( r_temppool, sizeof( float ) * HMAP * HMAP );
++		for( int y = 0; y < HMAP; y++ ) for( int x = 0; x < HMAP; x++ )
++		{
++			int sum = 0;
++			for( int j = 0; j < sy; j++ ) for( int i = 0; i < sx; i++ ) sum += pic->buffer[(( y * sy + j ) * pic->width + x * sx + i ) * 4 + 3];
++			m->h[y * HMAP + x] = sum / ( 255.0f * sx * sy ) - 0.5f;
++		}
++		// relief déjà compressé par l'installateur : le .tga ne sert qu'aux hauteurs
++		Q_strncpy( packed, path, sizeof( packed )); COM_StripExtension( packed ); Q_strncat( packed, ".dds", sizeof( packed ));
++		if( r_nsr_compress.value && gEngfuncs.fsapi->FileExists( packed, false )) m->relief = GL_LoadTexture( path, NULL, 0, 0 );
++		// l'image compressée garde mieux sa composante alpha et son vert : on y met les pentes, brillance en rouge, hauteur en bleu
++		int red = pic->type == PF_RGBA_32 ? 0 : 2;
++		for( byte *p = pic->buffer, *end = p + pic->width * pic->height * 4; p < end && !m->relief; p += 4 )
++		{
++			byte x = p[red], gloss = p[2 - red], height = p[3];
++			p[3] = x; p[red] = gloss; p[2 - red] = height;
++		}
++		SetBits( pic->flags, IMAGE_HAS_ALPHA|IMAGE_HAS_COLOR );
++		if( !m->relief ) m->relief = GL_LoadTextureFromBuffer( path, pic, 0, false );
++		Q_strncpy( sheets[numsheets].path, path, sizeof( sheets[0].path )); sheets[numsheets].relief = m->relief; sheets[numsheets++].h = m->h;
++		gEngfuncs.Con_Reportf( "ref_nsr: matiere %s\n", path );
++	}
++	gEngfuncs.FS_FreeImage( pic );
++	return m;
++}
++
++static float Height( const float *h, float u, float v )
++{
++	u = ( u - floor( u )) * HMAP - 0.5f; v = ( v - floor( v )) * HMAP - 0.5f;
++	int x = floor( u ), y = floor( v ); float a = u - x, b = v - y;
++#define HT( X, Y ) h[(( Y ) & ( HMAP - 1 )) * HMAP + (( X ) & ( HMAP - 1 ))]
++	return ( HT( x, y ) * ( 1 - a ) + HT( x + 1, y ) * a ) * ( 1 - b ) + ( HT( x, y + 1 ) * ( 1 - a ) + HT( x + 1, y + 1 ) * a ) * b;
++#undef HT
++}
++
++static void FaceNormal( const nsr_mesh_t *m, int t, vec3_t f )
++{
++	const word *q = &m->elems[t * 3]; vec3_t a, b; const float *o = m->weld[m->idx[q[0] - m->base]];
++	VectorSubtract( m->weld[m->idx[q[1] - m->base]], o, a ); VectorSubtract( m->weld[m->idx[q[2] - m->base]], o, b );
++	CrossProduct( b, a, f );
++}
++
++// métal, tissu : une arête est vive si l'angle est fort ou si le modèle d'origine y change de normale ; elle reste nette.
++// group : normale commune à un coin, entre deux arêtes vives ; crease : bord vif arrondi (bouche d'un canon), avec ses deux voisins
++static void Creases( refined_t *r, const nsr_mesh_t *m, int tris, int welds, const int *side, const int *edge, int stride, int numedges, float *len )
++{
++	enum { A = 0, B = 1, USES = 4, T0 = 5 };
++	float limit = r->dry == 2 ? -0.17f : 0.45f; // 100 et 63 degrés
++	int *root = Mem_Malloc( r_temppool, sizeof( int ) * tris * 3 ), *count = Mem_Calloc( r_temppool, sizeof( int ) * welds );
++	vec3_t *face = Mem_Malloc( r_temppool, sizeof( vec3_t ) * tris ); byte *sharp = Mem_Calloc( r_temppool, numedges );
++	r->group = Mem_Malloc( r_temppool, sizeof( word ) * tris * 3 ); r->hard = Mem_Calloc( r_temppool, tris ); r->crease = Mem_Malloc( r_temppool, sizeof( short ) * 2 * welds );
++	memset( r->crease, -1, sizeof( short ) * 2 * welds );
++	for( int t = 0; t < tris; t++ ) { FaceNormal( m, t, face[t] ); VectorNormalizeFast( face[t] ); }
++	for( int i = 0; i < tris * 3; i++ ) root[i] = i;
++	for( int i = 0; i < numedges; i++ )
++	{
++		const int *E = &edge[i * stride]; int c[2][2];
++		sharp[i] = E[USES] != 2 || DotProduct( face[E[T0]], face[E[T0 + 1]] ) < limit;
++		for( int s = 0; s < 2 && !sharp[i]; s++ ) for( int k = 0; k < 3; k++ )
++		{
++			int v = m->idx[m->elems[E[T0 + s] * 3 + k] - m->base];
++			if( v == E[A] ) c[s][0] = E[T0 + s] * 3 + k; else if( v == E[B] ) c[s][1] = E[T0 + s] * 3 + k;
++		}
++		for( int k = 0; k < 2 && !sharp[i]; k++ )
++			sharp[i] = DotProduct( m->norms[m->elems[c[0][k]] - m->base], m->norms[m->elems[c[1][k]] - m->base] ) < 0.9f;
++		if( sharp[i] )
++		{
++			for( int k = 0; k < 2; k++ )
++			{
++				int v = E[k];
++				if( E[USES] != 2 ) count[v] = 9; // couture : ne bouge pas
++				else if( count[v] < 2 ) r->crease[v][count[v]] = E[!k];
++				count[v]++; len[v] = 0;
++			}
++		}
++		else for( int k = 0; k < 2; k++ )
++		{
++			int x = c[0][k], y = c[1][k];
++			while( root[x] != x ) x = root[x];
++			while( root[y] != y ) y = root[y];
++			root[y] = x;
++		}
++	}
++	for( int v = 0; v < welds; v++ )
++	{
++		if( count[v] == 2 )
++		{
++			vec3_t a, b; VectorSubtract( m->weld[v], m->weld[r->crease[v][0]], a ); VectorSubtract( m->weld[r->crease[v][1]], m->weld[v], b );
++			VectorNormalizeFast( a ); VectorNormalizeFast( b );
++			if( DotProduct( a, b ) > 0.45f ) continue;
++		}
++		r->crease[v][0] = r->crease[v][1] = -1;
++	}
++	r->numgroups = 0;
++	for( int i = 0; i < tris * 3; i++ ) if( root[i] == i ) root[i] = -1 - r->numgroups++;
++	for( int i = 0; i < tris * 3; i++ ) { int x = i; while( root[x] >= 0 ) x = root[x]; r->group[i] = -1 - root[x]; }
++	for( int i = 0; i < tris * 3; i++ ) if( sharp[side[i]] ) SetBits( r->hard[i / 3], BIT( i % 3 ));
++	Mem_Free( root ); Mem_Free( count ); Mem_Free( face ); Mem_Free( sharp );
++}
++
++// découpe chaque triangle en level², une seule fois ; les points communs à deux triangles sont partagés : pas de fente
++static refined_t *Refined( const nsr_mesh_t *m, int level, const float *h )
++{
++	for( int i = 0; i < numrefined; i++ )
++		if( refined[i].key == m->key && refined[i].level == level && refined[i].dry == curdry && refined[i].numverts == m->numverts && refined[i].numelems == m->numelems ) return &refined[i];
++	if( numrefined == NSR_REFINED ) return NULL;
++
++	int tris = m->numelems / 3, per = ( level + 1 ) * ( level + 2 ) / 2, n = 0, maxweld = 0;
++	refined_t *r = &refined[numrefined++];
++	r->key = m->key; r->numverts = m->numverts; r->numelems = m->numelems; r->level = level; r->numpts = r->numi = 0; r->numv = tris * per;
++	r->point = Mem_Malloc( r_temppool, sizeof( int ) * r->numv ); r->uv = Mem_Malloc( r_temppool, sizeof( vec2_t ) * r->numv );
++	r->pt = Mem_Calloc( r_temppool, sizeof( pt_t ) * r->numv ); r->index = Mem_Malloc( r_temppool, sizeof( uint ) * tris * level * level * 3 );
++	for( uint i = 0; i < m->numverts; i++ ) maxweld = Q_max( maxweld, m->idx[i] );
++	int *corner = Mem_Malloc( r_temppool, sizeof( int ) * ( maxweld + 1 )), *hash = Mem_Malloc( r_temppool, sizeof( int ) * 8192 );
++	typedef struct { int a, b, first, next, uses, t[2]; } edge_t;
++	int *side = Mem_Malloc( r_temppool, sizeof( int ) * tris * 3 ); r->open = Mem_Calloc( r_temppool, tris );
++	edge_t *edges = Mem_Malloc( r_temppool, sizeof( edge_t ) * tris * 3 ); int numedges = 0;
++	float *len = Mem_Calloc( r_temppool, sizeof( float ) * ( maxweld + 1 )), *cnt = Mem_Calloc( r_temppool, sizeof( float ) * r->numv ); int *deg = Mem_Calloc( r_temppool, sizeof( int ) * ( maxweld + 1 ));
++	memset( corner, -1, sizeof( int ) * ( maxweld + 1 )); memset( hash, -1, sizeof( int ) * 8192 );
++	r->len = 0; r->inset = curdry && RI.currententity == tr.viewent ? 0 : -1; r->dry = curdry; r->group = NULL; r->hard = NULL; r->crease = NULL;
++
++	// normales à l'envers dans le fichier d'origine (fade) : le relief se creuserait au lieu de ressortir
++	float facing = 0;
++	for( int t = 0; t < tris && ( curdry || RI.currententity != tr.viewent ); t++ )
++	{
++		const word *q = &m->elems[t * 3]; vec3_t a, b, f, s; int c0 = q[0] - m->base, c1 = q[1] - m->base, c2 = q[2] - m->base;
++		VectorSubtract( m->weld[m->idx[c1]], m->weld[m->idx[c0]], a ); VectorSubtract( m->weld[m->idx[c2]], m->weld[m->idx[c0]], b ); CrossProduct( a, b, f );
++		VectorAdd( m->norms[c0], m->norms[c1], s ); VectorAdd( s, m->norms[c2], s ); facing += DotProduct( f, s );
++	}
++	r->side = facing > 0 ? -1 : 1;
++
++	for( int t = 0; t < tris; t++ ) for( int k = 0; k < 3; k++ )
++	{
++		int a = m->idx[m->elems[t * 3 + k] - m->base], b = m->idx[m->elems[t * 3 + ( k + 1 ) % 3] - m->base];
++		float l = VectorDistance( m->weld[a], m->weld[b] );
++		len[a] += l; len[b] += l; deg[a]++; deg[b]++; r->len += l / ( tris * 3 );
++	}
++	for( int t = 0; t < tris; t++ )
++	{
++		int c[3], w[3], e[3];
++		for( int k = 0; k < 3; k++ ) { c[k] = m->elems[t * 3 + k] - m->base; w[k] = m->idx[c[k]]; }
++		for( int k = 0; k < 3; k++ )
++		{
++			int a = Q_min( w[k], w[( k + 1 ) % 3] ), b = Q_max( w[k], w[( k + 1 ) % 3] ), q = ( a * 31 + b ) & 8191;
++			for( e[k] = hash[q]; e[k] >= 0 && ( edges[e[k]].a != a || edges[e[k]].b != b ); e[k] = edges[e[k]].next );
++			if( e[k] < 0 ) { e[k] = numedges++; edges[e[k]] = ( edge_t ){ a, b, -1, hash[q], 0, { 0, 0 }}; hash[q] = e[k]; }
++			if( edges[e[k]].uses < 2 ) edges[e[k]].t[edges[e[k]].uses] = t;
++			edges[e[k]].uses++; side[t * 3 + k] = e[k];
++		}
++	}
++	// bord du maillage ou couture entre deux textures : reste exactement à sa place, sinon une fente s'ouvre
++	for( int t = 0; t < tris; t++ ) for( int k = 0; k < 3; k++ ) if( edges[side[t * 3 + k]].uses == 1 )
++	{
++		SetBits( r->open[t], BIT( k ));
++		len[edges[side[t * 3 + k]].a] = len[edges[side[t * 3 + k]].b] = 0;
++	}
++	if( curdry ) Creases( r, m, tris, maxweld + 1, side, &edges[0].a, sizeof( edge_t ) / sizeof( int ), numedges, len );
++	for( int t = 0; t < tris; t++ )
++	{
++		int c[3], w[3], *e = &side[t * 3];
++		for( int k = 0; k < 3; k++ ) { c[k] = m->elems[t * 3 + k] - m->base; w[k] = m->idx[c[k]]; }
++		int start = n;
++		for( int i = 0; i <= level; i++ ) for( int j = 0; j <= level - i; j++, n++ )
++		{
++			int l = level - i - j, b[3] = { l, j, i }, *slot = NULL, p; // coin 0 en (0,0), coin 1 au bout de j, coin 2 au bout de i
++			for( int k = 0; k < 3; k++ )
++			{
++				int k1 = ( k + 1 ) % 3, k2 = ( k + 2 ) % 3;
++				if( b[k] == level ) slot = &corner[w[k]];
++				else if( !b[k2] && b[k] && b[k1] )
++				{
++					edge_t *E = &edges[e[k]];
++					if( E->first < 0 ) { E->first = r->numpts; for( int z = 1; z < level; z++ ) r->pt[r->numpts++].tri = 0xffff; }
++					p = E->first + ( w[k] == E->a ? b[k1] : b[k] ) - 1; slot = &p;
++				}
++			}
++			if( !slot ) { p = r->numpts++; r->pt[p].tri = 0xffff; slot = &p; }
++			if( *slot < 0 ) { *slot = r->numpts++; r->pt[*slot].tri = 0xffff; }
++			pt_t *P = &r->pt[*slot];
++			if( P->tri == 0xffff ) { P->tri = t; for( int k = 0; k < 3; k++ ) P->b[k] = b[k] / (float)level; }
++			r->point[n] = *slot;
++			float wt = 0;
++			for( int k = 0; k < 2; k++ ) r->uv[n][k] = ( m->coord[c[0]][k] * b[0] + m->coord[c[1]][k] * b[1] + m->coord[c[2]][k] * b[2] ) / level;
++			for( int k = 0; k < 3; k++ ) wt += b[k] / (float)level * bound( 0.0f, len[w[k]] / Q_max( deg[w[k]], 1 ) / ( r->len * 0.8f ), 1.0f ); // griffes et dents : presque rien
++			P->d += Height( h, r->uv[n][0], r->uv[n][1] ) * wt; P->w = wt; cnt[*slot]++;
++		}
++		for( int i = 0, row = start; i < level; row += level + 1 - i, i++ ) for( int j = 0; j < level - i; j++ )
++		{
++			int a = row + j, b = a + 1, d = row + level + 1 - i + j;
++			r->index[r->numi++] = a; r->index[r->numi++] = b; r->index[r->numi++] = d;
++			if( j < level - i - 1 ) { r->index[r->numi++] = b; r->index[r->numi++] = d + 1; r->index[r->numi++] = d; }
++		}
++	}
++	for( int i = 0; i < r->numpts; i++ ) if( cnt[i] ) r->pt[i].d /= cnt[i];
++	gEngfuncs.Con_Reportf( "ref_nsr: maillage %d -> %d triangles, %d aretes\n", tris, r->numi / 3, numedges );
++	Mem_Free( corner ); Mem_Free( hash ); Mem_Free( edges ); Mem_Free( side ); Mem_Free( len ); Mem_Free( cnt ); Mem_Free( deg );
++	return r;
++}
++
++static void ForgetSheets( void )
++{
++	for( int i = 0; i < numsheets; i++ ) Mem_Free( sheets[i].h );
++	numsheets = nummats = 0;
++}
++
++// changement de carte : les adresses et numéros de textures peuvent resservir
++static void ForgetModels( void )
++{
++	for( int i = 0; i < numrefined; i++ ) { Mem_Free( refined[i].point ); Mem_Free( refined[i].uv ); Mem_Free( refined[i].pt ); Mem_Free( refined[i].index ); Mem_Free( refined[i].open ); if( refined[i].dry ) { Mem_Free( refined[i].group ); Mem_Free( refined[i].hard ); Mem_Free( refined[i].crease ); }}
++	numrefined = nummats = 0;
++	LoadWallReliefs();
++
++	// lit les reliefs pendant le chargement de la carte : rien à charger quand un alien apparaît
++	for( int i = 1; i < MAX_TEXTURES && r_nsr_models.value; i++ )
++	{
++		const char *n = R_GetTexture( i )->name;
++		if( !Q_strncmp( n, "materials/models/", 17 ) && !Q_stristr( n, "_nsr.tga" )) Material( i );
++	}
++}
++
++qboolean NSR_DrawRefined( const nsr_mesh_t *m )
++{
++	static vec3_t *pos, *pts, *nor, *gn, wn[MAXSTUDIOVERTS]; static GLubyte (*col)[4]; static int room, groom;
++	const cl_entity_t *e = RI.currententity;
++
++	if( !curmat || !curmat->h || !r_nsr_models.value || !e ) return false;
++	float dist = VectorDistance( RI.rvp.vieworigin, e->origin );
++	if( e == tr.viewent ) dist = 0;
++	else
++	{
++		// les grands modèles ont de grandes facettes : ils restent affinés de plus loin (4,4 : skulk)
++		float side = 0; uint n = Q_min( m->numelems, 96 );
++		for( uint i = 0; i < n; i += 3 ) side += VectorDistance( m->weld[m->idx[m->elems[i] - m->base]], m->weld[m->idx[m->elems[i + 1] - m->base]] );
++		dist /= sqrt( bound( 1.0f, side / ( Q_max( n / 3, 1 ) * 4.4f ), 6.0f ));
++	}
++	int level = dist < 180 ? 5 : dist < 350 ? 4 : dist < 600 ? 3 : dist < 1100 ? 2 : 0;
++	refined_t *r = level ? Refined( m, level, curmat->h ) : NULL;
++	if( !r ) return false;
++	if( room < r->numv )
++	{
++		room = r->numv;
++		pos = Mem_Realloc( r_temppool, pos, sizeof( vec3_t ) * room ); pts = Mem_Realloc( r_temppool, pts, sizeof( vec3_t ) * room );
++		nor = Mem_Realloc( r_temppool, nor, sizeof( vec3_t ) * room ); col = Mem_Realloc( r_temppool, col, 4 * room );
++	}
++	if( r->dry )
++	{
++		if( groom < r->numgroups ) { groom = r->numgroups; gn = Mem_Realloc( r_temppool, gn, sizeof( vec3_t ) * groom ); }
++		memset( gn, 0, sizeof( vec3_t ) * r->numgroups );
++		float out = e == tr.viewent ? r->side : 1; // à la première personne le modèle peut être en miroir
++		for( int t = 0; t < (int)m->numelems / 3; t++ )
++		{
++			vec3_t f; FaceNormal( m, t, f );
++			for( int k = 0; k < 3; k++ ) VectorMA( gn[r->group[t * 3 + k]], out, f, gn[r->group[t * 3 + k]] );
++		}
++		for( int i = 0; i < r->numgroups; i++ ) VectorNormalizeFast( gn[i] );
++	}
++	for( uint i = 0; i < m->numverts; i++ ) VectorClear( wn[m->idx[i]] );
++	for( uint i = 0; i < m->numverts; i++ ) VectorMA( wn[m->idx[i]], r->side, m->norms[i], wn[m->idx[i]] );
++	for( uint i = 0; i < m->numverts; i++ ) VectorNormalizeFast( wn[m->idx[i]] );
++
++	// triangles courbes (Vlachos et al., PN triangles) : les bords ne dépendent que de leurs deux extrémités
++	int last = -1; vec3_t V[3], N[3], C[3][2], M = { 0 }; float amp = r->len * 0.17f * r_nsr_models.value;
++	float swell = 0, flesh = 0, inset = r->inset;
++	for( int i = 0; i < r->numpts; i++ )
++	{
++		const pt_t *p = &r->pt[i];
++		if( p->tri != last )
++		{
++			last = p->tri; VectorClear( M );
++			for( int k = 0; k < 3; k++ ) { int w = m->idx[m->elems[last * 3 + k] - m->base]; VectorCopy( m->weld[w], V[k] ); VectorCopy( r->dry ? gn[r->group[last * 3 + k]] : wn[w], N[k] ); }
++			for( int k = 0; k < 3; k++ ) for( int o = 0; o < 2; o++ )
++			{
++				int q = ( k + 1 + o ) % 3; vec3_t d; VectorSubtract( V[q], V[k], d );
++				float l = VectorLength( d ) * 0.22f, s = FBitSet( r->open[last], BIT( o ? q : k )) ? 0 : bound( -l, DotProduct( d, N[k] ), l );
++				if( r->dry && FBitSet( r->hard[last], BIT( o ? q : k )))
++				{
++					// bord vif : droit, sauf s'il fait le tour d'une forme ronde
++					int w = m->idx[m->elems[last * 3 + k] - m->base]; const short *z = r->crease[w]; vec3_t T;
++					if( z[0] >= 0 )
++					{
++						VectorSubtract( m->weld[z[1]], m->weld[z[0]], T ); VectorNormalizeFast( T );
++						float g = VectorLength( d ) / 3; if( DotProduct( T, d ) < 0 ) g = -g;
++						for( int c = 0; c < 3; c++ ) { C[k][o][c] = V[k][c] + T[c] * g; M[c] += C[k][o][c] / 4; }
++						continue;
++					}
++					s = 0;
++				}
++				for( int c = 0; c < 3; c++ ) { C[k][o][c] = ( 2 * V[k][c] + V[q][c] - s * N[k][c] ) / 3; M[c] += C[k][o][c] / 4; }
++			}
++			for( int c = 0; c < 3; c++ ) M[c] -= ( V[0][c] + V[1][c] + V[2][c] ) / 6;
++		}
++		const float *b = p->b; vec3_t n = { 0 };
++		for( int c = 0; c < 3; c++ )
++		{
++			float x = 6 * b[0] * b[1] * b[2] * M[c];
++			for( int k = 0; k < 3; k++ ) { x += b[k] * b[k] * ( b[k] * V[k][c] + 3 * b[( k + 1 ) % 3] * C[k][0][c] + 3 * b[( k + 2 ) % 3] * C[k][1][c] ); n[c] += b[k] * N[k][c]; }
++			pts[i][c] = x;
++		}
++		VectorNormalizeFast( n );
++		if( r->inset < 0 )
++		{
++			vec3_t flat; for( int c = 0; c < 3; c++ ) flat[c] = pts[i][c] - ( b[0] * V[0][c] + b[1] * V[1][c] + b[2] * V[2][c] );
++			swell += DotProduct( flat, n ) + p->d * amp; flesh += p->w; inset = 0;
++		}
++		VectorMA( pts[i], p->d * amp - p->w * inset, n, pts[i] );
++	}
++	if( r->inset < 0 )
++	{
++		// arrondir gonfle : on rentre d'autant, pour garder la surface visible d'origine
++		r->inset = 1.32f * Q_max( 0, swell / Q_max( flesh, 1 )); // 1,32 : mesuré sur les silhouettes
++	}
++	for( int t = 0, v = 0; t < (int)m->numelems / 3; t++ )
++	{
++		const word *q = &m->elems[t * 3]; int c0 = q[0] - m->base, c1 = q[1] - m->base, c2 = q[2] - m->base;
++		for( int i = 0; i <= r->level; i++ ) for( int j = 0; j <= r->level - i; j++, v++ )
++		{
++			float b2 = i / (float)r->level, b1 = j / (float)r->level, b0 = 1 - b1 - b2;
++			VectorCopy( pts[r->point[v]], pos[v] );
++			if( r->dry ) for( int c = 0; c < 3; c++ ) nor[v][c] = gn[r->group[t * 3]][c] * b0 + gn[r->group[t * 3 + 1]][c] * b1 + gn[r->group[t * 3 + 2]][c] * b2;
++			else for( int c = 0; c < 3; c++ ) nor[v][c] = r->side * ( m->norms[c0][c] * b0 + m->norms[c1][c] * b1 + m->norms[c2][c] * b2 );
++			for( int c = 0; c < 4; c++ ) col[v][c] = m->color[c0][c] * b0 + m->color[c1][c] * b1 + m->color[c2][c] * b2 + 0.5f;
++		}
++	}
++	pglVertexPointer( 3, GL_FLOAT, 0, pos ); pglNormalPointer( GL_FLOAT, 0, nor ); pglTexCoordPointer( 2, GL_FLOAT, 0, r->uv ); pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, col );
++	pglDrawElements( GL_TRIANGLES, r->numi, GL_UNSIGNED_INT, r->index );
++	return true;
++}
++
++static void BindRelief( int tex )
++{
++	static GLint old;
++	pglActiveTextureARB( GL_TEXTURE0_ARB + 3 );
++	if( tex ) { pglGetIntegerv( GL_TEXTURE_BINDING_2D, &old ); pglBindTexture( GL_TEXTURE_2D, R_GetTexture( tex )->texnum ); }
++	else pglBindTexture( GL_TEXTURE_2D, old );
++	pglActiveTextureARB( GL_TEXTURE0_ARB );
++}
++
++qboolean NSR_BeginModel( int flags, vec3_t *norms )
++{
++	if( !nsr.wallon || !WallReady() || RI.fogEnabled || RI.fogCustom || !Opaque( flags ) || glState.activeTMU != XASH_TEXTURE0 ) return false;
++
++	const char *name = RI.currentmodel ? RI.currentmodel->name : "";
++	static const char *wet[] = { "skulk", "gorge", "lerk", "fade", "onos", "alien", "hive", "egg", "spore", "chamber", "resource_alien", "web", "bite", "spit", "claw", "swipe", "umbra", "gestat", "models/ba_", "models/v_lvl", "agibs" };
++	float flesh = 0;
++	for( int i = 0; i < ARRAYSIZE( wet ); i++ ) if( Q_stristr( name, wet[i] )) flesh = 1;
++
++	gl_texture_t *t = R_GetTexture( glState.currentTexturesIndex[XASH_TEXTURE0] );
++	pglEnableClientState( GL_NORMAL_ARRAY );
++	pglNormalPointer( GL_FLOAT, 0, norms );
++	pglUseProgramObjectARB( nsr.skin );
++	pglUniform4fARB( nsr.skin_texel, 0.5f / Q_max( t->srcWidth, 1 ), 0.5f / Q_max( t->srcHeight, 1 ), r_nsr_relief.value, flesh );
++	curdry = flesh ? 0 : 1;
++	if( curdry && ( Q_stristr( t->name, "/hands" ) || Q_stristr( t->name, "/marine_final" ) || Q_stristr( t->name, "/marine_black" ))) curdry = 2;
++	curmat = r_nsr_models.value ? Material( glState.currentTexturesIndex[XASH_TEXTURE0] ) : NULL;
++	pglUniform1fARB( nsr.skin_rel, !curmat || !curmat->relief ? 0.0f : RI.currententity == tr.viewent ? 0.75f : 1.3f ); // collé à l'œil : relief plus doux
++	if( curmat && curmat->relief ) BindRelief( curmat->relief );
++	DrawTo( true );
++	return true;
++}
++
++void NSR_EndModel( void )
++{
++	DrawTo( false );
++	if( curmat && curmat->relief ) BindRelief( 0 );
++	curmat = NULL;
++	pglUseProgramObjectARB( 0 );
++	pglDisableClientState( GL_NORMAL_ARRAY );
++}
++
++// Garde les triangles d'un personnage pour dessiner son ombre.
++// Équité : pas d'ombre pour un personnage masqué par un mur ou camouflé, elle le trahirait.
++void NSR_CastShadow( int flags, vec3_t *verts, const unsigned short *elems, uint count )
++{
++	const cl_entity_t *e = RI.currententity;
++
++	if( !nsr.wallon || !r_nsr_shadows.value || !WallReady() || !e || e == tr.viewent || e->index <= 0 || !Opaque( flags ) || !count ) return;
++	if( nsr.castverts + count > NSR_CASTVERTS ) return;
++
++	vec3_t mins, maxs, mid;
++	ClearBounds( mins, maxs );
++	for( uint i = 0; i < count; i++ ) AddPointToBounds( verts[elems[i]], mins, maxs );
++
++	if( e != nsr.lastcaster )
++	{
++		nsr.lastcaster = e; nsr.lastseen = false;
++		for( int i = 0; i < 3 && !nsr.lastseen; i++ )
++		{
++			VectorAverage( mins, maxs, mid );
++			mid[2] = mins[2] + ( maxs[2] - mins[2] ) * ( 0.15f + 0.35f * i );
++			nsr.lastseen = Clear( WORLDMODEL->nodes, RI.rvp.vieworigin, mid );
++		}
++		if( nsr.lastseen && nsr.casters == NSR_CASTERS ) nsr.lastseen = false;
++		if( nsr.lastseen ) { VectorCopy( mins, nsr.caster[nsr.casters].mins ); VectorCopy( maxs, nsr.caster[nsr.casters].maxs ); nsr.casters++; }
++	}
++	if( !nsr.lastseen ) { nsr.hidden += count; return; }
++
++	for( uint i = 0; i < count; i++ ) VectorCopy( verts[elems[i]], castvert[nsr.castverts + i] );
++	nsr.castverts += count;
++	int c = nsr.casters - 1;
++	AddPointToBounds( mins, nsr.caster[c].mins, nsr.caster[c].maxs ); AddPointToBounds( maxs, nsr.caster[c].mins, nsr.caster[c].maxs );
++	VectorAverage( nsr.caster[c].mins, nsr.caster[c].maxs, nsr.caster[c].mid );
++	nsr.caster[c].radius = VectorDistance( nsr.caster[c].mins, nsr.caster[c].maxs ) * 0.5f;
++}
+diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+--- a/ref/gl/gl_opengl.c	2026-12-26 17:02:44.386990082 +0000
++++ b/ref/gl/gl_opengl.c	2026-12-27 00:16:57.273192902 +0000
+@@ -1252,6 +1252,7 @@
+ 	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
++	NSR_Register();
+ 
+ 	gEngfuncs.Cvar_RegisterVariable( &gl_extensions );
+ 	gEngfuncs.Cvar_RegisterVariable( &gl_texture_nearest );
+diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+--- a/ref/gl/gl_rmain.c	2026-12-26 17:02:44.387019877 +0000
++++ b/ref/gl/gl_rmain.c	2026-12-27 00:16:57.280641694 +0000
+@@ -913,10 +913,21 @@
+ 			R_DrawAliasModel( RI.currententity );
+ 			break;
+ 		case mod_studio:
++		{
++			qboolean held = GL_HoldDepth();
++			if( held ) NSR_KeepRelief( true );
+ 			R_DrawStudioModel( RI.currententity );
++			if( held )
++			{
++				NSR_KeepRelief( false );
++				GL_RestoreDepth();
++			}
+ 			break;
++		}
+ 		case mod_sprite:
++			NSR_KeepRelief( true );
+ 			R_DrawSpriteModel( RI.currententity );
++			NSR_KeepRelief( false );
+ 			break;
+ 		default:
+ 			break;
+@@ -928,7 +939,9 @@
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 	{
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
++		NSR_KeepRelief( true );
+ 		gEngfuncs.pfnDrawTransparentTriangles ();
++		NSR_KeepRelief( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -936,7 +949,9 @@
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 	{
+ 		R_AllowFog( false );
++		NSR_KeepRelief( true );
+ 		gEngfuncs.CL_DrawEFX( tr.frametime, true );
++		NSR_KeepRelief( false );
+ 		R_AllowFog( true );
+ 	}
+ 
+@@ -977,6 +992,7 @@
+ 	R_SetupFrame();
+ 	R_SetupGL( true );
+ 	R_Clear( ~0 );
++	NSR_BeginScene();
+ 
+ 	R_MarkLeaves();
+ 	R_DrawFog ();
+diff -ruN a/ref/gl/gl_rpart.c b/ref/gl/gl_rpart.c
+--- a/ref/gl/gl_rpart.c	2026-12-26 17:02:44.387040695 +0000
++++ b/ref/gl/gl_rpart.c	2026-12-27 00:16:57.305190351 +0000
+@@ -47,6 +47,8 @@
+ */
+ void CL_DrawParticles( double frametime, particle_t *cl_active_particles, float partsize )
+ {
++	qboolean nsr = NSR_Wanted();
++
+ 	if( !cl_active_particles )
+ 		return;	// nothing to draw?
+ 
+@@ -86,6 +88,13 @@
+ 			if( alpha > 255 || p->type == pt_static )
+ 				alpha = 255;
+ 
++			if( nsr )
++			{
++				// ref_nsr: a droplet right on the lens must not hide the whole screen
++				vec3_t away;
++				VectorSubtract( p->org, RI.rvp.vieworigin, away );
++				alpha *= bound( 0.0f, ( VectorLength( away ) - 16.0f ) / 48.0f, 1.0f );
++			}
+ 			pglColor4ub( color.r, color.g, color.b, alpha );
+ 
+ 			pglTexCoord2f( 0.0f, 1.0f );
+diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+--- a/ref/gl/gl_rsurf.c	2026-12-26 17:02:44.387055195 +0000
++++ b/ref/gl/gl_rsurf.c	2026-12-27 00:16:57.282466697 +0000
+@@ -1550,7 +1550,11 @@
+ 
+ 	R_RenderFullbrightForSurface( fa, t );
+ 	R_RenderDetailsForSurface( fa, t );
+-	DrawGLPoly( fa->polys, 0.0f, 0.0f );
++	{
++		qboolean nsr = NSR_BeginWall();
++		DrawGLPoly( fa->polys, 0.0f, 0.0f );
++		if( nsr ) NSR_EndWall();
++	}
+ 	R_RenderDecalsForSurface( fa, cull_type );
+ 	R_RenderLightmapForSurface( fa );
+ }
+diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
+--- a/ref/gl/gl_sprite.c	2026-12-26 17:02:44.387098243 +0000
++++ b/ref/gl/gl_sprite.c	2026-12-27 00:16:57.302293931 +0000
+@@ -443,6 +443,34 @@
+ 		color[2] = 1.0f;
+ 	}
+ 
++	// ref_nsr: blood is lit by the room instead of glowing flat yellow or turning black
++	float bloodalpha = 1.0f;
++	if( NSR_Wanted( ) && Q_stristr( model->name, "blood" ))
++	{
++		colorVec l = R_LightPoint( origin );
++		float k = bound( 0.8f, 0.7f + ( l.r + l.g + l.b ) / 765.0f * 0.6f, 1.15f );
++		vec3_t away;
++
++		if( color[1] > 0.3f ) VectorSet( color, 0.30f * k, 0.25f * k, 0.03f * k );
++		else VectorSet( color, 0.46f * k, 0.02f * k, 0.012f * k );
++
++		// a splash right on the lens must not hide the whole screen
++		VectorSubtract( origin, RI.rvp.vieworigin, away );
++		bloodalpha = 0.85f * bound( 0.15f, ( VectorLength( away ) - 12.0f ) / 70.0f, 1.0f );
++	}
++
++	// ref_nsr: a flying spore is a soft glow, not a flat opaque patch
++	if( NSR_Wanted( ) && e->curstate.rendermode == kRenderNormal && Q_stristr( model->name, "spore" ))
++	{
++		vec3_t away;
++
++		VectorSubtract( origin, RI.rvp.vieworigin, away );
++		bloodalpha = 0.45f * bound( 0.0f, ( VectorLength( away ) - 24.0f ) / 160.0f, 1.0f );
++		pglEnable( GL_BLEND );
++		pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
++		pglDepthMask( GL_FALSE );
++	}
++
+ 	if( R_SpriteHasLightmap( e, psprite->texFormat ))
+ 	{
+ 		colorVec lightColor = R_LightPoint( origin );
+@@ -517,7 +545,7 @@
+ 	if( oldframe == frame )
+ 	{
+ 		// draw the single non-lerped frame
+-		pglColor4f( color[0], color[1], color[2], tr.blend );
++		pglColor4f( color[0], color[1], color[2], tr.blend * bloodalpha );
+ 		GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
+ 		R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
+ 	}
+@@ -529,14 +557,14 @@
+ 
+ 		if( ilerp != 0.0f )
+ 		{
+-			pglColor4f( color[0], color[1], color[2], tr.blend * ilerp );
++			pglColor4f( color[0], color[1], color[2], tr.blend * ilerp * bloodalpha );
+ 			GL_Bind( XASH_TEXTURE0, oldframe->gl_texturenum );
+ 			R_DrawSpriteQuad( oldframe, origin, v_right, v_up, scale );
+ 		}
+ 
+ 		if( lerp != 0.0f )
+ 		{
+-			pglColor4f( color[0], color[1], color[2], tr.blend * lerp );
++			pglColor4f( color[0], color[1], color[2], tr.blend * lerp * bloodalpha );
+ 			GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
+ 			R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
+ 		}
+@@ -570,6 +598,8 @@
+ 	if( e->curstate.rendermode == kRenderGlow || e->curstate.rendermode == kRenderTransAdd )
+ 		R_AllowFog( true );
+ 
++	pglDisable( GL_BLEND );
++
+ 	if( e->curstate.rendermode != kRenderNormal )
+ 	{
+ 		pglDisable( GL_BLEND );
+diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+--- a/ref/gl/gl_studio.c	2026-12-26 17:02:44.387113867 +0000
++++ b/ref/gl/gl_studio.c	2026-12-27 00:16:57.289199132 +0000
+@@ -113,6 +113,8 @@
+ 	// drawelements renderer
+ 	vec3_t			arrayverts[MAXSTUDIOVERTS];
+ 	vec2_t			arraycoord[MAXSTUDIOVERTS];
++	vec3_t			arraynorms[MAXSTUDIOVERTS]; // ref_nsr
++	word			arrayidx[MAXSTUDIOVERTS]; // ref_nsr
+ 	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
+ 	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
+ 	uint			numverts;
+@@ -1273,9 +1275,9 @@
+ 
+ 			if( k != -1 )
+ 			{
+-				g_studio.locallightcolor[k][0] = LinearGammaTable( el->color.r << 2 );
+-				g_studio.locallightcolor[k][1] = LinearGammaTable( el->color.g << 2 );
+-				g_studio.locallightcolor[k][2] = LinearGammaTable( el->color.b << 2 );
++				g_studio.locallightcolor[k][0] = LinearGammaTable( el->color.r << 2 ) * 0.5f;
++				g_studio.locallightcolor[k][1] = LinearGammaTable( el->color.g << 2 ) * 0.5f;
++				g_studio.locallightcolor[k][2] = LinearGammaTable( el->color.b << 2 ) * 0.5f;
+ 				g_studio.locallightR2[k] = r2;
+ 				g_studio.locallight[k] = el;
+ 				lstrength[k] = minstrength;
+@@ -1784,6 +1786,8 @@
+ 
+ 			R_StudioSetColorArray( ptricmds, pstudionorms, cl );
+ 
++			VectorCopy( g_studio.norms[ptricmds[1]], g_studio.arraynorms[g_studio.numverts] );
++			g_studio.arrayidx[g_studio.numverts] = ptricmds[0];
+ 			g_studio.arraycoord[g_studio.numverts][0] = ptricmds[2] * s;
+ 			g_studio.arraycoord[g_studio.numverts][1] = ptricmds[3] * t;
+ 
+@@ -1823,6 +1827,8 @@
+ 
+ 			R_StudioSetColorArray( ptricmds, pstudionorms, cl );
+ 
++			VectorCopy( g_studio.norms[ptricmds[1]], g_studio.arraynorms[g_studio.numverts] );
++			g_studio.arrayidx[g_studio.numverts] = ptricmds[0];
+ 			g_studio.arraycoord[g_studio.numverts][0] = HalfToFloat( ptricmds[2] );
+ 			g_studio.arraycoord[g_studio.numverts][1] = HalfToFloat( ptricmds[3] );
+ 
+@@ -1893,7 +1899,7 @@
+ 	}
+ }
+ 
+-static void R_StudioDrawArrays( uint startverts, uint startelems )
++static void R_StudioDrawArrays( const short *key, uint startverts, uint startelems )
+ {
+ 	if( g_studio.numelems == startelems )
+ 		return;
+@@ -1910,7 +1916,13 @@
+ 		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, g_studio.arraycolor );
+ 	}
+ 
++	qboolean nsr = NSR_BeginModel( g_nFaceFlags | g_nForceFaceFlags, g_studio.arraynorms );
++	NSR_CastShadow( g_nFaceFlags | g_nForceFaceFlags, g_studio.arrayverts, &g_studio.arrayelems[startelems], g_studio.numelems - startelems );
++	nsr_mesh_t mesh = { key, g_studio.verts, &g_studio.arrayverts[startverts], &g_studio.arraynorms[startverts], &g_studio.arraycoord[startverts], &g_studio.arraycolor[startverts],
++		&g_studio.arrayidx[startverts], &g_studio.arrayelems[startelems], startverts, g_studio.numverts - startverts, g_studio.numelems - startelems };
++	if( !nsr || !NSR_DrawRefined( &mesh ))
+ 	GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
++	if( nsr ) NSR_EndModel();
+ 	pglDisableClientState( GL_VERTEX_ARRAY );
+ 	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
+ 	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
+@@ -1941,7 +1953,7 @@
+ 		else
+ 			R_StudioBuildArrayNormalMesh( ptricmds, pstudionorms, s, t );
+ 
+-		R_StudioDrawArrays( startArrayVerts, startArrayElems );
++		R_StudioDrawArrays( ptricmds, startArrayVerts, startArrayElems );
+ 	}
+ 	else
+ 	{
+@@ -2012,6 +2024,12 @@
+ 
+ 		for( int i = 0; i < numverts; i++ )
+ 			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
++
++		if( r_nsr.value )
++		{
++			for( int i = 0; i < numnorms; i++ )
++				Matrix3x4_VectorRotate( g_studio.bonestransform[pnormbone[i]], pstudionorms[i], g_studio.norms[i] );
++		}
+ 	}
+ 
+ 	// generate shared normals for properly scaling glowing shell
+@@ -2469,8 +2487,8 @@
+ 		VectorCopy( e->attachment[0], el->origin );
+ 		el->die = gp_cl->time + 0.05f;
+ 		el->color.r = 255;
+-		el->color.g = 192;
+-		el->color.b = 64;
++		el->color.g = 218;
++		el->color.b = 164;
+ 		el->decay = 320;
+ 		el->radius = 24;
+ 	}
+diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
+--- a/ref/gl/gl_warp.c	2026-12-26 17:02:44.387172393 +0000
++++ b/ref/gl/gl_warp.c	2026-12-27 00:16:57.297207348 +0000
+@@ -318,6 +318,9 @@
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+ 
++	// le ciel est à l'infini : sinon le rendu remaster ombre les angles de sa boîte
++	if( NSR_Wanted() ) pglDepthRange( gldepthmax, gldepthmax );
++
+ 	for( int i = 0; i < SKYBOX_MAX_SIDES; i++ )
+ 	{
+ 		if( RI.skyMins[0][i] >= RI.skyMaxs[0][i] || RI.skyMins[1][i] >= RI.skyMaxs[1][i] )
+@@ -335,6 +338,8 @@
+ 		pglEnd();
+ 	}
+ 
++	if( NSR_Wanted() ) pglDepthRange( gldepthmin, gldepthmax );
++
+ 	if( !RI.fogSkybox )
+ 		R_AllowFog( true );
+ 

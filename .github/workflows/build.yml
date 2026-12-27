@@ -1,0 +1,29 @@
+name: Compilation et tests
+on: [push]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Dépendances
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends gcc-multilib g++-multilib cmake ninja-build 7zip python3-pytest \
+            libx11-dev:i386 libxext-dev:i386 libxrandr-dev:i386 libxcursor-dev:i386 libxi-dev:i386 libxss-dev:i386 libasound2-dev:i386 mesa-common-dev:i386 libgl-dev:i386
+      - run: python3 -m pytest tests -q
+      - run: scripts/build-xash.sh linux
+      - uses: actions/upload-artifact@v7
+        with: { name: xash-linux, path: out/xash-linux, retention-days: 14 }
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tests du kit (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          Install-Module Pester -MinimumVersion 5.0 -Force -SkipPublisherCheck -Scope CurrentUser
+          Import-Module Pester -MinimumVersion 5.0
+          Invoke-Pester tests -CI
