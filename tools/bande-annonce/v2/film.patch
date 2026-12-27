@@ -1,0 +1,230 @@
+--- a/engine/client/cl_frame.c
++++ b/engine/client/cl_frame.c
+@@ -959,7 +959,8 @@
+ 	}
+ 
+ 	// check for adding this entity
+-	if( !clgame.dllFuncs.pfnAddEntity( entityType, ent, ent->model->name ))
++	extern int film_libre; // film : en caméra libre, le joueur suivi se voit
++	if( !clgame.dllFuncs.pfnAddEntity( entityType, ent, ent->model->name ) && !( film_libre && entityType == ET_PLAYER && ent->index == cl.frames[cl.parsecountmod].clientdata.iuser2 && ent->curstate.solid != SOLID_NOT ))
+ 	{
+ 		// local player was reject by game code, so ignore any effects
+ 		if( RP_LOCALCLIENT( ent ))
+@@ -1009,6 +1010,37 @@
+ 	CL_AddVisibleEntity( ent, ET_BEAM );
+ }
+ 
++// film : les robots pivotent parfois d'un demi-tour en une image ; on ignore les sauts brefs et on limite la vitesse de rotation des corps
++static void FilmPivot( cl_entity_t *ent )
++{
++	static struct { float t, y, saut; } e[MAX_CLIENTS + 1]; static FILE *g; static int lu; extern int film_libre, film_plan;
++	int i = ent->index, suivi = cl.frames[cl.parsecountmod].clientdata.iuser2; float b = ent->angles[YAW], dt, d, m;
++	if( !lu ) { const char *n = getenv( "NSR_PIVOT" ); lu = 1; if( n ) g = fopen( n, "w" ); }
++	if( i < 1 || i > MAX_CLIENTS ) return;
++	dt = cl.time - e[i].t; if( dt < 0 && dt > -.05f ) dt = 0; else e[i].t = cl.time; // l'horloge recule parfois de quelques ms
++	if( dt < 0 || dt > .25f ) { e[i].y = b; e[i].saut = 0; return; }
++	d = b - e[i].y; while( d > 180 ) d -= 360; while( d < -180 ) d += 360;
++	if( fabs( d ) > 70 ) { if( !e[i].saut ) { e[i].saut = cl.time; } if( cl.time - e[i].saut < .12f ) d = 0; } else e[i].saut = 0;
++	m = 480 * dt; d *= 1 - exp( -dt / .05f ); d = bound( -m, d, m ); e[i].y += d;
++	{ // la démarche : le client déduit l'orientation des jambes (donc du corps) du déplacement d'une image à l'autre ; on lui fournit un déplacement lissé
++		static struct { vec3_t o; float v[2], f; } m[MAX_CLIENTS + 1]; player_info_t *pi = &cl.players[i - 1]; float dx = ent->origin[0] - m[i].o[0], dy = ent->origin[1] - m[i].o[1], k = 1 - exp( -dt / .12f ), s, c = 0, w; int arriere = 0;
++		if( i != suivi || film_libre ) { if( !getenv( "NSR_PIVOT_BRUT" )) ent->angles[YAW] = e[i].y; }
++		VectorCopy( ent->origin, m[i].o );
++		if( dt > 0 && dx * dx + dy * dy < 100 * 100 ) { m[i].v[0] += ( dx / dt - m[i].v[0] ) * k; m[i].v[1] += ( dy / dt - m[i].v[1] ) * k; }
++		s = sqrt( m[i].v[0] * m[i].v[0] + m[i].v[1] * m[i].v[1] );
++		if( s > 25 )
++		{
++			c = ent->angles[YAW] - RAD2DEG( atan2( m[i].v[1], m[i].v[0] )); while( c > 180 ) c -= 360; while( c < -180 ) c += 360;
++			if( c > 90 ) { c -= 180; arriere = 1; } else if( c < -90 ) { c += 180; arriere = 1; }
++			c = bound( -50, c, 50 ) * ( fabs( c ) > 75 ? ( 90 - fabs( c )) / 15 : 1 );
++		}
++		m[i].f += ( c - m[i].f ) * ( 1 - exp( -dt / .15f ));
++		w = DEG2RAD( ent->angles[YAW] - m[i].f + ( arriere ? 180 : 0 )); { float D = Q_max( Q_max( s, 6 ) * dt, .02f );
++		if( !getenv( "NSR_PIVOT_BRUT" )) { pi->prevgaitorigin[0] = ent->origin[0] - cos( w ) * D; pi->prevgaitorigin[1] = ent->origin[1] - sin( w ) * D; pi->prevgaitorigin[2] = ent->origin[2]; } }
++		if( g && film_plan >= 0 ) { fprintf( g, "%d %.4f %d %.1f %.1f %d %.0f %.0f %.0f %.1f\n", film_plan, cl.time, i, b, ent->angles[YAW], i == suivi && !film_libre, ent->origin[0], ent->origin[1], ent->origin[2], pi->gaityaw ); fflush( g ); }
++	}
++}
++
+ /*
+ =============
+ CL_LinkPlayers
+@@ -1085,6 +1117,7 @@
+ 		VectorCopy( ent->origin, ent->attachment[2] );
+ 		VectorCopy( ent->origin, ent->attachment[3] );
+ 
++		FilmPivot( ent );
+ 		CL_AddVisibleEntity( ent, ET_PLAYER );
+ 	}
+ 
+--- a/engine/client/cl_view.c
++++ b/engine/client/cl_view.c
+@@ -380,6 +380,66 @@
+ 
+ }
+ 
++// film : caméras libres, lues dans NSR_CAMERA : "plan temps x y z tangage lacet champ" ; rien n'est dessiné en dehors des plans
++typedef struct { int plan; float t, v[6]; } camera_t;
++static camera_t cam[4096];
++static int numcam = -1;
++int film_libre; static float film_an[4]; int film_plan = -1; static int film_saute; // plan en cours, ou -1
++static float FilmAngle( float a, float b, float f ) { float d = b - a; while( d > 180 ) d -= 360; while( d < -180 ) d += 360; return a + d * f; }
++static qboolean FilmCamera( ref_viewpass_t *rvp )
++{
++	if( numcam < 0 )
++	{
++		const char *n = getenv( "NSR_CAMERA" ); FILE *f = n ? fopen( n, "r" ) : NULL; numcam = 0;
++		while( f && numcam < 4096 && fscanf( f, "%d %f %f %f %f %f %f %f", &cam[numcam].plan, &cam[numcam].t, &cam[numcam].v[0], &cam[numcam].v[1], &cam[numcam].v[2], &cam[numcam].v[3], &cam[numcam].v[4], &cam[numcam].v[5] ) == 8 ) numcam++;
++		if( f ) fclose( f );
++	}
++	if( !numcam ) return true;
++	film_plan = -1;
++	{ static float fin, vu; int i; if( !fin ) for( i = 0; i < numcam; i++ ) fin = Q_max( fin, cam[i].t ); if( cl.time < fin && cl.time > fin - 90 ) vu = 1; if( vu && cl.time > fin + .2f ) { vu = 0; Con_Printf( "FIN\n" ); Cbuf_AddText( "quit\n" ); } }
++	for( int i = 0; i + 1 < numcam; i++ )
++	{
++		camera_t *a = &cam[i], *b = a + 1;
++		if( a->plan != b->plan || ( getenv( "NSR_PLAN" ) && atoi( getenv( "NSR_PLAN" )) != a->plan ) || cl.time < a->t || cl.time >= b->t ) continue;
++		float f = ( cl.time - a->t ) / ( b->t - a->t ); film_plan = a->plan;
++		film_libre = a->v[5] > 0; if( !film_libre ) return true; // vue enregistrée
++		for( int k = 0; k < 3; k++ ) rvp->vieworigin[k] = a->v[k] + ( b->v[k] - a->v[k] ) * f;
++		rvp->viewangles[0] = FilmAngle( a->v[3], b->v[3], f ); rvp->viewangles[1] = FilmAngle( a->v[4], b->v[4], f ); rvp->viewangles[2] = 0;
++		rvp->fov_x = a->v[5] + ( b->v[5] - a->v[5] ) * f; rvp->fov_y = V_CalcFov( &rvp->fov_x, rvp->viewport[2], rvp->viewport[3] );
++		rvp->viewentity = 0; clgame.viewent.model = NULL; // ni l'arme en main
++		return true;
++	}
++	return false;
++}
++// film : NSR_RYTME = lignes "début fin images/s" ; hors de ces plages on avance vite, sans dessiner
++double FilmPas( double defaut )
++{
++	static struct { float a, b, r; } z[512]; static int nz = -1;
++	if( nz < 0 )
++	{
++		const char *n = getenv( "NSR_RYTME" ); FILE *f = n ? fopen( n, "r" ) : NULL; nz = 0;
++		while( f && nz < 512 && fscanf( f, "%f %f %f", &z[nz].a, &z[nz].b, &z[nz].r ) == 3 ) nz++;
++		if( f ) fclose( f );
++	}
++	if( !nz ) return defaut;
++	for( int i = 0; i < nz; i++ ) if( cl.time >= z[i].a && cl.time < z[i].b ) return 1.0 / z[i].r;
++	for( int i = 0; i < nz; i++ ) if( cl.time >= z[i].a - .5f && cl.time < z[i].a ) return 1.0 / 90;
++	return 1.0 / 45;
++}
++// film : écrit chaque image dans NSR_FILM_SORTIE (tuyau vers l'encodeur) avec son plan et son temps
++void FilmCapture( void )
++{
++	static FILE *f, *g; static byte *buf; const char *n = getenv( "NSR_FILM_SORTIE" );
++	static void (*ReadPixels)( int, int, int, int, unsigned, unsigned, void * ), (*PixelStore)( unsigned, int );
++	if( f && !CL_IsPlaybackDemo( )) { static int dit; if( !dit++ ) { Con_Printf( "FIN\n" ); Cbuf_AddText( "quit\n" ); } return; }
++	if( !n || film_plan < 0 || !CL_IsPlaybackDemo( )) return;
++	if( !f ) { char t[512]; f = popen( n, "w" ); Q_snprintf( t, sizeof( t ), "%s", getenv( "NSR_FILM_TEMPS" )); g = fopen( t, "w" ); buf = malloc( refState.width * refState.height * 3 ); ReadPixels = GL_GetProcAddress( "glReadPixels" ); PixelStore = GL_GetProcAddress( "glPixelStorei" ); }
++	{ static void (*Bind)( unsigned, unsigned ), (*Get)( unsigned, int * ); static int lu; int av = 0; if( !lu ) { lu = 1; Bind = GL_GetProcAddress( "glBindFramebuffer" ); Get = GL_GetProcAddress( "glGetIntegerv" ); }
++	Get( 0x8CAA, &av ); Bind( 0x8CA8, 0 );
++	PixelStore( 0x0D05, 1 ); ReadPixels( 0, 0, refState.width, refState.height, 0x1907, 0x1401, buf ); Bind( 0x8CA8, av ); }
++	fwrite( buf, 1, refState.width * refState.height * 3, f ); fprintf( g, "%d %.4f %.1f %.1f %.1f %.1f\n", film_plan, cl.time, film_an[0], film_an[1], film_an[2], film_an[3] ); fflush( g );
++}
++
+ /*
+ ==================
+ V_RenderView
+@@ -406,7 +466,11 @@
+ 
+ 	do
+ 	{
++		{ // film : le tangage du joueur suivi arrive divisé et retourné ; on le remet d'aplomb le temps du calcul
++		cl_entity_t *vu = CL_GetEntityByIndex( cl.frames[cl.parsecountmod].clientdata.iuser2 ); float av = vu ? vu->angles[PITCH] : 0; film_an[0] = av;
++		if( vu && vu->player ) vu->angles[PITCH] *= 3.0f / M_PI_F;
+ 		clgame.dllFuncs.pfnCalcRefdef( &rp );
++		film_an[1] = rp.viewangles[0]; film_an[2] = rp.viewangles[1]; film_an[3] = vu ? vu->index : -1; if( vu && vu->player ) vu->angles[PITCH] = av; }
+ 
+ 		// client dll may replace viewmodel in pfnCalcRefdef, so set animtime again
+ 		// V_SetupViewModel did it only for the model known before this call
+@@ -417,6 +481,9 @@
+ 		V_RefApplyOverview( &rvp );
+ 		V_ApplyRefUnderwater( &rvp );
+ 
++		film_saute = 0;
++		if( !FilmCamera( &rvp )) { film_saute = 1; S_UpdateFrame( &rvp ); viewnum++; continue; }
++
+ 		if( viewnum == 0 && FBitSet( rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 		{
+ 			ref.dllFuncs.R_ClearScreen();
+@@ -534,10 +601,12 @@
+ {
+ 	qboolean		draw_2d = false;
+ 
++	if( film_saute && CL_IsPlaybackDemo( ) && cls.state == ca_active ) { film_saute = 0; return; }
++
+ 	ref.dllFuncs.R_AllowFog( false );
+ 	ref.dllFuncs.R_Set2DMode( true );
+ 
+-	if( cls.state == ca_active && cls.signon == SIGNONS && cls.scrshot_action != scrshot_mapshot )
++	if( film_plan < 0 && cls.state == ca_active && cls.signon == SIGNONS && cls.scrshot_action != scrshot_mapshot )
+ 	{
+ 		SCR_TileClear();
+ 		CL_DrawHUD( CL_ACTIVE );
+@@ -553,7 +622,7 @@
+ 		break;
+ 	}
+ 
+-	if( draw_2d )
++	if( draw_2d && film_plan < 0 )
+ 	{
+ 		Touch_Draw( false );
+ 		SCR_RSpeeds();
+--- a/engine/client/sound/s_main.c
++++ b/engine/client/sound/s_main.c
+@@ -648,6 +648,11 @@
+ 	}
+ 
+ 	if( !pos ) pos = refState.vieworg;
++	{
++		static FILE *g; static qboolean lu; // film : journal des sons, pour la bande-son
++		if( !lu ) { lu = true; if( getenv( "NSR_SONS" )) g = fopen( getenv( "NSR_SONS" ), "w" ); }
++		if( g ) { fprintf( g, "%.4f|%s|%d|%d|%.3f|%.3f|%d|%.0f %.0f %.0f\n", cl.time, sfx->name, ent, chan, fvol, attn, pitch, pos[0], pos[1], pos[2] ); fflush( g ); }
++	}
+ 
+ 	if( chan == CHAN_STREAM )
+ 		SetBits( flags, SND_STOP_LOOPING );
+--- a/engine/common/host.c
++++ b/engine/common/host.c
+@@ -630,6 +630,17 @@
+ 	static double	oldtime;
+ 	double scale = sys_timescale.value;
+ 
++#if !XASH_DEDICATED
++	// film : chaque image avance exactement du même temps, quelle que soit la vitesse de calcul
++	static double pas = -1;
++	if( pas < 0 ) pas = getenv( "NSR_IPS" ) ? 1.0 / atof( getenv( "NSR_IPS" )) : 0;
++	if( pas > 0 && CL_IsPlaybackDemo( ))
++	{
++		double FilmPas( double defaut ); double pas0 = pas; pas = FilmPas( pas0 );
++		host.realtime += pas; oldtime = host.realtime; host.frametime = host.realframetime = pas; pas = pas0;
++		return true;
++	}
++#endif
+ 	host.realtime += time * scale;
+ 	double dt = host.realtime - oldtime;
+ 
+--- a/engine/platform/sdl2/vid_sdl2.c
++++ b/engine/platform/sdl2/vid_sdl2.c
+@@ -832,8 +832,10 @@
+ 	ref.dllFuncs.GL_SetupAttributes( glw_state.safe );
+ }
+ 
++void FilmCapture( void );
+ void GL_SwapBuffers( void )
+ {
++	FilmCapture();
+ 	SDL_GL_SwapWindow( host.hWnd );
+ }
+ 
+--- a/engine/server/sv_game.c
++++ b/engine/server/sv_game.c
+@@ -302,7 +302,7 @@
+ 	vec3_t	vieworg;
+ 	mleaf_t	*leaf;
+ 
+-	if( !mask ) return true; // GoldSrc rules
++	if( !mask || getenv( "NSR_FILM" )) return true; // film : tout est envoyé
+ 
+ 	// Invasion issues: wrong camera position received in ENGINE_SET_PVS
+ 	if( cl->pViewEntity )
