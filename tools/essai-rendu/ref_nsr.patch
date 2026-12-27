@@ -1621,32 +1621,6 @@ diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
  
  	R_MarkLeaves();
  	R_DrawFog ();
-diff -ruN a/ref/gl/gl_rpart.c b/ref/gl/gl_rpart.c
---- a/ref/gl/gl_rpart.c	2026-12-26 17:02:44.387040695 +0000
-+++ b/ref/gl/gl_rpart.c	2026-12-27 00:16:57.305190351 +0000
-@@ -47,6 +47,8 @@
- */
- void CL_DrawParticles( double frametime, particle_t *cl_active_particles, float partsize )
- {
-+	qboolean nsr = NSR_Wanted();
-+
- 	if( !cl_active_particles )
- 		return;	// nothing to draw?
- 
-@@ -86,6 +88,13 @@
- 			if( alpha > 255 || p->type == pt_static )
- 				alpha = 255;
- 
-+			if( nsr )
-+			{
-+				// ref_nsr: a droplet right on the lens must not hide the whole screen
-+				vec3_t away;
-+				VectorSubtract( p->org, RI.rvp.vieworigin, away );
-+				alpha *= bound( 0.0f, ( VectorLength( away ) - 16.0f ) / 48.0f, 1.0f );
-+			}
- 			pglColor4ub( color.r, color.g, color.b, alpha );
- 
- 			pglTexCoord2f( 0.0f, 1.0f );
 diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
 --- a/ref/gl/gl_rsurf.c	2026-12-26 17:02:44.387055195 +0000
 +++ b/ref/gl/gl_rsurf.c	2026-12-27 00:16:57.282466697 +0000
@@ -1665,80 +1639,31 @@ diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
  }
 diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
 --- a/ref/gl/gl_sprite.c	2026-12-26 17:02:44.387098243 +0000
-+++ b/ref/gl/gl_sprite.c	2026-12-27 00:16:57.302293931 +0000
-@@ -443,6 +443,34 @@
++++ b/ref/gl/gl_sprite.c	2026-12-27 10:51:30.686391637 +0000
+@@ -443,6 +443,20 @@
  		color[2] = 1.0f;
  	}
  
 +	// ref_nsr: blood is lit by the room instead of glowing flat yellow or turning black
-+	float bloodalpha = 1.0f;
 +	if( NSR_Wanted( ) && Q_stristr( model->name, "blood" ))
 +	{
 +		colorVec l = R_LightPoint( origin );
 +		float k = bound( 0.8f, 0.7f + ( l.r + l.g + l.b ) / 765.0f * 0.6f, 1.15f );
-+		vec3_t away;
 +
 +		if( color[1] > 0.3f ) VectorSet( color, 0.30f * k, 0.25f * k, 0.03f * k );
 +		else VectorSet( color, 0.46f * k, 0.02f * k, 0.012f * k );
-+
-+		// a splash right on the lens must not hide the whole screen
-+		VectorSubtract( origin, RI.rvp.vieworigin, away );
-+		bloodalpha = 0.85f * bound( 0.15f, ( VectorLength( away ) - 12.0f ) / 70.0f, 1.0f );
 +	}
 +
-+	// ref_nsr: a flying spore is a soft glow, not a flat opaque patch
++	// ref_nsr: same opaque patch as the original, only dimmer, so that its glow does not hide more than it did
 +	if( NSR_Wanted( ) && e->curstate.rendermode == kRenderNormal && Q_stristr( model->name, "spore" ))
-+	{
-+		vec3_t away;
-+
-+		VectorSubtract( origin, RI.rvp.vieworigin, away );
-+		bloodalpha = 0.45f * bound( 0.0f, ( VectorLength( away ) - 24.0f ) / 160.0f, 1.0f );
-+		pglEnable( GL_BLEND );
-+		pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
-+		pglDepthMask( GL_FALSE );
-+	}
++		VectorScale( color, 0.75f, color );
 +
  	if( R_SpriteHasLightmap( e, psprite->texFormat ))
  	{
  		colorVec lightColor = R_LightPoint( origin );
-@@ -517,7 +545,7 @@
- 	if( oldframe == frame )
- 	{
- 		// draw the single non-lerped frame
--		pglColor4f( color[0], color[1], color[2], tr.blend );
-+		pglColor4f( color[0], color[1], color[2], tr.blend * bloodalpha );
- 		GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
- 		R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
- 	}
-@@ -529,14 +557,14 @@
- 
- 		if( ilerp != 0.0f )
- 		{
--			pglColor4f( color[0], color[1], color[2], tr.blend * ilerp );
-+			pglColor4f( color[0], color[1], color[2], tr.blend * ilerp * bloodalpha );
- 			GL_Bind( XASH_TEXTURE0, oldframe->gl_texturenum );
- 			R_DrawSpriteQuad( oldframe, origin, v_right, v_up, scale );
- 		}
- 
- 		if( lerp != 0.0f )
- 		{
--			pglColor4f( color[0], color[1], color[2], tr.blend * lerp );
-+			pglColor4f( color[0], color[1], color[2], tr.blend * lerp * bloodalpha );
- 			GL_Bind( XASH_TEXTURE0, frame->gl_texturenum );
- 			R_DrawSpriteQuad( frame, origin, v_right, v_up, scale );
- 		}
-@@ -570,6 +598,8 @@
- 	if( e->curstate.rendermode == kRenderGlow || e->curstate.rendermode == kRenderTransAdd )
- 		R_AllowFog( true );
- 
-+	pglDisable( GL_BLEND );
-+
- 	if( e->curstate.rendermode != kRenderNormal )
- 	{
- 		pglDisable( GL_BLEND );
 diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
 --- a/ref/gl/gl_studio.c	2026-12-26 17:02:44.387113867 +0000
-+++ b/ref/gl/gl_studio.c	2026-12-27 00:16:57.289199132 +0000
++++ b/ref/gl/gl_studio.c	2026-12-27 10:50:18.782557740 +0000
 @@ -113,6 +113,8 @@
  	// drawelements renderer
  	vec3_t			arrayverts[MAXSTUDIOVERTS];
@@ -1748,19 +1673,6 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	unsigned short	arrayelems[MAXSTUDIOVERTS*6];
  	GLubyte			arraycolor[MAXSTUDIOVERTS][4];
  	uint			numverts;
-@@ -1273,9 +1275,9 @@
- 
- 			if( k != -1 )
- 			{
--				g_studio.locallightcolor[k][0] = LinearGammaTable( el->color.r << 2 );
--				g_studio.locallightcolor[k][1] = LinearGammaTable( el->color.g << 2 );
--				g_studio.locallightcolor[k][2] = LinearGammaTable( el->color.b << 2 );
-+				g_studio.locallightcolor[k][0] = LinearGammaTable( el->color.r << 2 ) * 0.5f;
-+				g_studio.locallightcolor[k][1] = LinearGammaTable( el->color.g << 2 ) * 0.5f;
-+				g_studio.locallightcolor[k][2] = LinearGammaTable( el->color.b << 2 ) * 0.5f;
- 				g_studio.locallightR2[k] = r2;
- 				g_studio.locallight[k] = el;
- 				lstrength[k] = minstrength;
 @@ -1784,6 +1786,8 @@
  
  			R_StudioSetColorArray( ptricmds, pstudionorms, cl );
@@ -1824,17 +1736,6 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	}
  
  	// generate shared normals for properly scaling glowing shell
-@@ -2469,8 +2487,8 @@
- 		VectorCopy( e->attachment[0], el->origin );
- 		el->die = gp_cl->time + 0.05f;
- 		el->color.r = 255;
--		el->color.g = 192;
--		el->color.b = 64;
-+		el->color.g = 218;
-+		el->color.b = 164;
- 		el->decay = 320;
- 		el->radius = 24;
- 	}
 diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
 --- a/ref/gl/gl_warp.c	2026-12-26 17:02:44.387172393 +0000
 +++ b/ref/gl/gl_warp.c	2026-12-27 00:16:57.297207348 +0000

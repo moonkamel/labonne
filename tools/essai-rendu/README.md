@@ -64,3 +64,10 @@ réductions ; `r_nsr_compress 1` (par défaut) le charge tel quel. Sans `.dds`, 
 Chargement mesuré sur la machine d'essai (rendu logiciel) : ns_hera en 2 s environ. Pic mesuré sur les 29 cartes : 1,66 Go, pour un jeu
 32 bits limité à 4 Go. L'ancien rendu et `r_nsr_compress 0` lisent les `.tga`.
 Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les mieux gardées par la compression.
+
+## Règle : rien ne change ce qu'un joueur peut voir
+
+Sang, particules et spores gardent la surface et l'opacité de l'original ; seules leurs couleurs changent. Les spores sont à 75 % de leur
+luminosité pour que leur halo ne cache pas plus que dans l'original. L'éclair d'un tir éclaire le tireur autant qu'avant : il trahit sa position.
+Mesuré le 27/12/2026 avec les nouvelles textures : aliens camouflés, visibilité de 0,89 à 1,00 fois l'original (ns_eclipse, ns_tanith) ;
+contraste personnage/décor médian 1,14 (24 mesures d'aliens) et 1,13 (19 de marines).
