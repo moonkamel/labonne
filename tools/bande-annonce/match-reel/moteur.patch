@@ -1,0 +1,151 @@
+diff -ru -x '*.o' /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/cl_frame.c /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/cl_frame.c
+--- /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/cl_frame.c	2026-12-27 15:24:05.568519666 +0000
++++ /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/cl_frame.c	2026-12-27 16:02:00.432089425 +0000
+@@ -960,6 +960,7 @@
+ 
+ 	// check for adding this entity
+ 	extern int film_libre; // film : en caméra libre, le joueur suivi se voit
++	extern int FilmSuivi( void ); { int j = FilmSuivi(); if( j > 0 && entityType == ET_PLAYER && ent->index == j ) return false; } // jamais le corps du joueur dont on a les yeux
+ 	if( !clgame.dllFuncs.pfnAddEntity( entityType, ent, ent->model->name ) && !( film_libre && entityType == ET_PLAYER && ent->index == cl.frames[cl.parsecountmod].clientdata.iuser2 && ent->curstate.solid != SOLID_NOT ))
+ 	{
+ 		// local player was reject by game code, so ignore any effects
+@@ -1117,6 +1118,9 @@
+ 		VectorCopy( ent->origin, ent->attachment[2] );
+ 		VectorCopy( ent->origin, ent->attachment[3] );
+ 
++		{ static FILE *g; static int lu; static float der[MAX_CLIENTS]; if( !lu ) { const char *n = getenv( "NSR_ETAT" ); lu = 1; if( n ) g = fopen( n, "w" ); }
++		if( g && fabs( cl.time - der[i] ) >= .1f ) { model_t *m = CL_ModelHandle( ent->curstate.weaponmodel ), *c = CL_ModelHandle( ent->curstate.modelindex ); der[i] = cl.time;
++			fprintf( g, "E %.2f %d %d %d %.0f %.0f %.0f %.1f %.1f %d %s %s %s\n", cl.time, i + 1, ent->curstate.team, ent->curstate.solid, ent->origin[0], ent->origin[1], ent->origin[2], ent->angles[0], ent->angles[1], ent->curstate.iuser3, m ? m->name : "-", c ? c->name : "-", cl.players[i].name ); } }
+ 		FilmPivot( ent );
+ 		CL_AddVisibleEntity( ent, ET_PLAYER );
+ 	}
+diff -ru -x '*.o' /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/cl_tent.c /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/cl_tent.c
+--- /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/cl_tent.c	2026-12-27 15:24:05.568746352 +0000
++++ /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/cl_tent.c	2026-12-27 15:30:33.689790410 +0000
+@@ -174,7 +174,7 @@
+ 
+ ================
+ */
+-static void CL_ClearTempEnts( void )
++void CL_ClearTempEnts( void )
+ {
+ 	if( !cl_tempents ) return;
+ 
+diff -ru -x '*.o' /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/cl_view.c /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/cl_view.c
+--- /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/cl_view.c	2026-12-27 15:24:05.569867828 +0000
++++ /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/cl_view.c	2026-12-27 16:02:00.431341954 +0000
+@@ -19,6 +19,7 @@
+ #include "entity_types.h"
+ #include "vgui_draw.h"
+ #include "sound.h"
++#include "library.h"
+ #include "input.h" // touch
+ #include "platform/platform.h" // GL_UpdateSwapInterval
+ 
+@@ -423,7 +424,7 @@
+ 	}
+ 	if( !nz ) return defaut;
+ 	for( int i = 0; i < nz; i++ ) if( cl.time >= z[i].a && cl.time < z[i].b ) return 1.0 / z[i].r;
+-	for( int i = 0; i < nz; i++ ) if( cl.time >= z[i].a - .5f && cl.time < z[i].a ) return 1.0 / 90;
++	for( int i = 0; i < nz; i++ ) if( cl.time >= z[i].a - .5f && cl.time < z[i].a ) return 1.0 / ( getenv( "NSR_SUIVI" ) ? 30 : 90 );
+ 	return 1.0 / 45;
+ }
+ // film : écrit chaque image dans NSR_FILM_SORTIE (tuyau vers l'encodeur) avec son plan et son temps
+@@ -440,6 +441,45 @@
+ 	fwrite( buf, 1, refState.width * refState.height * 3, f ); fprintf( g, "%d %.4f %.1f %.1f %.1f %.1f\n", film_plan, cl.time, film_an[0], film_an[1], film_an[2], film_an[3] ); fflush( g );
+ }
+ 
++// démos d'époque converties : l'enregistrement est une vue de télé ; NSR_SUIVI ("temps joueur" par ligne, ou un numéro) choisit le joueur dont on prend les yeux
++int FilmSuivi( void )
++{
++	static int lu, n, *u1, *u2; static struct { float t; int j; } l[512]; const char *v = getenv( "NSR_SUIVI" ); int j = 0;
++	if( !v ) return 0;
++	if( !lu )
++	{
++		FILE *f = fopen( v, "r" ); lu = 1;
++		if( f ) { while( n < 512 && fscanf( f, "%f %d", &l[n].t, &l[n].j ) == 2 ) n++; fclose( f ); } else { l[0].j = atoi( v ); n = 1; }
++		u1 = COM_GetProcAddress( clgame.hInstance, "g_iUser1" ); u2 = COM_GetProcAddress( clgame.hInstance, "g_iUser2" );
++		Cbuf_AddText( "spec_autodirector 0\n" ); Con_Printf( "SUIVI %d %p %p\n", n, u1, u2 );
++	}
++	for( int i = 0; i < n && l[i].t <= cl.time; i++ ) j = l[i].j;
++	if( !u1 || !u2 ) return 0;
++	if( j <= 0 ) { *u1 = 3; *u2 = 0; return 0; } // caméra libre : tous les joueurs sont dessinés
++	*u1 = 4; *u2 = j; return j;
++}
++
++// regard lissé, calculé d'avance sur toute la partie (NSR_LISSE : binaire, blocs "joueur n t0 pas" puis n x 6 réels)
++static qboolean FilmLisse( int j, float t, float *v )
++{
++	static struct { int j, n; float t0, pas, *d; } b[32]; static int nb = -1;
++	if( nb < 0 )
++	{
++		const char *n = getenv( "NSR_LISSE" ); FILE *f = n ? fopen( n, "rb" ) : NULL; nb = 0;
++		while( f && nb < 32 && fread( &b[nb], 4, 4, f ) == 4 ) { b[nb].d = malloc( b[nb].n * 24 ); if( fread( b[nb].d, 24, b[nb].n, f ) != b[nb].n ) break; nb++; }
++		if( f ) fclose( f );
++	}
++	for( int i = 0; i < nb; i++ )
++	{
++		float x = ( t - b[i].t0 ) / b[i].pas, f; int k = (int)x, m; if( b[i].j != j || x < 0 || k + 1 >= b[i].n ) continue;
++		f = x - k; if( b[i].d[k * 6] < -90000 || b[i].d[k * 6 + 6] < -90000 ) return false;
++		{ float *p = b[i].d + k * 6; if( fabs( p[0] - p[6] ) + fabs( p[1] - p[7] ) + fabs( p[2] - p[8] ) > 24 || fabs( p[5] - p[11] ) > 20 ) f = f < .5f ? 0 : 1; } // coupure franche : apparition, mort
++		for( m = 0; m < 6; m++ ) { float p = b[i].d[k * 6 + m], q = b[i].d[k * 6 + 6 + m]; v[m] = m < 3 ? p + ( q - p ) * f : FilmAngle( p, q, f ); }
++		return true;
++	}
++	return false;
++}
++
+ /*
+ ==================
+ V_RenderView
+@@ -467,9 +507,14 @@
+ 	do
+ 	{
+ 		{ // film : le tangage du joueur suivi arrive divisé et retourné ; on le remet d'aplomb le temps du calcul
+-		cl_entity_t *vu = CL_GetEntityByIndex( cl.frames[cl.parsecountmod].clientdata.iuser2 ); float av = vu ? vu->angles[PITCH] : 0; film_an[0] = av;
+-		if( vu && vu->player ) vu->angles[PITCH] *= 3.0f / M_PI_F;
++		int suivi = FilmSuivi(); cl_entity_t *vu = CL_GetEntityByIndex( suivi ? suivi : cl.frames[cl.parsecountmod].clientdata.iuser2 ); float av = vu ? vu->angles[PITCH] : 0; film_an[0] = av;
++		if( vu && vu->player && !suivi ) vu->angles[PITCH] *= 3.0f / M_PI_F;
+ 		clgame.dllFuncs.pfnCalcRefdef( &rp );
++		{ static FILE *g; static int lu; if( !lu ) { const char *n = getenv( "NSR_REGARD" ); lu = 1; if( n ) g = fopen( n, "w" ); }
++		if( g && suivi && vu ) fprintf( g, "%.4f %d %.2f %.2f %.2f %.2f %.2f %.2f %d %d %.2f\n", cl.time, suivi, rp.vieworg[0], rp.vieworg[1], rp.vieworg[2], rp.viewangles[0], rp.viewangles[1], rp.viewangles[2], vu->curstate.usehull, vu->curstate.solid, vu->origin[2] ); }
++		{ float v[6]; if( suivi && FilmLisse( suivi, cl.time, v )) for( int k = 0; k < 3; k++ ) // l'arme en main suit la vue
++			{ float d = v[k] - rp.vieworg[k], a = v[k + 3] - rp.viewangles[k]; while( a > 180 ) a -= 360; while( a < -180 ) a += 360; rp.vieworg[k] = v[k]; rp.viewangles[k] = v[k + 3]; clgame.viewent.origin[k] += d;
++			if( k == 0 ) a = -a; clgame.viewent.angles[k] += a; clgame.viewent.curstate.angles[k] += a; clgame.viewent.latched.prevangles[k] += a; } }
+ 		film_an[1] = rp.viewangles[0]; film_an[2] = rp.viewangles[1]; film_an[3] = vu ? vu->index : -1; if( vu && vu->player ) vu->angles[PITCH] = av; }
+ 
+ 		// client dll may replace viewmodel in pfnCalcRefdef, so set animtime again
+@@ -482,6 +527,10 @@
+ 		V_ApplyRefUnderwater( &rvp );
+ 
+ 		film_saute = 0;
++		// les effets s'accumulent quand on avance sans dessiner : on les vide, puis une demi-seconde est dessinée sans être filmée
++		{ static int vide; int pres = 0; for( int i = 0; i + 1 < numcam && getenv( "NSR_SUIVI" ); i++ ) if( cam[i].plan == cam[i + 1].plan && ( i == 0 || cam[i - 1].plan != cam[i].plan ) && cl.time >= cam[i].t - .5f && cl.time < cam[i].t ) pres = 1;
++		if( pres && !vide ) { CL_ClearParticles(); CL_ClearViewBeams(); CL_ClearTempEnts(); } vide = pres;
++		if( pres ) { FilmCamera( &rvp ); film_plan = -1; GL_RenderFrame( &rvp ); S_UpdateFrame( &rvp ); viewnum++; continue; } }
+ 		if( !FilmCamera( &rvp )) { film_saute = 1; S_UpdateFrame( &rvp ); viewnum++; continue; }
+ 
+ 		if( viewnum == 0 && FBitSet( rvp.flags, RF_ONLY_CLIENTDRAW ))
+diff -ru -x '*.o' /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/client.h /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/client.h
+--- /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/client.h	2026-12-27 15:24:05.568809300 +0000
++++ /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/client.h	2026-12-27 15:30:33.690119037 +0000
+@@ -1139,6 +1139,7 @@
+ void CL_AddClientResources( void );
+ void CL_InitParticles( void );
+ void CL_ClearParticles( void );
++void CL_ClearTempEnts( void );
+ void CL_FreeParticles( void );
+ void CL_InitTempEnts( void );
+ void CL_FreeTempEnts( void );
+diff -ru -x '*.o' /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/parse/cl_parse.c /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/parse/cl_parse.c
+--- /tmp/claude-0/s/890200121774/scratchpad/demos/engine_avant/client/parse/cl_parse.c	2026-12-27 15:24:05.569330699 +0000
++++ /tmp/claude-0/s/890200121774/scratchpad/film/linux/engine/client/parse/cl_parse.c	2026-12-27 15:24:25.097346035 +0000
+@@ -2327,6 +2327,9 @@
+ 	// parse user message into buffer
+ 	MSG_ReadBytes( msg, pbuf, sizeof( pbuf ), iSize );
+ 
++	if( getenv( "NSR_ETAT" ) && !Q_strcmp( clgame.msg[i].name, "DeathMsg" )) // tueur, victime, arme
++		Con_Printf( "MORT %.2f %d %d %.32s\n", cl.time, pbuf[0], pbuf[1], (char *)pbuf + 2 );
++
+ 	if( cl_trace_messages.value )
+ 	{
+ 		Con_Reportf( "^3USERMSG %s SIZE %i SVC_NUM %i\n",
