@@ -1,0 +1,52 @@
+from scene import *
+def deb(n,m,l,inv=False,**k): return Scene(n,m,l,inv,**k)
+HM='weapon_heavymachinegun'; SG='weapon_shotgun'; LM='weapon_machinegun'; GL='weapon_grenadegun'
+def meute(s,L,pv=45,kit='skulk',pre='k'):
+    for i,(d,c) in enumerate(L): s.acteur(f'{pre}{i}',2,kit,d,c,-1,pv)
+    return s
+# --- marine à la première personne
+s=deb('s01','co_xshiva',11); s.acteur('H',1,'hmg',130,0,pv=9999,arme=HM).acteur('m1',1,'lmg',150,-70,arme=LM,role='combat').acteur('m2',1,'shotgun',190,75,arme=SG)
+meute(s,((650,-40),(720,30),(800,-20),(880,40),(960,0),(1040,-30))).acteur('f',2,'fade',1040,20,-1,160).vue(0,'H').ecrit()
+s=deb('s03','co_umbra',2,True); s.acteur('H',1,'shotgun',150,0,pv=9999,arme=SG)
+meute(s,((520,-40),(700,40),(850,-60),(950,0),(1050,50)),35).vue(0,'H').ecrit()
+s=deb('s05','co_daimos',6); s.acteur('H',1,'heavy',120,0,pv=9999,arme=HM).acteur('m1',1,'heavy',140,80,arme=HM)
+s.acteur('f1',2,'fade',700,-40,-1,170).acteur('f2',2,'fade',900,40,-1,170); meute(s,((800,0),(950,-30)),45).vue(0,'H').ecrit()
+s=deb('s08','co_core',1); s.acteur('H',1,'lmg',160,0,pv=9999,arme=LM).acteur('m1',1,'lmg',190,-80,arme=LM).acteur('m2',1,'hmg',170,90,arme=HM)
+meute(s,((600,-60),(700,50),(800,0),(900,-80),(1000,80)),45).vue(0,'H').ecrit()
+s=deb('s13','co_sava',3); s.acteur('H',1,'gl',120,0,pv=9999,arme=GL)
+meute(s,((560,-40),(620,30),(680,-10),(740,60),(800,0),(860,-60)),70).vue(0,'H').ecrit()
+s=deb('s04','co_xcaged',3); s.acteur('H',1,'hmg',120,-20,pv=9999,arme=HM).acteur('m1',1,'lmg',200,45,arme=LM,pv=80).acteur('m2',1,'shotgun',260,-50,arme=SG,pv=80)
+s.acteur('o',2,'onos',950,0,-1,1400,role='charge').vue(0,'H').ecrit()
+# --- alien à la première personne
+s=deb('s06','co_xhera',1); s.acteur('H',2,'skulk',120,0,pv=9999)
+for i,(d,c) in enumerate(((560,-30),(760,50),(960,-20))): s.acteur(f'm{i}',1,'lmg',d,c,-1 if i<2 else 1,30,arme=LM,role='combat')
+s.vue(0,'H').ecrit()
+s=deb('s09','co_xnancy',3); s.acteur('H',2,'skulk',100,0,pv=9999)
+for i,(d,c) in enumerate(((520,0),(700,-40),(880,40))): s.acteur(f'm{i}',1,'lmg',d,c,1,30,arme=LM,role='guet')
+s.vue(0,'H').ecrit()
+s=deb('s07','co_xeclipse',3); s.acteur('H',2,'fade',120,0,pv=9999)
+for i,(d,c) in enumerate(((600,-50),(760,50),(900,0),(1050,-40))): s.acteur(f'm{i}',1,'lmg',d,c,-1,70,arme=LM)
+s.vue(0,'H').ecrit()
+s=deb('s10','co_kestrel',0); s.acteur('H',2,'onos',120,0,pv=9999,role='charge')
+for i,(d,c) in enumerate(((560,-50),(640,50),(800,0),(960,-60),(1000,60))): s.acteur(f'm{i}',1,'lmg',d,c,-1,60,arme=LM)
+s.vue(0,'H').ecrit()
+s=deb('s11','co_xbast',7); s.acteur('H',2,'lerk',120,0,pv=9999)
+for i,(d,c) in enumerate(((560,-50),(720,50),(900,0))): s.acteur(f'm{i}',1,'lmg',d,c,-1,40,arme=LM)
+s.vue(0,'H').ecrit()
+# --- plans de groupe
+s=deb('s02','co_xshiva',2,True)
+for i,(d,c,k,w) in enumerate(((330,0,'hmg',HM),(260,-60,'lmg',LM),(240,65,'shotgun',SG),(160,-25,'heavy',HM),(130,50,'lmg',LM))):
+    n='H' if i==0 else f'm{i}'; s.acteur(n,1,k,d,c,arme=w,role='guet'); s.va(n,.6,d+520,c*.8,.34)
+s.vue(0,'H').ecrit()
+s=deb('s15','co_xlost',1)
+for i,(k,d,c) in enumerate((('onos',330,0),('skulk',420,-70),('skulk',440,60),('fade',250,-75),('fade',230,80),('skulk',180,0),('lerk',150,-40))):
+    n='H' if i==0 else f'a{i}'; s.acteur(n,2,k,d,c,role='marche'); s.va(n,.6,d+620,c*.8,.8 if k=='onos' else .62)
+s.vue(0,'H').ecrit()
+s=deb('s16','co_xshiva',3,True)
+for i,(d,c,k,w) in enumerate(((150,0,'hmg',HM),(180,-80,'heavy',HM),(170,80,'shotgun',SG),(80,-40,'lmg',LM),(90,50,'jet',HM))): s.acteur('H' if i==0 else f'm{i}',1,k,d,c,arme=w,pv=9999 if i==0 else 140)
+meute(s,((560,-60),(620,40),(700,-20),(760,70)),60); s.acteur('f1',2,'fade',800,-40,-1,220).acteur('f2',2,'fade',860,40,-1,220).acteur('o',2,'onos',900,0,-1,900,role='charge').acteur('l',2,'lerk',780,0,-1,120).vue(0,'H').ecrit()
+s=deb('s12','co_xtanith',1)
+for i,(d,c) in enumerate(((160,0),(200,-90),(190,90))): s.acteur('H' if i==0 else f'm{i}',1,'jet' if i!=2 else 'jetsg',d,c,arme=HM if i!=2 else SG,pv=9999 if i==0 else 140)
+s.acteur('f1',2,'fade',760,-60,-1,220).acteur('f2',2,'fade',850,60,-1,220); meute(s,((620,0),(700,80)),60).vue(0,'H').ecrit()
+s=deb('s14','co_ulysses',4); s.acteur('H',1,'shotgun',150,0,pv=9999,arme=SG)
+s.acteur('f1',2,'fade',620,0,-1,150); meute(s,((800,-30),(900,30)),35).vue(0,'H').ecrit()
