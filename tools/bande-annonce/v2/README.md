@@ -8,6 +8,6 @@ Combats mis en scène avec des robots, enregistrés en démos, puis rejoués ima
 - `bande_son.py`, `monte.py`, `textes.py`, `final.sh` : son, étalonnage, textes, assemblage FR et EN. `miniature.py` : miniature.
 - `film.patch` : moteur de tournage seulement, hors kit. Remplace celui du dossier parent.
 
-À reporter dans le jeu : `FilmPivot` (dans `film.patch`) supprime les demi-tours instantanés des corps, dus au calcul des jambes de Half-Life quand un personnage recule ou tremble.
+`FilmPivot` (dans `film.patch`) lisse la rotation des corps **pour le film seulement**. Ne pas le reporter dans le jeu : l'animation d'origine reste telle quelle, pour ne rien changer à la lecture des combats.
 
 Aucun fichier du jeu ici ; les scripts attendent les dossiers de travail de la session.
