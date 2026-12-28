@@ -127,10 +127,14 @@ static const vector<int> &cellof(V p) { int i[3] = {(int)((p.x - cellmin.x) / CE
 
 static void direct(V p, V n, int rays, Rng &g, Acc &out)
 {
-	const vector<int> &c = cellof(p); static thread_local vector<float> cdf; cdf.resize(c.size()); float sum = 0; V d; float r;
+	const vector<int> &c = cellof(p); static thread_local vector<float> cdf; cdf.resize(c.size()); static thread_local vector<float> wraw; wraw.resize(c.size()); float wt[6] = {0}; float sum = 0; V d; float r;
 	for (size_t i = 0; i < c.size(); i++) { const Light &l = lights[c[i]]; float w = lum(unshadowed(l, p, n, l.p, d, r)), q2 = max(dot(l.p - p, l.p - p), l.kind == 2 ? l.area * .3f : 100.f); // une lampe vue de biais garde une chance réelle d'être tirée
 		float R = sqrtf(l.area) * .75f + 6; if (dot(l.p - p, n) < -R || (l.kind == 2 && dot(p - l.p, l.n) < -R)) w = 0; else w = max(w, lum(l.col) * (l.kind == 2 ? l.area / 3.1416f : l.kind == 1 && w <= 0 ? .0f : 1) / q2 * .12f);
-		sum += sqrtf(w * kind_[l.group]); cdf[i] = sum; }
+		wraw[i] = sqrtf(w * kind_[l.group]); sum += wraw[i]; cdf[i] = sum; }
+	// les lampes dominantes sont toutes essayées ; seul le reste est tiré au sort (sinon : taches nuageuses sur les murs)
+	int top[6], nt = 0; for (size_t i = 0; i < c.size(); i++) { float w = wraw[i]; if (w <= 0 || (nt == 6 && w <= wt[5])) continue; int j = nt < 6 ? nt++ : 5; for (; j > 0 && wt[j - 1] < w; j--) { top[j] = top[j - 1]; wt[j] = wt[j - 1]; } top[j] = (int)i; wt[j] = w; }
+	for (int j = 0; j < nt; j++) { const Light &l = lights[c[top[j]]]; V q = sample(l, g), e = unshadowed(l, p, n, q, d, r) * kind_[l.group]; if (lum(e) > 0 && !blocked(p, d, r - (l.kind == 2 ? 2.f : 0.5f))) out.add(e, d); }
+	if (nt) { sum = 0; for (size_t i = 0; i < c.size(); i++) { bool t = false; for (int j = 0; j < nt; j++) t |= top[j] == (int)i; float w = wraw[i]; if (!t) sum += w; cdf[i] = sum; } }
 	if (sum > 0) { float u0 = g.f(); size_t i = 0; for (int k = 0; k < rays; k++)
 	{
 		float u = (k + u0) / rays * sum; while (i + 1 < c.size() && cdf[i] < u) i++;
@@ -153,7 +157,7 @@ static float indirect(V p, V n, int rays, Rng &g, V *bounce, V *sky, Acc *out)
 		if (x.sky) { S0 = S0 + skycol; if (out) out->add(skycol * (kind_[3] / rays), d); continue; }
 		if (dot(f.n, d) > 0 && x.mask.empty()) { bad++; continue; }
 		if (!f.lit || x.emits) continue;
-		V h = p + d * t - f.org, c = orig(f, dot(h, f.S) + f.so, dot(h, f.T) + f.to) * x.avg; B0 = B0 + c; if (out) out->add(c * (kind_[0] / rays), d);
+		V h = p + d * t - f.org, c = orig(f, dot(h, f.S) + f.so, dot(h, f.T) + f.to) * x.avg; B0 = B0 + c; if (out) { float lc = lum(c); if (lc > .35f) c = c * (.35f / lc); } if (out) out->add(c * (kind_[0] / rays), d);
 	}
 	if (bounce) *bounce = B0 * (1.f / rays); if (sky) *sky = S0 * (1.f / rays); return bad / (float)rays;
 }
@@ -297,20 +301,20 @@ int main(int argc, char **argv)
 		int w = (f.lw - 1) * F + 1, h = (f.lh - 1) * F + 1; o.w = w; o.h = h; o.f = F;
 		vector<Acc> dir(w * h), ind(w * h); vector<float> lowd(f.lw * f.lh), kbase(f.lw * f.lh);
 		V sx = norm(f.ds), tx = norm(f.dt); float step = 16.f / F;
-		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { float s = f.smin + x * step, t = f.tmin + y * step; Acc &D0 = dir[y * w + x]; for (int k = 0; k < 4; k++) { V p = at(f, s + (g.f() - .5f) * step, t + (g.f() - .5f) * step, .3f); direct(p, f.n, max(rays / 4, 1), g, D0); } D0.e = D0.e * .25f; D0.dir = D0.dir * .25f; indirect(at(f, s, t, .5f), f.n, rays, g, nullptr, nullptr, &ind[y * w + x]); }
+		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { float s = f.smin + x * step, t = f.tmin + y * step; Acc &D0 = dir[y * w + x]; for (int k = 0; k < 4; k++) { V p = at(f, s + (g.f() - .5f) * step, t + (g.f() - .5f) * step, .3f); direct(p, f.n, max(rays / 8, 1), g, D0); } D0.e = D0.e * .25f; D0.dir = D0.dir * .25f; indirect(at(f, s, t, .5f), f.n, rays, g, nullptr, nullptr, &ind[y * w + x]); }
 		// moyenne autour de chaque point d'origine : calculée dans l'espace, pour que deux faces voisines s'accordent
-		for (int y = 0; y < f.lh; y++) for (int x = 0; x < f.lw; x++) { V c = at(f, f.smin + 16.f * x, f.tmin + 16.f * y, .5f); Acc A; float O = 0; int n = 0; for (int k = 0; k < 96; k++) { float a0 = (g.f() + g.f() - 1) * 112, b0 = (g.f() + g.f() - 1) * 112; if (k < 8) a0 = b0 = 0; V q = c + sx * a0 + tx * b0, d = q - c; float l = len(d); if (l > .01f && blocked(c, d * (1 / l), l)) continue; float t; V hn; int hf = trace(q, f.n * -1.f, 3, t, hn); if (hf < 0 || !faces[hf].lit) continue; const Face &h = faces[hf]; V hp = q - f.n * t - h.org; O += lum(orig(h, dot(hp, h.S) + h.so, dot(hp, h.T) + h.to)); direct(q, f.n, 5, g, A); indirect(q, f.n, 5, g, nullptr, nullptr, &A); n++; } if (!n) { direct(c, f.n, 48, g, A); indirect(c, f.n, 48, g, nullptr, nullptr, &A); O = lum(orig(f, f.smin + 16.f * x, f.tmin + 16.f * y)); } kbase[y * f.lw + x] = O / max(n, 1); lowd[y * f.lw + x] = (O / max(n, 1) + .0008f) / (lum(A.e) / max(n, 1) + .0008f); }
-		for (int pass = 0; pass < 2; pass++) { vector<float> t = lowd; for (int y = 0; y < f.lh; y++) for (int x = 0; x < f.lw; x++) { float m = 0, w = 0; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) if (x + i >= 0 && x + i < f.lw && y + j >= 0 && y + j < f.lh) { m += t[(y + j) * f.lw + x + i]; w++; } lowd[y * f.lw + x] = m / w; } }
+		for (int y = 0; y < f.lh; y++) for (int x = 0; x < f.lw; x++) { V c = at(f, f.smin + 16.f * x, f.tmin + 16.f * y, .5f); Acc A; float O = 0; int n = 0; for (int k = 0; k < 96; k++) { float a0 = (g.f() + g.f() - 1) * 112, b0 = (g.f() + g.f() - 1) * 112; if (k < 8) a0 = b0 = 0; V q = c + sx * a0 + tx * b0, d = q - c; float l = len(d); if (l > .01f && blocked(c, d * (1 / l), l)) continue; float t; V hn; int hf = trace(q, f.n * -1.f, 3, t, hn); if (hf < 0 || !faces[hf].lit) continue; const Face &h = faces[hf]; V hp = q - f.n * t - h.org; O += lum(orig(h, dot(hp, h.S) + h.so, dot(hp, h.T) + h.to)); direct(q, f.n, 3, g, A); indirect(q, f.n, 5, g, nullptr, nullptr, &A); n++; } if (!n) { direct(c, f.n, 48, g, A); indirect(c, f.n, 48, g, nullptr, nullptr, &A); O = lum(orig(f, f.smin + 16.f * x, f.tmin + 16.f * y)); } kbase[y * f.lw + x] = O / max(n, 1); lowd[y * f.lw + x] = (O / max(n, 1) + .0008f) / (lum(A.e) / max(n, 1) + .0008f); }
+		for (int pass = 0; pass < 4; pass++) { vector<float> t = lowd; for (int y = 0; y < f.lh; y++) for (int x = 0; x < f.lw; x++) { float m = 0, w = 0; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) if (x + i >= 0 && x + i < f.lw && y + j >= 0 && y + j < f.lh) { m += t[(y + j) * f.lw + x + i]; w++; } lowd[y * f.lw + x] = m / w; } }
 		// lissage : fort sur les rebonds, léger sur les ombres
 		auto blur = [&](vector<Acc> &v, int st) { static const float K[3] = {.375f, .25f, .0625f}; vector<Acc> t(v.size()); for (int pass = 0; pass < 2; pass++) { for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { Acc r; for (int k = -2; k <= 2; k++) { int X = pass ? x : min(max(x + k * st, 0), w - 1), Y0 = pass ? min(max(y + k * st, 0), h - 1) : y; const Acc &q = v[Y0 * w + X]; r.e = r.e + q.e * K[abs(k)]; r.dir = r.dir + q.dir * K[abs(k)]; } t[y * w + x] = r; } v.swap(t); } };
-		blur(ind, 1); if (F > 1) blur(ind, 2);
+		if (F > 2) blur(dir, 1); blur(ind, 1); if (F > 1) blur(ind, 2); if (F > 2) blur(ind, 4); if (F > 4) blur(ind, 8);
 		o.px.resize(w * h * 4);
 		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
 		{
-			const Acc &d = dir[y * w + x], &i = ind[y * w + x]; float e = lum(d.e) + lum(i.e), u = x / (float)F, v = y / (float)F; int X = min((int)u, max(f.lw - 2, 0)), Y0 = min((int)v, max(f.lh - 2, 0)); float a0 = u - X, b0 = v - Y0, L = 0;
-			for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) L += lowd[min(Y0 + j, f.lh - 1) * f.lw + min(X + k, f.lw - 1)] * (k ? a0 : 1 - a0) * (j ? b0 : 1 - b0);
-			V o0 = orig(f, f.smin + x * step, f.tmin + y * step); float push = powf(min(max(e * L / (lum(o0) * .5f + kbase[y / F * f.lw + x / F] * .5f + .002f), .3f), 2.5f), .4f); // contraste local un peu creusé
-			float r = sqrtf((e * L * push + .0012f) / (lum(o0) + .0012f)); r = min(max(r, .22f), 2.9f); V D0 = d.dir + i.dir; float m = max(e, 1e-6f); D0 = D0 * (1 / m); // direction moyenne ; sa longueur dit si la lumière vient d'un seul côté
+			const Acc &d = dir[y * w + x], &i = ind[y * w + x]; float e = lum(d.e) + lum(i.e), u = x / (float)F, v = y / (float)F; int X = min((int)u, max(f.lw - 2, 0)), Y0 = min((int)v, max(f.lh - 2, 0)); float a0 = u - X, b0 = v - Y0, L = 0, base = 0;
+			for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) { int q = min(Y0 + j, f.lh - 1) * f.lw + min(X + k, f.lw - 1); float z = (k ? a0 : 1 - a0) * (j ? b0 : 1 - b0); L += lowd[q] * z; base += kbase[q] * z; }
+			V o0 = orig(f, f.smin + x * step, f.tmin + y * step); float push = powf(min(max(e * L / (lum(o0) * .5f + base * .5f + .002f), .3f), 2.5f), .4f); // contraste local un peu creusé
+			float r = sqrtf((e * L * push + .0012f) / (lum(o0) + .0012f)); r = min(max(r, .1f), 2.9f); { float hot = min(max((lum(o0) - .3f) / .5f, 0.f), 1.f); r += (max(r, .85f) - r) * hot; } // au ras d'une lampe très forte : on garde le halo d'origine V D0 = d.dir + i.dir; float m = max(e, 1e-6f); D0 = D0 * (1 / m); // direction moyenne ; sa longueur dit si la lumière vient d'un seul côté
 			uint8_t *q = &o.px[(y * w + x) * 4]; auto enc = [](float z) { return (uint8_t)min(max(z * 127.5f + 127.5f, 0.f), 255.f); }; q[0] = (uint8_t)min(sqrtf(r / 3) * 255 + g.f(), 255.f); q[1] = enc(dot(D0, sx)); q[2] = enc(dot(D0, tx)); q[3] = enc(dot(D0, f.n));
 		}
 		texels += w * h; if (++done % 4000 == 0) fprintf(stderr, " %d/%zu faces\n", done.load(), order.size());
