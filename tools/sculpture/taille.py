@@ -1,6 +1,6 @@
 # surface visible du skulk sculpté par rapport à l'original, 24 directions, pose de repos
 import numpy as np; from PIL import Image,ImageDraw
-b=open('alien1.nsm','rb').read(); m=__import__('lire').lire(__import__('os').environ['NSR_JEU']+'/models/player/alien1/alien1.mdl'); a=dict(P=m['P'],F=m['tri']); at=24+48*38
+import sys; b=b'' if len(sys.argv)>1 else open('alien1.nsm','rb').read(); m=__import__('lire').lire(__import__('os').environ['NSR_JEU']+'/models/player/alien1/alien1.mdl'); a=dict(P=m['P'],F=m['tri']); at=24+48*38
 def lod():
     global at; n,m=np.frombuffer(b,'<i4',2,at); at+=8; v=np.frombuffer(b,np.dtype([('p','<f4',3),('r','V28')]),n,at); at+=n*40; f=np.frombuffer(b,'<u4',m,at).reshape(-1,3); at+=m*4; return v['p'],f
 import sys

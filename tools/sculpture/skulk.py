@@ -60,7 +60,10 @@ cle=np.concatenate([F.reshape(-1,1),np.round(UV.reshape(-1,2)*2048*2)],1); _,ia,
 coin=np.zeros(len(U0),bool)
 Uv,fu,Au=lisse(Fu,U0,NIV,colle=.85); assert len(fu)==len(f); Ud=droit(Fu,U0,NIV); z=np.linalg.norm(Uv-Ud,axis=1)[:,None]*T; Uv=Ud+(Uv-Ud)*np.minimum(1,7/np.maximum(z,1e-6)) # la peinture ne glisse jamais de plus de 7 points
 ech=lambda M,u,o=1:map_coordinates(M,[np.clip(u[:,1]*T-.5,0,T-1),np.clip(u[:,0]*T-.5,0,T-1)],order=o)
-hu=ech(g(H,1.2),Uv); som=np.zeros(len(X)); cnt=np.zeros(len(X)); np.add.at(som,f.ravel(),hu[fu.ravel()]); np.add.at(cnt,f.ravel(),1); h=som/cnt
+from scipy.sparse.csgraph import connected_components
+_,ilot=connected_components(csr_matrix((np.ones(len(fu)*2),(np.r_[fu[:,0],fu[:,1]],np.r_[fu[:,1],fu[:,2]])),shape=(len(Uv),)*2),directed=False)
+mx_=np.full(ilot.max()+1,9.); np.minimum.at(mx_,ilot,Uv[:,0]); griffe=mx_[ilot]*T>1815; griffe&=~((Uv[:,0]*T>1925)&(Uv[:,1]*T<735)) # griffes et crocs : seulement des stries
+hu=ech(g(H,1.2),Uv); hu=np.where(griffe,np.clip(hu,-.03,.03),hu); som=np.zeros(len(X)); cnt=np.zeros(len(X)); np.add.at(som,f.ravel(),hu[fu.ravel()]); np.add.at(cnt,f.ravel(),1); h=som/cnt
 W=np.zeros((n0,len(m['T']))); W[np.arange(n0),m['os']]=1; W=Ap@W; W=np.clip(W,0,None); W/=W.sum(1,keepdims=True)
 N=normales(X,f)
 # épaisseur locale : un relief ne dépasse jamais 30 % de la patte ou de l'oreille qui le porte
@@ -73,7 +76,12 @@ E,_,_=aretes(f); K=csr_matrix((np.ones(2*len(E)),(np.r_[E[:,0],E[:,1]],np.r_[E[:
 Nl=N.copy()
 for _ in range(10): Nl=K@Nl
 Nl/=np.linalg.norm(Nl,axis=1)[:,None]
-ret=float(sys.argv[3]) if len(sys.argv)>3 else .74; h-=ret*np.clip(ep/3,0,1)*pas(ep,.3,1.2); Y=X+Nl*h[:,None]
+ret=float(sys.argv[3]) if len(sys.argv)>3 else .8; champ=ret*np.clip(ep/3,0,1)*pas(ep,.3,1.2); tete=np.zeros(len(X)); tete[f.ravel()]=((Uv[fu.ravel(),0]*T<790)&(Uv[fu.ravel(),1]*T>1255)); champ*=1-.75*tete
+Ng=N.copy(); pas_=int(9*4**(NIV-3)) # retrait doux : pas de pli, la tête garde ses traits
+for _ in range(pas_): champ=K@champ; Ng=K@Ng
+Ng/=np.maximum(np.linalg.norm(Ng,axis=1),1e-6)[:,None]; champ=np.minimum(champ,.22*ep)
+for _ in range(6): champ=K@champ
+Y=X+Nl*h[:,None]-Ng*champ[:,None]
 print('hauteur',np.percentile(h,[0,5,50,95,100]).round(2),round(time.time()-t0,1),'s')
 
 # --- pièces ajoutées : dents, globes, feuilles de mousse ---------------------------------
@@ -106,7 +114,7 @@ for L_,s_ in((hautes,-1),(basses,1)):
             cote=np.sign(X[v,0]-.2); dent(Y[v]+Pn[v]*.02,np.array([cote*(.20 if s_<0 else .28),.45*(rng.random()-.6),s_]),np.array([-cote,.4,0.]),l*rng.uniform(.72,1.0),.13+.12*l,W[v])
 # mousse : petites feuilles posées sur les mottes
 cen=Y[f].mean(1); uc=Uv[fu].mean(1); mm=ech(mousse*(1-tube),uc); ar=np.linalg.norm(np.cross(Y[f[:,1]]-Y[f[:,0]],Y[f[:,2]]-Y[f[:,0]]),axis=1)
-pr=ar*pas(mm,.12,.5)*(ep[f[:,0]]>1); NF=int(sys.argv[2]) if len(sys.argv)>2 else 5200; NF=min(NF,int((pr>0).sum()));k=rng.choice(len(f),NF,p=pr/pr.sum(),replace=False); fp=[];fF=[];fu_=[];fw=[];fn=[]
+pr=ar*pas(mm,.12,.5)*~griffe[fu[:,0]]*(ep[f[:,0]]>.6); NF=int(sys.argv[2]) if len(sys.argv)>2 else 5200; NF=min(NF,int((pr>0).sum()));k=rng.choice(len(f),NF,p=pr/pr.sum(),replace=False); fp=[];fF=[];fu_=[];fw=[];fn=[]
 for q in k:
     v=f[q,0]; n=Pn[v]; a=np.cross(n,rng.standard_normal(3)); a/=np.linalg.norm(a); b=np.cross(n,a); le=rng.uniform(.24,.50); la=le*rng.uniform(.30,.48); up=rng.uniform(.25,.75); d=a*np.cos(up)+n*np.sin(up); o=cen[q]-n*.06
     c=np.array([o,o+d*le*.5+b*la*.5+n*.04,o+d*le+a*le*.12-n*le*.10,o+d*le*.5-b*la*.5+n*.04]); u0=uc[q]; ta=rng.uniform(0,6.28); e1=np.array([np.cos(ta),np.sin(ta)])*18/T; e2=np.array([-e1[1],e1[0]])*.4

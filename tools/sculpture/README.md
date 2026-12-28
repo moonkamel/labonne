@@ -13,5 +13,5 @@ Un personnage camouflé est toujours dessiné avec le modèle d'origine.
 Le fichier se range dans `ns/materials/models/player/alien1/alien1.nsm` (pack `textures-sculptures`). Il dérive du modèle de Natural
 Selection : il n'est pas dans ce dépôt.
 
-Mesuré : surface visible de 0,98 à 1,02 fois l'original (`taille.py`, 12 directions, pose de repos, niveaux moyen et lointain) ;
+Mesuré : surface visible de 0,99 à 1,02 fois l'original (`taille.py`, 12 directions, pose de repos, niveaux moyen et lointain) ;
 1,6 ms de processeur par skulk à moins de 170 unités, 0,65 ms jusqu'à 420, sur la machine d'essai. Non mesuré sous Windows.
