@@ -2,7 +2,7 @@
 
 Il faut Windows 10 ou 11 en 64 bits et Half-Life installé depuis Steam.
 
-1. Extrayez tous les fichiers zip **au même endroit** : ils se complètent. Prévoyez 6 Go libres.
+1. Extrayez tous les fichiers zip **au même endroit** : ils se complètent. Prévoyez 8 Go libres.
 2. Double-cliquez sur `Installer.cmd`. Il télécharge Natural Selection (219 Mo) et copie les fichiers de Half-Life. Votre installation Steam n'est pas modifiée.
 3. Ouvrez le dossier `%LOCALAPPDATA%\NSRemastered` et lancez `Lancer-NSR-remaster.cmd`.
 

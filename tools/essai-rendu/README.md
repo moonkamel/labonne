@@ -69,7 +69,9 @@ Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les 
 
 - `r_nsr_lightmap` : lumière haute définition calculée à l'avance par lancer de rayons (`tools/lumiere/cuire.cpp`), un fichier
   `materials/lumiere/<carte>.lux` par carte, installé par le pack `textures-lumiere`. C'est un rapport à la lumière d'origine : la clarté
-  moyenne reste celle de la carte (0,93 à 0,98 sur les cartes vérifiées) ; ombres, dégradés et direction de la lumière sont nouveaux.
+  moyenne reste proche de celle de la carte (rapport moyen dans le fichier de chaque carte : 0,93 à 1,20) ; ombres, dégradés et direction de la lumière sont nouveaux.
+  Une carte découpe ses murs en morceaux : leurs bords communs sont raccordés (murs plats ou pliés de moins de 50 degrés).
+  Lumière, reflets et halos sont plafonnés, pour ne pas éblouir ni voiler les zones sombres.
 - `r_nsr_reflect` : la salle se reflète dans les métaux et éclaire les personnages du bon côté (sondes rangées dans le même fichier).
 - `r_nsr_anim` : quand une animation en remplace une autre, la pose rejoint la nouvelle en 0,18 s (0,07 s pour l'arme en main) au lieu de sauter.
   Durées des animations et zones de tir inchangées : le modèle affiché est donc en retard de quelques centièmes de seconde sur elles à ce moment.
