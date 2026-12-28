@@ -1,7 +1,8 @@
 # leger.py : allège la sculpture en trois niveaux et écrit le fichier lu par le jeu
 import bpy,sys,numpy as np,struct,time; sys.path.insert(0,'.')
 from outils import normales; from lire import lire; from scipy.spatial import cKDTree
-import os; JEU=os.environ['NSR_JEU'] # dossier « ns » installé avec les textures refaites; t0=time.time()
+import os; JEU=os.environ['NSR_JEU'] # dossier « ns » installé avec les textures refaites
+t0=time.time()
 c,d,l=[np.load(x) for x in('corps.npz','dents.npz','feuilles.npz')]; m=lire(JEU+'/models/player/alien1/alien1.mdl')
 Nh=normales(c['P'],c['F']); fr=c['F'].ravel(); ur=c['UV'].reshape(-1,2); i1=np.full(len(c['P']),-1); i2=i1.copy(); i1[fr]=np.arange(len(fr)); i2[fr[::-1]]=np.arange(len(fr))[::-1]; ii=np.r_[i1,i2]; qui=fr[ii]; arbre=cKDTree(np.c_[c['P'][qui],ur[ii]*50]); Nd=normales(d['P'],d['F'])
 def alleger(n):
