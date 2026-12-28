@@ -84,5 +84,9 @@ Sang, particules et spores gardent la surface et l'opacité de l'original ; seul
 luminosité pour que leur halo ne cache pas plus que dans l'original. L'éclair d'un tir éclaire le tireur autant qu'avant : il trahit sa position.
 Mesuré le 27/12/2026 avec les nouvelles textures : aliens camouflés, visibilité de 0,89 à 1,00 fois l'original (ns_eclipse, ns_tanith) ;
 contraste personnage/décor médian 1,14 (24 mesures d'aliens) et 1,13 (19 de marines).
-Mesuré le 28/12/2026 avec la lumière recalculée (un skulk, ns_eclipse et co_faceoff, écart avec le décor vide à l'échelle de la silhouette) :
-camouflé, 0,85 à 1,00 fois l'original ; opaque, 1,07 à 1,15 fois. Autres aliens, marines et cartes : pas encore remesurés.
+Mesuré le 28/12/2026 avec la lumière recalculée, contre l'ancien rendu avec les mêmes textures, à l'échelle de la silhouette :
+- 7 personnages opaques (5 aliens, 2 marines) dans 3 salles (ns_eclipse, co_faceoff) : écart avec le décor de 1,00 à 1,58 fois l'ancien. Les deux
+  salles les plus claires ont été mesurées avec des noirs un peu plus profonds que le réglage final.
+- Skulk camouflé (opacités 30 et 90, une salle de chaque carte, même réserve) : 0,86 à 0,99 fois.
+- Une salle sombre de co_faceoff est plus sombre qu'à l'origine (0,86 fois) ; les personnages y restent aussi visibles.
+Les 27 autres cartes : chargées et regardées au point de départ des marines, visibilité non mesurée.
