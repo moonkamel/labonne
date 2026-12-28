@@ -116,6 +116,13 @@ Describe 'Install-NSR' {
         Install $W @{ TexturesPath = $pack } 3>$null
         [IO.File]::ReadAllText((Join-Path $W.Dest 'ns/materials/lumiere/ns_eclipse.lux')) | Should -Be 'lumiere'
     }
+    It 'installe les modèles sculptés' {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path "$pack-sculptures" 'liste.txt') ''
+        New-File (Join-Path "$pack-sculptures" 'fichiers/ns/materials/models/player/alien1/alien1.nsm') 'skulk'
+        Install $W @{ TexturesPath = $pack } 3>$null
+        [IO.File]::ReadAllText((Join-Path $W.Dest 'ns/materials/models/player/alien1/alien1.nsm')) | Should -Be 'skulk'
+    }
     It 'ajoute un lanceur et la touche F9 quand le kit contient le nouveau rendu' {
         New-File (Join-Path $W.Xash 'ref_nsr.dll') 'rendu'
         Install $W

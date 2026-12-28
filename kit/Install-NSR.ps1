@@ -44,7 +44,7 @@ if (-not $HalfLifePath -or -not (Test-Path -LiteralPath (Join-Path $HalfLifePath
 if (-not (Test-Path -LiteralPath (Join-Path $XashPath 'xash3d.exe'))) {
     throw "Le dossier xash3d du kit est incomplet : $XashPath. Extrayez tout le kit avant de lancer l'installation."
 }
-$packs = @($TexturesPath, "$TexturesPath-halflife", "$TexturesPath-cartes", "$TexturesPath-modeles", "$TexturesPath-lumiere" | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'liste.txt') })
+$packs = @($TexturesPath, "$TexturesPath-halflife", "$TexturesPath-cartes", "$TexturesPath-modeles", "$TexturesPath-lumiere", "$TexturesPath-sculptures" | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'liste.txt') })
 $hasTextures = $packs.Count -gt 0
 foreach ($pack in $packs) {
     $images = @{}

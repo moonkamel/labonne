@@ -1,0 +1,17 @@
+# Modèles sculptés
+
+`skulk.py` part du modèle d'origine (986 triangles), le lisse, sculpte un million de triangles en suivant sa peinture (tuyaux, arcades, œil,
+muscles, griffes), ajoute dents et feuilles de mousse. `leger.py` en tire trois niveaux (82 000, 32 000 et 5 000 triangles) dans `alien1.nsm`,
+avec les mêmes os que le modèle d'origine. `ref_nsr` le dessine à la place ; `r_nsr_sculpt 0` revient au modèle affiné.
+
+Le `.mdl` ne change pas : animations, durées, zones de tir et contrôle des fichiers par le serveur restent d'origine.
+Un personnage camouflé est toujours dessiné avec le modèle d'origine.
+
+    export NSR_JEU=<dossier ns installé, textures refaites comprises>
+    python3 skulk.py 5 && python3 leger.py && python3 taille.py    # numpy, scipy, Pillow, bpy
+
+Le fichier se range dans `ns/materials/models/player/alien1/alien1.nsm` (pack `textures-sculptures`). Il dérive du modèle de Natural
+Selection : il n'est pas dans ce dépôt.
+
+Mesuré : surface visible de 0,98 à 1,02 fois l'original (`taille.py`, 12 directions, pose de repos, niveaux moyen et lointain) ;
+1,6 ms de processeur par skulk à moins de 170 unités, 0,65 ms jusqu'à 420, sur la machine d'essai. Non mesuré sous Windows.

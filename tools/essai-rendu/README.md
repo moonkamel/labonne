@@ -45,6 +45,8 @@ Les fichiers `.mdl` ne changent pas (le serveur contrôle qu'ils sont d'origine)
   Surface visible : 0,987 à 1,008 fois l'original. Contraste avec le décor : 0,96 à 1,50 fois (11 mesures, 3 lieux, `contraste_pose.py`).
 - Coût mesuré pour un skulk très proche : 1 à 3 ms de processeur. Non mesuré sous Windows.
 
+Skulk : remplacé par un modèle sculpté (`tools/sculpture`), `r_nsr_sculpt 0` pour comparer.
+
 ## Décors des cartes
 
 L'installateur calcule pour chaque mur, sol et plafond un relief `<texture>_nsr.dds`, lu dans la peinture : ce qui est plus sombre que

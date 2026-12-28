@@ -28,6 +28,7 @@ Si Half-Life n'est pas trouvé, ouvrez une invite de commandes dans le dossier d
 | Le jeu reste fluide | | |
 | Le nouveau rendu démarre, F9 change l'image | | |
 | Images par seconde (console, touche ² ou ~ : `cl_showfps 1` puis `fps_max 300`) avec puis sans le nouveau rendu | | |
+| Le skulk resculpté s'affiche et bouge bien (console : `r_nsr_sculpt 0` puis `1`) | | |
 | Les aliens se voient aussi bien qu'avant avec le nouveau rendu | | |
 | Le chat fonctionne | | |
 | La vue du commandant fonctionne | | |
