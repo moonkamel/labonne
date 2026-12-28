@@ -65,9 +65,22 @@ Chargement mesuré sur la machine d'essai (rendu logiciel) : ns_hera en 2 s envi
 32 bits limité à 4 Go. L'ancien rendu et `r_nsr_compress 0` lisent les `.tga`.
 Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les mieux gardées par la compression.
 
+## Lumière recalculée, reflets, matières et animations
+
+- `r_nsr_lightmap` : lumière haute définition calculée à l'avance par lancer de rayons (`tools/lumiere/cuire.cpp`), un fichier
+  `materials/lumiere/<carte>.lux` par carte, installé par le pack `textures-lumiere`. C'est un rapport à la lumière d'origine : la clarté
+  moyenne reste celle de la carte (0,93 à 0,98 sur les cartes vérifiées) ; ombres, dégradés et direction de la lumière sont nouveaux.
+- `r_nsr_reflect` : la salle se reflète dans les métaux et éclaire les personnages du bon côté (sondes rangées dans le même fichier).
+- `r_nsr_anim` : quand une animation en remplace une autre, la pose rejoint la nouvelle en 0,18 s (0,07 s pour l'arme en main) au lieu de sauter.
+  Durées des animations et zones de tir inchangées : le modèle affiché est donc en retard de quelques centièmes de seconde sur elles à ce moment.
+- `r_nsr_sway` : l'arme en main suit le regard avec un léger retard ; le viseur ne bouge pas.
+- Personnages vus de près (moins de 230 unités) : grain de peau ou d'armure. Les brillances plus fines qu'un pixel sont étalées, sinon elles scintillent.
+
 ## Règle : rien ne change ce qu'un joueur peut voir
 
 Sang, particules et spores gardent la surface et l'opacité de l'original ; seules leurs couleurs changent. Les spores sont à 75 % de leur
 luminosité pour que leur halo ne cache pas plus que dans l'original. L'éclair d'un tir éclaire le tireur autant qu'avant : il trahit sa position.
 Mesuré le 27/12/2026 avec les nouvelles textures : aliens camouflés, visibilité de 0,89 à 1,00 fois l'original (ns_eclipse, ns_tanith) ;
 contraste personnage/décor médian 1,14 (24 mesures d'aliens) et 1,13 (19 de marines).
+Mesuré le 28/12/2026 avec la lumière recalculée (un skulk, ns_eclipse et co_faceoff, écart avec le décor vide à l'échelle de la silhouette) :
+camouflé, 0,85 à 1,00 fois l'original ; opaque, 1,07 à 1,15 fois. Autres aliens, marines et cartes : pas encore remesurés.

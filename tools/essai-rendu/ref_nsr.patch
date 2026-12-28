@@ -1,6 +1,6 @@
 diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
---- a/ref/gl/gl_fbo.c	2026-12-26 17:02:44.386892937 +0000
-+++ b/ref/gl/gl_fbo.c	2026-12-27 00:16:57.257587619 +0000
+--- a/ref/gl/gl_fbo.c	2026-12-28 18:19:30.005408319 +0000
++++ b/ref/gl/gl_fbo.c	2026-12-28 18:44:30.386550515 +0000
 @@ -27,6 +27,12 @@
  	if( target->depth )
  		pglDeleteRenderbuffers( 1, &target->depth );
@@ -14,7 +14,19 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  	if( target->texnum )
  		GL_FreeTexture( target->texnum );
  
-@@ -89,7 +95,30 @@
+@@ -86,10 +92,42 @@
+ 			return false;
+ 		}
+ 
++		if( FBitSet( flags, RT_DEPTH_TEXTURE ) && NSR_Wanted( ))
++		{
++			// image interne en haute dynamique : les zones très éclairées ne sont plus coupées à blanc
++			GLint old;
++			pglGetIntegerv( GL_TEXTURE_BINDING_2D, &old );
++			pglBindTexture( GL_TEXTURE_2D, tex->texnum );
++			pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA16F_ARB, width, height, 0, GL_RGBA, GL_FLOAT, NULL );
++			pglBindTexture( GL_TEXTURE_2D, old );
++		}
  		pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex->texnum, 0 );
  	}
  
@@ -46,7 +58,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  	{
  		rt->depth = GL_CreateRenderbuffer( GL_DEPTH24_STENCIL8, width, height, samples );
  		pglFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rt->depth );
-@@ -127,10 +156,41 @@
+@@ -127,10 +165,41 @@
  {
  	GL_FreeRenderTarget( &tr.targets.msaa );
  	GL_FreeRenderTarget( &tr.targets.scene );
@@ -88,7 +100,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  static int GL_SceneTargetSamples( void )
  {
  	if( glConfig.max_multisamples <= 1 || !gl_msaa.value )
-@@ -198,7 +258,7 @@
+@@ -198,7 +267,7 @@
  {
  	int width, height;
  	float scale = bound( 0.1f, r_scene_scale.value, 8.0f );
@@ -97,7 +109,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  
  	GL_GetWindowSize( &width, &height );
  
-@@ -219,9 +279,9 @@
+@@ -219,9 +288,9 @@
  
  	int scene_width = Q_max( 1, Q_rint( width * scale ));
  	int scene_height = Q_max( 1, Q_rint( height * scale ));
@@ -109,7 +121,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  		&& tr.targets.screen.width == width && tr.targets.screen.height == height
  		&& tr.targets.msaa.samples == samples )
  	{
-@@ -243,7 +303,9 @@
+@@ -243,7 +312,9 @@
  
  	rt_flags_t scene_flags = RT_COLOR_TEXTURE;
  
@@ -120,7 +132,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  		SetBits( scene_flags, RT_DEPTH );
  
  	if( !GL_CreateRenderTarget( &tr.targets.scene, "*fbo_scene", scene_width, scene_height, 0, scene_flags )
-@@ -370,7 +432,14 @@
+@@ -370,7 +441,14 @@
  		if( tr.targets.msaa.fbo )
  			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, 0, 0, tr.targets.scene.width, tr.targets.scene.height, GL_NEAREST );
  
@@ -137,8 +149,8 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
  		}
 diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
---- a/ref/gl/gl_image.c	2026-12-26 17:02:44.386941102 +0000
-+++ b/ref/gl/gl_image.c	2026-12-27 00:16:57.258963988 +0000
+--- a/ref/gl/gl_image.c	2026-12-28 18:19:30.005764838 +0000
++++ b/ref/gl/gl_image.c	2026-12-28 18:44:30.386625356 +0000
 @@ -628,6 +628,18 @@
  		// NOTE: not all the types will be compressed
  		int	bits = gpGlobals->desktopBitsPixel;
@@ -180,8 +192,8 @@ diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
  
  	// allocate the new one
 diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
---- a/ref/gl/gl_local.h	2026-12-26 17:02:44.386972186 +0000
-+++ b/ref/gl/gl_local.h	2026-12-27 00:16:57.260304334 +0000
+--- a/ref/gl/gl_local.h	2026-12-28 18:19:30.005936044 +0000
++++ b/ref/gl/gl_local.h	2026-12-28 18:44:30.386661248 +0000
 @@ -181,6 +181,7 @@
  typedef enum
  {
@@ -207,15 +219,16 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  } gl_rendertargets_t;
  
  typedef struct
-@@ -816,6 +820,31 @@
+@@ -816,6 +820,32 @@
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
 +extern convar_t r_nsr;
++extern convar_t r_nsr_anim, r_nsr_sway;
 +void NSR_Register( void );
 +void NSR_Shutdown( void );
 +void NSR_BeginScene( void );
-+qboolean NSR_BeginWall( void );
++qboolean NSR_BeginWall( const msurface_t *surf );
 +void NSR_EndWall( void );
 +qboolean NSR_BeginModel( int flags, vec3_t *norms );
 +void NSR_EndModel( void );
@@ -241,8 +254,8 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  // engine shared convars
 diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 --- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_nsr.c	2026-12-27 00:16:57.263604328 +0000
-@@ -0,0 +1,1314 @@
++++ b/ref/gl/gl_nsr.c	2026-12-28 18:44:30.386693503 +0000
+@@ -0,0 +1,1504 @@
 +/*
 +gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
 +appliqués à la scène 3D avant le dessin de l'interface.
@@ -271,6 +284,11 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +static CVAR_DEFINE_AUTO( r_nsr_shadows, "1", FCVAR_GLCONFIG, "character shadows strength" );
 +static CVAR_DEFINE_AUTO( r_nsr_models, "1", FCVAR_GLCONFIG, "refined models" );
 +static CVAR_DEFINE_AUTO( r_nsr_depth, "1", FCVAR_GLCONFIG, "depth of wall and floor relief" );
++static CVAR_DEFINE_AUTO( r_nsr_lightmap, "1", FCVAR_GLCONFIG, "high definition baked light" );
++static CVAR_DEFINE_AUTO( r_nsr_reflect, "1", FCVAR_GLCONFIG, "reflections of the room on every material" );
++static CVAR_DEFINE_AUTO( r_nsr_clean, "1", FCVAR_GLCONFIG, "removes shadows painted in the textures" );
++CVAR_DEFINE_AUTO( r_nsr_anim, "1", FCVAR_GLCONFIG, "smooth transitions between animations" );
++CVAR_DEFINE_AUTO( r_nsr_sway, "1", FCVAR_GLCONFIG, "weapon follows the view with a slight delay" );
 +static CVAR_DEFINE_AUTO( r_nsr_relief, "1", FCVAR_GLCONFIG, "surface relief strength" );
 +
 +typedef struct { vec3_t origin, dir, color; float cone, radius, fade, shade; } lamp_t;
@@ -281,7 +299,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	qboolean ready, failed;
 +	GLhandleARB wall, ao, light, down, up, final;
 +	GLhandleARB skin;
-+	GLint wall_texel, wall_rel, skin_texel, skin_rel;
++	GLint wall_texel, wall_rel, wall_lux, wall_luxs, wall_clean, skin_texel, skin_rel;
 +	GLuint shadowfbo, shadowtex;
 +	qboolean wallon;
 +	buf_t bao, blight, bloom[NSR_BLOOM];
@@ -316,19 +334,29 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"gl_FragColor=vec4(clamp(1.-o/14.*4.,.25,1.));}";
 +
 +static const char fs_light[] = COMMON
-+"uniform vec4 lp[24],lc[24],ld[24];uniform int num,dbg;uniform vec3 up;uniform vec4 sm[16];uniform float si[24],sf[4];uniform sampler2D ts;uniform vec4 k;uniform float k2;\n" // k : ombres, reflets, air, relief ; k2 : ombres portées
++"uniform vec4 lp[24],lc[24],ld[24];uniform int num,dbg;uniform vec3 up;uniform vec4 sm[16];uniform float si[24],sf[4];uniform sampler2D ts,ti,tp;uniform vec4 k;uniform float k2,hd,rf;uniform vec3 vr[3],eye;uniform vec4 pg,pd,pa;\n" // k : ombres, reflets, air, relief ; k2 : ombres portées
 +"float shad(int m,vec3 p){vec4 q=vec4(p,1.);vec4 h=vec4(dot(sm[m*4],q),dot(sm[m*4+1],q),dot(sm[m*4+2],q),dot(sm[m*4+3],q));if(h.w<=0.)return 0.;h.xyz=h.xyz/h.w*.5+.5;\n"
 +"if(h.x<.01||h.y<.01||h.x>.99||h.y>.99||h.z>1.||h.z<0.)return 0.;vec2 o=vec2(m==1||m==3?.5:0.,m>1?.5:0.);float a=ign(gl_FragCoord.xy)*6.2832,s=0.,w=m==0?7.:2.6;\n"
 +"for(int i=0;i<10;i++){float t=a+float(i)*2.39996,r=sqrt((float(i)+.5)/10.)*w/1024.;float z=texture2D(ts,clamp(h.xy+vec2(cos(t),sin(t))*r,.002,.998)*.5+o).r;s+=m==0?(z<h.z?max(1.-(h.z-z)*6.,0.):0.):(z<h.z?1.:0.);}return s/10.*sf[m];}\n"
++// sondes : 8 vues voisines de la salle, mélangées ; celles qui sont derrière un mur sont écartées
++"vec2 oct(vec3 d){d/=abs(d.x)+abs(d.y)+abs(d.z);vec2 q=d.xy;if(d.z<0.)q=(1.-abs(d.yx))*vec2(d.x>=0.?1.:-1.,d.y>=0.?1.:-1.);return q*.5+.5;}\n"
++"vec4 sharp(float id,vec3 d){vec2 c=vec2(mod(id,pa.x),floor(id/pa.x))*26.+1.+oct(d)*24.;vec4 v=texture2D(tp,c/vec2(2048.,pa.z));return vec4(v.rgb*v.rgb*4.,v.a*510.);}\n"
++"vec3 soft(float id,vec3 d){vec2 c=vec2(mod(id,204.),floor(id/204.))*10.+1.+oct(d)*8.;c.y+=pa.y;vec3 v=texture2D(tp,c/vec2(2048.,pa.z)).rgb;return v*v*4.;}\n"
++"void room(vec3 P,vec3 N,vec3 R,float gloss,out vec3 rfl,out vec3 front,out vec3 mean){rfl=front=mean=vec3(0.);float ws=0.;vec3 g=(P+N*20.-pg.xyz)/pg.w,b=floor(g),f=g-b;\n"
++"for(int i=0;i<8;i++){vec3 o=vec3(mod(float(i),2.),mod(floor(float(i)*.5),2.),floor(float(i)*.25)),c=b+o;if(c.x<0.||c.y<0.||c.z<0.||c.x>=pd.x||c.y>=pd.y||c.z>=pd.z)continue;\n"
++"vec4 T=texture2D(ti,(vec2(c.x+mod(c.z,pd.w)*pd.x,c.y+floor(c.z/pd.w)*pd.y)+.5)/vec2(pd.w*pd.x,pa.w));float id=floor(T.r*65535.+.5)-1.;if(id<0.)continue;\n"
++"vec3 pp=pg.xyz+(c+T.gba-.5)*pg.w,d=P-pp;float l=length(d);vec3 t=mix(1.-f,f,o);float w=(t.x*t.y*t.z+.004)*(max(dot(N,-d)/max(l,1.),0.)+.25);w*=mix(1.,.03,smoothstep(4.,72.,l-sharp(id,d).a));\n"
++"front+=soft(id,N)*w;mean+=(soft(id,N)+soft(id,-N))*.5*w;vec4 S=sharp(id,R);vec3 h=P+R*S.a-pp;rfl+=mix(soft(id,R),sharp(id,h).rgb,smoothstep(.25,.75,gloss))*w;ws+=w;}\n"
++"if(ws>0.){rfl/=ws;front/=ws;mean/=ws;}}\n"
 +"vec3 lin(vec3 c){return c*c;}float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}\n"
 +"float cone(int i,vec3 v){float d=dot(v,ld[i].xyz);return ld[i].w>0.?smoothstep(ld[i].w,min(1.,ld[i].w+.25),d):ld[i].w<0.?max(d+.15,0.)/1.15:1.;}\n"
-+"void main(){vec3 base=texture2D(t0,uv).rgb,c=lin(base);float raw=texture2D(t1,uv).r;vec3 P=pos(uv),V=normalize(-P),add=vec3(0.),air=vec3(0.),ref=vec3(0.);float ao=1.;\n"
++"void main(){vec3 base=min(texture2D(t0,uv).rgb,1.8),c=lin(base);float raw=texture2D(t1,uv).r;vec3 P=pos(uv),V=normalize(-P),add=vec3(0.),air=vec3(0.),ref=vec3(0.);float ao=1.;\n"
 +"vec3 spc=vec3(0.);bool solid=raw<.99999;float sd=0.,G0=0.;float j0=ign(gl_FragCoord.xy);\n"
 +"if(solid){vec3 N=nor(uv,P),M=N;vec4 G=texture2D(t3,uv);if(abs(G.w-P.z)<1.+abs(P.z)*.02)G0=G.z;bool wall=raw>=.3&&abs(G.w-P.z)<1.+abs(P.z)*.02;float gloss=.45,dark=0.,tot=.012,occ=0.;vec3 amb=vec3(0.);bool wet=false,skin=abs(G.w-P.z)<1.+abs(P.z)*.02&&G.z>1.5;\n"
 +"if(skin){M=vec3(G.xy,sqrt(max(1.-dot(G.xy,G.xy),0.)));N=normalize(mix(N,M,.7));wet=G.z>3.5;gloss=G.z-(wet?4.:2.);wall=false;c*=clamp(1.+((texture2D(t0,uv).a-.55)/.45-.5)*4.*k.w,.4,2.);}\n"
 +"if(wall){M=vec3(G.xy,sqrt(max(1.-dot(G.xy,G.xy),0.)));gloss=G.z;}\n"
 +"float relM=0.,relN=0.,relA=.02;float s=0.,w=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=uv+vec2(float(x),float(y))*px*2.;float g=max(0.,1.-abs(dep(q)-dep(uv))*600.)+.001;s+=texture2D(t2,q).r*g;w+=g;}\n"
-+"ao=mix(1.,s/w,k.x);float l=lum(base),shin=mix(skin?28.:10.,skin?90.:120.,gloss*gloss);\n"
++"ao=mix(1.,s/w,wall?k.x*(1.-.55*hd):k.x);float l=lum(base),shin=mix(skin?28.:10.,skin?90.:120.,gloss*gloss);\n"
 +"for(int i=0;i<24;i++){if(i>=num)break;vec3 L=lp[i].xyz-P;float d2=dot(L,L),r=lp[i].w;if(d2>r*r)continue;L*=inversesqrt(d2);\n"
 +"float at=1.-d2/(r*r);at*=at/(1.+d2/(r*r)*8.)*cone(i,-L)*smoothstep(0.,90.,sqrt(d2)+12.);if(at*max(lc[i].r,max(lc[i].g,lc[i].b))<.004)continue;\n"
 +"float sh=1.,st=min(sqrt(d2),70.)/8.;\n"
@@ -337,12 +365,15 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"if(si[i]>.5&&part>0.){float s=shad(int(si[i]+.5),P+N*1.2+L*(skin?4.:1.5))*k2;sh*=1.-s*.6;occ+=part*s;}\n"
 +"float nl=max(dot(M,L),0.),gl=max(dot(N,L),0.);vec3 H=normalize(L+V);float f=.06+.94*pow(1.-max(dot(H,V),0.),5.);\n"
 +"float sp=min(pow(max(dot(M,H),0.),shin)*(shin+8.)/25.*f*nl,wall?1.6:4.);\n"
-+"add+=lc[i].rgb/(1.+l*1.5)*at*sh*k.y*(c*(nl*2.8+(nl-gl)*2.6*k.w)*(skin?.12:1.)+(skin?0.:sp*(.12+l)*gloss*4.*lc[i].a));if(skin)spc+=lc[i].rgb*at*sh*k.y*sp*gloss*gloss*(wet?26.:12.)*lc[i].a;}\n"
++"add+=lc[i].rgb/(1.+l*1.5)*at*sh*k.y*(c*(nl*2.8+(nl-gl)*2.6*k.w)*(skin?.12:1.-.75*hd)+(skin?0.:sp*(.12+l)*gloss*4.*lc[i].a));if(skin)spc+=lc[i].rgb*at*sh*k.y*sp*gloss*gloss*(wet?26.:12.)*lc[i].a;}\n"
 +"if(skin){float nv=max(dot(M,V),0.);amb/=1.+lum(amb)*2.;add+=(amb*.7+c*.8)*pow(1.-nv,3.6)*1.5*(.35+gloss)*(.6+.4*dot(M,up))*k.y;c*=mix(1.,.62+.36*nv,k.y);float lb=lum(c),cap=lb*(wet?3.5:7.)+(wet?.02:.03);if(wet)add=mix(add,lum(add)*c/(lb+.001),.75);add*=cap/(cap+lum(add));float la=lum(add);c*=max(1.-(wet?.85:.65)*la/(la+lb+.001)-.1,.2);float cs=lb*3.+.05;add+=spc*cs/(cs+lum(spc));}\n"
-+"if(wall){float lit=(relM+relA)/(relN+relA)+.35*dot(M-N,normalize(up+V*.6));c*=mix(1.,clamp(lit,.45,1.4),min(k.w,1.)*smoothstep(.97,.7,max(base.r,max(base.g,base.b))));}\n"
-+"if(wall){float room=max(.5-l,.05),q=lum(add);add*=room/(room+max(q-.05,0.)*1.3);c/=1.+max(l-.45,0.)*.5;}\n"
++"if(wall&&hd<.5){float lit=(relM+relA)/(relN+relA)+.35*dot(M-N,normalize(up+V*.6));c*=mix(1.,clamp(lit,.45,1.4),min(k.w,1.)*smoothstep(.97,.7,max(base.r,max(base.g,base.b))));}\n"
++"if(wall){float room=max(.5-l,.05),q=lum(add);add*=room/(room+max(q-.05,0.)*1.3);if(hd<.5)c/=1.+max(l-.45,0.)*.5;}\n"
++"if(rf>0.&&pg.w>0.){mat3 W=mat3(vr[0],vr[1],vr[2]);vec3 Pw=W*P+eye,Nw=W*N,Mw=W*M,Rw=W*reflect(-V,normalize(mix(N,M,skin?.45:.22))),a1,a2,a3;room(Pw,Nw,Rw,gloss,a1,a2,a3);float nv=max(dot(M,V),0.),fr=pow(1.-nv,5.),lc=lum(c);\n"
++"if(skin){float ma=lum(a3),dr=(dot(a2,vec3(.33))+.002)/(ma+.002);c*=mix(1.,clamp(dr*1.12,.9,1.9),min(rf,1.));c*=mix(vec3(1.),a2/(lum(a2)+.004),.22*rf);lc=lum(c);vec3 z=max(a1-a3*1.3,0.)*mix(vec3(1.),c/(lc+.002),wet?.35:.55)*(wet?.5+fr:1.6*gloss+fr)*3.*rf;float lz=lum(z),cz=lc*4.+.03;add+=z*cz/(cz+lz);}\n"
++"else if(wall){vec3 tint=mix(vec3(1.),c/(lc+.002),.6);add+=min(a1,vec3(2.))*(tint*gloss*gloss*.4+fr*gloss*.6+.02)*3.*rf*ao*smoothstep(.03,.22,l);}}\n"
 +"dark=occ/tot*(skin?.3:.45);\n"
-+"if(!skin&&raw>=.3){float s=shad(0,P+up*1.5)*k2*max(dot(N,up),0.);dark=1.-(1.-dark)*(1.-s*.3);}c*=1.-dark;sd=1.-dark;\n"
++"if(!skin&&raw>=.3){float s=shad(0,P+up*1.5)*k2*max(dot(N,up),0.);dark=1.-(1.-dark)*(1.-s*.58);}c*=1.-dark;sd=1.-dark;\n"
 +// reflets de la scène sur les murs et sols lisses
 +"if(wall&&gloss>.3&&dot(N,up)>.6){vec3 R=reflect(-V,normalize(mix(N,M,.35)));float fr=.05+.95*pow(1.-max(dot(N,V),0.),4.);float st=8.;float z0=1.+abs(P.z)*.01;vec3 Q=P+N*z0*2.;\n"
 +"for(int n=0;n<18;n++){Q+=R*st*(n==0?j0+.2:1.);st*=1.22;if(Q.z>-2.)break;vec2 q=Q.xy*proj.xy/-Q.z*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)break;float z=pos(q).z-Q.z;\n"
@@ -360,7 +391,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +// couleur d'origine, plus le relief et la brillance : lus dans <texture>_nsr (rel.x), sinon déduits de la texture.
 +// Les creux ont une vraie profondeur : l'image glisse dedans selon l'angle de vue ; le mur lui-même ne bouge pas.
 +static const char fs_wall[] = "#version 120\n#ifdef GL_ARB_shader_texture_lod\n#extension GL_ARB_shader_texture_lod:enable\n#define TX(t,p) texture2DGradARB(t,p,u1,u2)\n#else\n#define TX(t,p) texture2D(t,p)\n#endif\n"
-+"varying vec2 uv;varying vec3 vp;uniform sampler2D t0,t3;uniform vec4 texel,rel;\n"
++"varying vec2 uv;varying vec3 vp;uniform sampler2D t0,t3,t5;uniform vec4 texel,rel,lux;uniform vec2 luxs;uniform float clean;\n"
 +"float h(vec2 p){return dot(texture2D(t0,p).rgb,vec3(.3,.59,.11));}\n"
 +"float rnd(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}\n"
 +"vec3 grain(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),d=6.*f*(1.-f);float a=rnd(i),b=rnd(i+vec2(1.,0.)),c=rnd(i+vec2(0.,1.)),e=rnd(i+1.);return vec3(d*vec2(mix(b-a,e-c,u.y),mix(c-a,e-b,u.x)),mix(mix(a,b,u.x),mix(c,e,u.x),u.y)-.5);}\n"
@@ -373,7 +404,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"float z=0.,s=deep(TX(t3,q).b),ps=s;for(int i=0;i<14;i++){if(z>=s)break;ps=s;z+=1./14.;q+=dq;s=deep(TX(t3,q).b);}\n"
 +"float o=z-s,e=ps-(z-1./14.);if(z>0.)q-=dq*clamp(o/max(o+e,1e-4),0.,1.);pit=min(z,1.)*k;}\n"
 +"c=TX(t0,q);vec4 R=TX(t3,q);vec2 g=R.ag*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel.z);gloss=clamp(R.r,.05,1.);\n"
-+"c.rgb*=1.+texel.z*(.07+.14*(R.b-.55)-.1*deep(R.b)-.75*pit);\n"
++"c.rgb*=1.+texel.z*(.07+.14*(R.b-.55)-.1*deep(R.b)-(clean>0.?.35:.75)*pit);\n"
++"if(clean>0.&&rel.w<.5){vec3 o_=c.rgb;float a=dot(c.rgb,vec3(.3,.59,.11)),b=dot(texture2D(t0,q,3.5).rgb,vec3(.3,.59,.11));c.rgb*=clamp(pow((b+.03)/(a+.03),.5*clean),.75,1.9);c.rgb=mix(o_,c.rgb,smoothstep(.04,.2,a));}\n"
 +// de très près : grain fin de la matière, plus fin que l'image ; il s'efface avant de scintiller
 +"vec2 G=uv/texel.xy*.5;float w=max(length(fwidth(G)),1e-4),n0=clamp(1.4-w*1.6,0.,1.),n1=clamp(1.4-w*3.6,0.,1.),n2=clamp(1.4-w*8.,0.,1.);\n"
 +"if(n0>0.){vec3 f=grain(G*1.1)*n0+grain(G*2.6+9.)*n1*.9+grain(G*6.1+17.)*n2*.8;float a=texel.z*(1.-smoothstep(.75,.95,max(c.r,max(c.g,c.b))));c.rgb*=1.+.15*a*f.z;gloss=clamp(gloss+.2*a*f.z,.05,1.);M=normalize(M-(T*f.x+B*f.y)*m*a*.2);}\n"
@@ -381,18 +413,30 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"vec2 e=texel.xy,E=texel.xy*3.;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)))+.6*vec2(h(uv+vec2(E.x,0.))-h(uv-vec2(E.x,0.)),h(uv+vec2(0.,E.y))-h(uv-vec2(0.,E.y)));\n"
 +"M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.4);\n"
 +"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);gloss=clamp((1.-sat*1.3)*.75+.15-abs(h(uv)-.45)*.5,.05,1.);}\n"
++// lumière recalculée : rapport à la lumière d'origine, et direction d'où elle vient (pour le relief)
++"if(luxs.x>0.){vec4 X=texture2D(t5,uv*lux.xy+lux.zw);vec3 d=X.gba*2.-1.;float dl=length(d);vec3 D=normalize(T)*d.x+normalize(B)*d.y*luxs.y+N*max(d.z,.05);\n"
++"float a=dot(N,D)+.18,b=max(dot(M,D),0.)+.18;c.rgb*=X.r*X.r*3.*mix(1.,clamp(sqrt(b/a),.5,1.45),min(texel.z,1.)*smoothstep(.98,.75,max(c.r,max(c.g,c.b))));\n"
++"vec3 H=normalize(D/max(dl,.01)-normalize(vp));float e=mix(12.,90.,gloss*gloss);c.rgb+=c.rgb*pow(max(dot(M,H),0.),e)*gloss*dl*dl*1.3;gloss=min(gloss,1.);}\n"
 +"gl_FragData[0]=c;gl_FragData[1]=vec4(M.xy,gloss,vp.z);}";
 +
 +static const char vs_skin[] = "#version 120\nvarying vec2 uv;varying vec3 vp,vn;void main(){uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;vn=mat3(gl_ModelViewMatrix)*gl_Normal;gl_FrontColor=gl_Color;gl_BackColor=gl_Color;gl_Position=ftransform();}";
 +// texel.w : 0 matière sèche (armures, armes), 1 chair humide (aliens)
 +static const char fs_skin[] = "#version 120\nvarying vec2 uv;varying vec3 vp,vn;uniform sampler2D t0,t3;uniform vec4 texel;uniform float rel;\n"
 +"float h(vec2 p){return dot(texture2D(t0,p).rgb,vec3(.3,.59,.11));}\n"
++// grain fin, visible seulement de près : cellules (chair) ou usure (armure) ; xy pente, z hauteur, moyenne nulle
++"float r1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}vec2 r2(vec2 p){return vec2(r1(p),r1(p+47.3));}\n"
++"vec3 noise(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),d=6.*f*(1.-f);float a=r1(i),b=r1(i+vec2(1.,0.)),c=r1(i+vec2(0.,1.)),e=r1(i+1.),k=a-b-c+e;return vec3(d*(vec2(b-a,c-a)+k*u.yx),a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y-.5);}\n"
++"vec3 cells(vec2 p){vec2 i=floor(p),f=p-i,v=vec2(0.);float d1=9.,d2=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),q=o+.15+.7*r2(i+o)-f;float d=dot(q,q);if(d<d1){d2=d1;d1=d;v=q;}else d2=min(d2,d);}float e=sqrt(d2)-sqrt(d1);return vec3(v*1.6*smoothstep(.5,.0,e),smoothstep(0.,.35,e)-.72);}\n"
 +"void main(){vec4 c=texture2D(t0,uv);vec3 p1=dFdx(vp),p2=dFdy(vp),F=normalize(cross(p1,p2)),N=vn;if(dot(F,vp)>0.)F=-F;float nn=dot(N,N);N=nn>.01?N*inversesqrt(nn):F;if(dot(N,F)<0.)N=F;\n"
 +"vec2 u1=dFdx(uv),u2=dFdy(uv);vec3 a=cross(p2,N),b=cross(N,p1),T=a*u1.x+b*u2.x,B=a*u1.y+b*u2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));\n"
 +"vec2 e=texel.xy;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)));vec3 M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.);\n"
 +"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);float gloss=mix(clamp((1.-sat*1.4)*.7+.2,.1,.9),.7+.25*h(uv),texel.w);\n"
 +"if(rel>0.){vec4 R=texture2D(t3,uv);g=R.ag*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel);gloss=R.r;}\n"
 +"vec3 u=normalize(mat3(gl_ModelViewMatrix)*vec3(0.,0.,1.)+vec3(0.,0.,.7));float s=clamp(dot(M-N,u)*(rel>0.?.85:.5)+.5,0.,1.);if(rel>0.)c.rgb*=.72+.56*texture2D(t3,uv).b;\n"
++"float near=smoothstep(230.,70.,-vp.z)*texel.z*step(.99,gl_Color.a);if(near>0.){vec2 G=uv/texel.xy*.5*1.;float w=max(length(fwidth(G)),1e-4),n0=clamp(1.5-w*1.2,0.,1.),n1=clamp(1.5-w*3.,0.,1.);\n"
++"if(n0>0.){vec3 d;if(texel.w>.5)d=cells(G*.45+noise(G*.2).xy*.5)*n0+noise(G*1.9)*.5*n1;else d=noise(G*.9)*n0*.7+noise(G*vec2(2.4,2.1))*.6*n1;\n"
++"float A=near*(texel.w>.5?.24:.12);M=normalize(M-(T*d.x+B*d.y)*m*A);c.rgb*=1.+d.z*A*.9;gloss=clamp(gloss+d.z*A*.6,.05,1.);}}\n"
++"vec3 v1=dFdx(M),v2=dFdy(M);gloss*=inversesqrt(1.+min(dot(v1,v1)+dot(v2,v2),1.)*14.);\n"
 +"gl_FragData[0]=vec4(c.rgb*gl_Color.rgb,c.a<.5?c.a:.55+.45*s);gl_FragData[1]=vec4(M.xy,gloss+(texel.w>.5?4.:2.),vp.z);}";
 +
 +static const char fs_down[] = "#version 120\nvarying vec2 uv;uniform sampler2D t0;uniform vec2 px;uniform float cut;\n"
@@ -410,6 +454,158 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"float y=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(y),c,W<.5?1.:1.14),0.);\n"
 +"vec3 x=max(c-.55,0.);c=min(c,.55)+x/(1.+x/.45);\n"	// épaule douce : les sombres ne changent pas
 +"c=sqrt(c);c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}";
++
++// lumière haute définition calculée à l'avance (tools/lumiere/cuire.cpp) : materials/lumiere/<carte>.lux
++typedef struct { short page, x, y, f; } luxrec_t;
++#define LUX_PAGES 16
++static struct { int pages, size, rows, faces; GLuint tex[LUX_PAGES]; luxrec_t *rec; int bound; GLuint grid, probes; int cols, gridh, softy, atlash, dim[3]; float org[4]; } lux;
++#define Libere( p ) do { if( p ) free( p ); } while( 0 )
++
++static void Filter( GLenum f )
++{
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++}
++
++static void LoadProbes( const byte *b, fs_offset_t len )
++{
++	int32_t h[8];
++	if( len < 48 ) return;
++	memcpy( h, b, 32 );
++	if( h[0] != 0x52505352 || h[1] < 1 || h[2] < 1 || h[3] < 1 || h[1] > 256 || h[2] > 256 || h[3] > 256 || h[4] < 1 || h[4] > 6000 || h[5] < 1 || h[6] <= h[5] || h[6] > 4096 ) return;
++	int cells = h[1] * h[2] * h[3];
++	if( len != 48 + (fs_offset_t)cells * 2 + h[4] * 12 + (fs_offset_t)2048 * 4 * h[6] ) return;
++	memcpy( lux.org, b + 32, 16 );
++	if( !( lux.org[3] > 1.0f )) return;
++	for( int i = 0; i < 3; i++ ) lux.dim[i] = h[1 + i];
++	lux.cols = Q_max( 1, 2048 / h[1] ); if( lux.cols > h[3] ) lux.cols = h[3];
++	lux.gridh = ( h[3] + lux.cols - 1 ) / lux.cols * h[2]; lux.softy = h[5]; lux.atlash = h[6];
++	// une case : numéro de la sonde, et sa position exacte dans la case
++	int w = lux.cols * h[1];
++	unsigned short *g = calloc( (size_t)w * lux.gridh, 8 );
++	const byte *ids = b + 48, *pos = ids + cells * 2;
++	if( !g ) return;
++	for( int i = 0; i < cells; i++ )
++	{
++		unsigned short id;
++		float p[3];
++		int c[3] = { i % h[1], i / h[1] % h[2], i / h[1] / h[2] };
++		memcpy( &id, ids + i * 2, 2 );
++		if( !id || id > h[4] ) continue;
++		memcpy( p, pos + ( id - 1 ) * 12, 12 );
++		unsigned short *o = &g[((size_t)( c[1] + c[2] / lux.cols * h[2] ) * w + c[0] + c[2] % lux.cols * h[1] ) * 4];
++		o[0] = id;
++		for( int k = 0; k < 3; k++ ) o[1 + k] = (unsigned short)( bound( 0.0f, ( p[k] - lux.org[k] ) / lux.org[3] - c[k] + 0.5f, 1.0f ) * 65535.0f );
++	}
++	pglGenTextures( 1, &lux.grid ); pglBindTexture( GL_TEXTURE_2D, lux.grid ); Filter( GL_NEAREST );
++	pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA16, w, lux.gridh, 0, GL_RGBA, GL_UNSIGNED_SHORT, g );
++	pglGenTextures( 1, &lux.probes ); pglBindTexture( GL_TEXTURE_2D, lux.probes ); Filter( GL_LINEAR );
++	pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, 2048, lux.atlash, 0, GL_RGBA, GL_UNSIGNED_BYTE, pos + h[4] * 12 );
++	free( g );
++	gEngfuncs.Con_Reportf( "ref_nsr: %d sondes\n", h[4] );
++}
++
++static void SetProbes( GLhandleARB p )
++{
++	float vr[3][3], eye[3];
++	pglUniform1fARB( pglGetUniformLocationARB( p, "rf" ), lux.probes && r_nsr_lightmap.value ? bound( 0, r_nsr_reflect.value, 2 ) : 0.0f );
++	if( !lux.probes ) return;
++	for( int i = 0; i < 3; i++ )
++	{
++		eye[i] = 0;
++		for( int j = 0; j < 3; j++ ) { vr[j][i] = RI.worldviewMatrix[j][i]; eye[i] -= RI.worldviewMatrix[j][i] * RI.worldviewMatrix[j][3]; }
++	}
++	pglUniform3fvARB( pglGetUniformLocationARB( p, "vr" ), 3, vr[0] );
++	pglUniform3fARB( pglGetUniformLocationARB( p, "eye" ), eye[0], eye[1], eye[2] );
++	pglUniform4fARB( pglGetUniformLocationARB( p, "pg" ), lux.org[0], lux.org[1], lux.org[2], lux.org[3] );
++	pglUniform4fARB( pglGetUniformLocationARB( p, "pd" ), lux.dim[0], lux.dim[1], lux.dim[2], lux.cols );
++	pglUniform4fARB( pglGetUniformLocationARB( p, "pa" ), 78, lux.softy, lux.atlash, lux.gridh );
++	pglUniform1iARB( pglGetUniformLocationARB( p, "ti" ), 6 );
++	pglUniform1iARB( pglGetUniformLocationARB( p, "tp" ), 7 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + 6 ); pglBindTexture( GL_TEXTURE_2D, lux.grid );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + 7 ); pglBindTexture( GL_TEXTURE_2D, lux.probes );
++	pglActiveTextureARB( GL_TEXTURE0_ARB );
++}
++
++static void LoadLux( void )
++{
++	char name[64], path[MAX_VA_STRING];
++	fs_offset_t len = 0;
++	int32_t h[6];
++	uint32_t ck = 2166136261u;
++
++	if( lux.pages ) pglDeleteTextures( lux.pages, lux.tex );
++	if( lux.probes ) { pglDeleteTextures( 1, &lux.probes ); pglDeleteTextures( 1, &lux.grid ); }
++	Libere( lux.rec ); memset( &lux, 0, sizeof( lux ));
++	COM_FileBase( WORLDMODEL->name, name, sizeof( name ));
++	Q_snprintf( path, sizeof( path ), "materials/lumiere/%s.lux", name );
++	byte *b = gEngfuncs.fsapi->LoadFile( path, &len, false );
++	if( !b ) return;
++	memcpy( h, b, Q_min( len, (fs_offset_t)sizeof( h )));
++	// le fichier doit venir exactement de cette carte
++	fs_offset_t want = 24;
++	if( len >= 24 && h[0] == 0x3252534e && h[2] >= WORLDMODEL->numsurfaces && h[2] < 1 << 20 && h[3] > 0 && h[3] <= LUX_PAGES && h[4] == 2048 && h[5] > 0 && h[5] <= 2048 )
++		want += (fs_offset_t)h[2] * 8 + (fs_offset_t)h[4] * 4 * ( h[4] * ( h[3] - 1 ) + h[5] );
++	else want = len + 1;
++	fs_offset_t base = want;
++	byte *bsp = want <= len ? gEngfuncs.fsapi->LoadFile( WORLDMODEL->name, &want, false ) : NULL;
++	if( bsp && want > 124 )
++	{
++		int o = ((int *)bsp)[17], n = ((int *)bsp)[18];
++		if( o >= 0 && n >= 0 && (fs_offset_t)o + n <= want ) for( int i = o; i < o + n; i++ ) ck = ( ck ^ bsp[i] ) * 16777619u;
++	}
++	if( bsp ) Mem_Free( bsp );
++	if( !bsp || ck != (uint32_t)h[1] )
++	{
++		gEngfuncs.Con_Printf( S_WARN "ref_nsr: %s ne correspond pas a cette carte\n", path );
++		Mem_Free( b );
++		return;
++	}
++	lux.faces = h[2]; lux.pages = h[3]; lux.size = h[4]; lux.rows = h[5];
++	lux.rec = malloc( lux.faces * sizeof( luxrec_t )); memcpy( lux.rec, b + 24, lux.faces * sizeof( luxrec_t ));
++	const byte *px = b + 24 + lux.faces * 8;
++	GLint old;
++	pglGetIntegerv( GL_TEXTURE_BINDING_2D, &old );
++	pglGenTextures( lux.pages, lux.tex );
++	for( int i = 0; i < lux.pages; i++ )
++	{
++		int rows = i == lux.pages - 1 ? lux.rows : lux.size;
++		pglBindTexture( GL_TEXTURE_2D, lux.tex[i] );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR );
++		pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
++		pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, lux.size, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE, px );
++		px += (size_t)lux.size * 4 * rows;
++	}
++	LoadProbes( b + base, len - base );
++	pglBindTexture( GL_TEXTURE_2D, old );
++	Mem_Free( b );
++	gEngfuncs.Con_Reportf( "ref_nsr: lumiere HD, %d pages\n", lux.pages );
++}
++
++// passe des coordonnées de la texture à celles de la lumière : même axe, autre échelle
++static void BindLux( const msurface_t *s )
++{
++	const luxrec_t *r;
++	int i = s - WORLDMODEL->surfaces;
++	if( !lux.pages || !r_nsr_lightmap.value || i < 0 || i >= lux.faces || i >= WORLDMODEL->numsurfaces || ( r = &lux.rec[i] )->page < 0 || r->page >= lux.pages || r_fullbright->value )
++	{
++		pglUniform2fARB( nsr.wall_luxs, 0, 1 );
++		return;
++	}
++	float k = r->f / 16.0f, W = lux.size, H = r->page == lux.pages - 1 ? lux.rows : lux.size;
++	const mtexinfo_t *t = s->texinfo;
++	pglUniform4fARB( nsr.wall_lux, t->texture->width * k / W, t->texture->height * k / H, ( r->x + 0.5f - s->info->lightmapmins[0] * k ) / W, ( r->y + 0.5f - s->info->lightmapmins[1] * k ) / H );
++	pglUniform2fARB( nsr.wall_luxs, 1, 1 );
++	if( lux.bound != r->page + 1 )
++	{
++		pglActiveTextureARB( GL_TEXTURE0_ARB + 5 );
++		pglBindTexture( GL_TEXTURE_2D, lux.tex[r->page] );
++		pglActiveTextureARB( GL_TEXTURE0_ARB );
++		lux.bound = r->page + 1;
++	}
++}
 +
 +static GLhandleARB Compile( GLenum type, const char *src )
 +{
@@ -475,7 +671,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +
 +void NSR_Register( void )
 +{
-+	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_compress, &r_nsr_depth };
++	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_compress, &r_nsr_depth, &r_nsr_lightmap, &r_nsr_reflect, &r_nsr_clean, &r_nsr_anim, &r_nsr_sway };
 +	for( int i = 0; i < ARRAYSIZE( v ); i++ )
 +		gEngfuncs.Cvar_RegisterVariable( v[i] );
 +}
@@ -491,6 +687,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +{
 +	// le contexte OpenGL disparaît avec tous ses objets
 +	memset( &nsr, 0, sizeof( nsr ));
++	Libere( lux.rec ); memset( &lux, 0, sizeof( lux ));
 +	ForgetSheets();
 +}
 +
@@ -934,7 +1131,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglPushAttrib( GL_ALL_ATTRIB_BITS );
 +	if( !nsr.ready )
 +	{
-+		nsr.wall = ProgramVs( vs_wall, fs_wall ); nsr.wall_texel = pglGetUniformLocationARB( nsr.wall, "texel" ); nsr.wall_rel = pglGetUniformLocationARB( nsr.wall, "rel" ); nsr.skin = ProgramVs( vs_skin, fs_skin ); nsr.skin_texel = pglGetUniformLocationARB( nsr.skin, "texel" ); nsr.skin_rel = pglGetUniformLocationARB( nsr.skin, "rel" ); nsr.ao = Program( fs_ao ); nsr.light = Program( fs_light );
++		nsr.wall = ProgramVs( vs_wall, fs_wall ); nsr.wall_texel = pglGetUniformLocationARB( nsr.wall, "texel" ); nsr.wall_rel = pglGetUniformLocationARB( nsr.wall, "rel" ); nsr.wall_lux = pglGetUniformLocationARB( nsr.wall, "lux" ); nsr.wall_luxs = pglGetUniformLocationARB( nsr.wall, "luxs" ); nsr.wall_clean = pglGetUniformLocationARB( nsr.wall, "clean" );
++		pglUseProgramObjectARB( nsr.wall ); pglUniform1iARB( pglGetUniformLocationARB( nsr.wall, "t5" ), 5 ); pglUseProgramObjectARB( 0 ); nsr.skin = ProgramVs( vs_skin, fs_skin ); nsr.skin_texel = pglGetUniformLocationARB( nsr.skin, "texel" ); nsr.skin_rel = pglGetUniformLocationARB( nsr.skin, "rel" ); nsr.ao = Program( fs_ao ); nsr.light = Program( fs_light );
 +		nsr.down = Program( fs_down ); nsr.up = Program( fs_up ); nsr.final = Program( fs_final );
 +		nsr.ready = true;
 +	}
@@ -953,7 +1151,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		gEngfuncs.Con_Printf( S_ERROR "ref_nsr: rendu classique conserve\n" );
 +		return false;
 +	}
-+	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); }
++	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); LoadLux(); }
 +
 +	pglDisable( GL_DEPTH_TEST ); pglDepthMask( GL_FALSE ); pglDisable( GL_BLEND ); pglDisable( GL_ALPHA_TEST );
 +	pglDisable( GL_CULL_FACE ); pglDisable( GL_FOG ); pglDisable( GL_SCISSOR_TEST ); pglDisable( GL_STENCIL_TEST );
@@ -977,6 +1175,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglUniform4fvARB( pglGetUniformLocationARB( p, "sm" ), NSR_MAPS * 4, nsr.smat[0][0] );
 +	pglUniform1fvARB( pglGetUniformLocationARB( p, "si" ), NSR_LIGHTS, nsr.sidx );
 +	pglUniform1fvARB( pglGetUniformLocationARB( p, "sf" ), NSR_MAPS, nsr.sforce );
++	SetProbes( p );
++	pglUniform1fARB( pglGetUniformLocationARB( p, "hd" ), lux.pages && r_nsr_lightmap.value ? 1.0f : 0.0f );
 +	pglUniform1fARB( pglGetUniformLocationARB( p, "k2" ), bound( 0, r_nsr_shadows.value, 1 ));
 +	pglUniform3fARB( pglGetUniformLocationARB( p, "up" ), RI.worldviewMatrix[0][2], RI.worldviewMatrix[1][2], RI.worldviewMatrix[2][2] );
 +	pglUniform1iARB( pglGetUniformLocationARB( p, "dbg" ), (int)r_nsr_debug.value );
@@ -1050,6 +1250,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +void NSR_BeginScene( void )
 +{
 +	if( !SetDrawBuffers ) SetDrawBuffers = gEngfuncs.GL_GetProcAddress( "glDrawBuffers" );
++	lux.bound = 0;
 +	nsr.castverts = nsr.casters = nsr.hidden = 0; nsr.lastcaster = NULL;
 +	nsr.wallon = SetDrawBuffers && WallReady() && !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP );
 +	if( !nsr.wallon ) return;
@@ -1088,7 +1289,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	gEngfuncs.Con_Reportf( "ref_nsr: relief de %d textures de la carte\n", found );
 +}
 +
-+qboolean NSR_BeginWall( void )
++qboolean NSR_BeginWall( const msurface_t *surf )
 +{
 +	int mode = RI.currententity ? RI.currententity->curstate.rendermode : kRenderNormal;
 +
@@ -1102,6 +1303,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	wallbound = r_nsr_depth.value < 0.0f ? 0 : wallrelief[t - R_GetTexture( 0 )]; // -1 : relief déduit, pour comparer
 +	pglUniform4fARB( nsr.wall_rel, wallbound ? 1.0f : 0.0f, 2.2f * r_nsr_depth.value, 1.9f, 0 );
 +	if( wallbound ) BindRelief( wallbound );
++	pglUniform1fARB( nsr.wall_clean, bound( 0, r_nsr_clean.value, 1 ));
++	BindLux( surf );
 +	DrawTo( true );
 +	return true;
 +}
@@ -1558,8 +1761,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	nsr.caster[c].radius = VectorDistance( nsr.caster[c].mins, nsr.caster[c].maxs ) * 0.5f;
 +}
 diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
---- a/ref/gl/gl_opengl.c	2026-12-26 17:02:44.386990082 +0000
-+++ b/ref/gl/gl_opengl.c	2026-12-27 00:16:57.273192902 +0000
+--- a/ref/gl/gl_opengl.c	2026-12-28 18:19:30.006118118 +0000
++++ b/ref/gl/gl_opengl.c	2026-12-28 18:44:30.386742371 +0000
 @@ -1252,6 +1252,7 @@
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
@@ -1569,8 +1772,8 @@ diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
  	gEngfuncs.Cvar_RegisterVariable( &gl_extensions );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_nearest );
 diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
---- a/ref/gl/gl_rmain.c	2026-12-26 17:02:44.387019877 +0000
-+++ b/ref/gl/gl_rmain.c	2026-12-27 00:16:57.280641694 +0000
+--- a/ref/gl/gl_rmain.c	2026-12-28 18:19:30.006252820 +0000
++++ b/ref/gl/gl_rmain.c	2026-12-28 18:44:30.386807423 +0000
 @@ -913,10 +913,21 @@
  			R_DrawAliasModel( RI.currententity );
  			break;
@@ -1622,15 +1825,15 @@ diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
  	R_MarkLeaves();
  	R_DrawFog ();
 diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
---- a/ref/gl/gl_rsurf.c	2026-12-26 17:02:44.387055195 +0000
-+++ b/ref/gl/gl_rsurf.c	2026-12-27 00:16:57.282466697 +0000
+--- a/ref/gl/gl_rsurf.c	2026-12-28 18:19:30.006717463 +0000
++++ b/ref/gl/gl_rsurf.c	2026-12-28 18:44:30.386901116 +0000
 @@ -1550,7 +1550,11 @@
  
  	R_RenderFullbrightForSurface( fa, t );
  	R_RenderDetailsForSurface( fa, t );
 -	DrawGLPoly( fa->polys, 0.0f, 0.0f );
 +	{
-+		qboolean nsr = NSR_BeginWall();
++		qboolean nsr = NSR_BeginWall( fa );
 +		DrawGLPoly( fa->polys, 0.0f, 0.0f );
 +		if( nsr ) NSR_EndWall();
 +	}
@@ -1638,8 +1841,8 @@ diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
  	R_RenderLightmapForSurface( fa );
  }
 diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
---- a/ref/gl/gl_sprite.c	2026-12-26 17:02:44.387098243 +0000
-+++ b/ref/gl/gl_sprite.c	2026-12-27 10:51:30.686391637 +0000
+--- a/ref/gl/gl_sprite.c	2026-12-28 18:19:30.006846625 +0000
++++ b/ref/gl/gl_sprite.c	2026-12-28 18:44:30.386972170 +0000
 @@ -443,6 +443,20 @@
  		color[2] = 1.0f;
  	}
@@ -1662,8 +1865,8 @@ diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
  	{
  		colorVec lightColor = R_LightPoint( origin );
 diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
---- a/ref/gl/gl_studio.c	2026-12-26 17:02:44.387113867 +0000
-+++ b/ref/gl/gl_studio.c	2026-12-27 10:50:18.782557740 +0000
+--- a/ref/gl/gl_studio.c	2026-12-28 18:19:30.007046343 +0000
++++ b/ref/gl/gl_studio.c	2026-12-28 18:44:30.387001640 +0000
 @@ -113,6 +113,8 @@
  	// drawelements renderer
  	vec3_t			arrayverts[MAXSTUDIOVERTS];
@@ -1736,9 +1939,224 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	}
  
  	// generate shared normals for properly scaling glowing shell
+@@ -2554,6 +2572,206 @@
+ }
+ 
+ /*
++===============================================================================
++ref_nsr : gestes sans à-coups
++
++Les os arrivent tout calculés par le jeu. Quand la pose saute d'une image à l'autre (changement de foulée, geste
++interrompu), on garde l'écart avec la dernière pose montrée et on le résorbe en douceur. Les animations d'origine,
++leur durée et les zones de tir (calculées par le serveur) ne changent pas.
++===============================================================================
++*/
++#define NSR_POSES 128
++
++typedef struct
++{
++	const void *ent, *mod;
++	double     time, start;
++	float      dur;
++	int        num, scene;
++	vec4_t     q[MAXSTUDIOBONES], oq[MAXSTUDIOBONES], tq[MAXSTUDIOBONES]; // montrée, écart, voulue
++	vec3_t     p[MAXSTUDIOBONES], op[MAXSTUDIOBONES], tp[MAXSTUDIOBONES];
++	matrix3x4  out;
++} nsr_pose_t;
++
++static nsr_pose_t *nsr_poses[NSR_POSES];
++static struct { const void *ent; matrix3x4 bones[MAXSTUDIOBONES]; char names[MAXSTUDIOBONES][32]; int num; } nsr_holder;
++
++static float NSR_Inverse( const matrix3x4 m, matrix3x4 o )
++{
++	float s = m[0][0] * m[0][0] + m[1][0] * m[1][0] + m[2][0] * m[2][0];
++	if( s < 1e-8f ) return 0;
++	for( int i = 0; i < 3; i++ )
++	{
++		for( int j = 0; j < 3; j++ ) o[i][j] = m[j][i] / s;
++		o[i][3] = -( m[0][i] * m[0][3] + m[1][i] * m[1][3] + m[2][i] * m[2][3] ) / s;
++	}
++	return s;
++}
++
++static void NSR_QuatOf( const matrix3x4 m, vec4_t q )
++{
++	float k = 1.0f / sqrt( Q_max( 1e-8f, m[0][0] * m[0][0] + m[1][0] * m[1][0] + m[2][0] * m[2][0] ));
++	float a = m[0][0] * k, b = m[1][1] * k, c = m[2][2] * k, t = a + b + c, s;
++	if( t > 0 ) { s = sqrt( t + 1 ) * 2; Vector4Set( q, ( m[2][1] - m[1][2] ) * k / s, ( m[0][2] - m[2][0] ) * k / s, ( m[1][0] - m[0][1] ) * k / s, s / 4 ); }
++	else if( a > b && a > c ) { s = sqrt( Q_max( 1e-8f, 1 + a - b - c )) * 2; Vector4Set( q, s / 4, ( m[0][1] + m[1][0] ) * k / s, ( m[0][2] + m[2][0] ) * k / s, ( m[2][1] - m[1][2] ) * k / s ); }
++	else if( b > c ) { s = sqrt( Q_max( 1e-8f, 1 + b - a - c )) * 2; Vector4Set( q, ( m[0][1] + m[1][0] ) * k / s, s / 4, ( m[1][2] + m[2][1] ) * k / s, ( m[0][2] - m[2][0] ) * k / s ); }
++	else { s = sqrt( Q_max( 1e-8f, 1 + c - a - b )) * 2; Vector4Set( q, ( m[0][2] + m[2][0] ) * k / s, ( m[1][2] + m[2][1] ) * k / s, s / 4, ( m[1][0] - m[0][1] ) * k / s ); }
++	s = 1.0f / sqrt( Q_max( 1e-8f, q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3] ));
++	Vector4Set( q, q[0] * s, q[1] * s, q[2] * s, q[3] * s );
++}
++
++static void NSR_QuatMul( const vec4_t a, const vec4_t b, vec4_t o )
++{
++	Vector4Set( o, a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
++		a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2] );
++}
++
++static float NSR_Angle( const vec4_t a, const vec4_t b )
++{
++	float d = fabs( a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] );
++	return 2 * acos( Q_min( d, 1.0f ));
++}
++
++static nsr_pose_t *NSR_PoseOf( const void *ent )
++{
++	int old = 0;
++	for( int i = 0; i < NSR_POSES; i++ )
++	{
++		if( !nsr_poses[i] ) { nsr_poses[i] = calloc( 1, sizeof( nsr_pose_t )); if( nsr_poses[i] ) nsr_poses[i]->ent = ent; return nsr_poses[i]; }
++		if( nsr_poses[i]->ent == ent ) return nsr_poses[i];
++		if( nsr_poses[i]->scene < nsr_poses[old]->scene ) old = i;
++	}
++	memset( nsr_poses[old], 0, sizeof( nsr_pose_t ));
++	nsr_poses[old]->ent = ent;
++	return nsr_poses[old];
++}
++
++// l'arme en main suit le regard avec un léger retard ; le viseur ne bouge pas
++static void NSR_Sway( matrix3x4 turn )
++{
++	static vec3_t slow; static double last;
++	vec3_t lag;
++	double dt = g_studio.time - last;
++	float k = dt <= 0 ? 0 : 1 - exp( -Q_min( dt, 1.0 ) * 11 );
++	if( dt < 0 || dt > 0.3 ) k = 1;
++	last = g_studio.time;
++	for( int i = 0; i < 3; i++ )
++	{
++		float d = RI.rvp.viewangles[i] - slow[i];
++		d -= 360 * floor( d / 360 + 0.5f );
++		d = bound( -7.0f, d * ( 1 - k ), 7.0f );
++		slow[i] = RI.rvp.viewangles[i] - d;
++		lag[i] = i == 2 ? 0 : -d * 0.24f * bound( 0.0f, r_nsr_sway.value, 2.0f );
++	}
++	// rotation autour de l'œil, dans le repère de la vue
++	vec3_t a = { RI.rvp.viewangles[0], RI.rvp.viewangles[1], RI.rvp.viewangles[2] }, b;
++	matrix3x4 v, w, inv;
++	VectorAdd( a, lag, b );
++	Matrix3x4_CreateFromEntity( v, a, RI.rvp.vieworigin, 1.0f );
++	Matrix3x4_CreateFromEntity( w, b, RI.rvp.vieworigin, 1.0f );
++	NSR_Inverse( v, inv );
++	Matrix3x4_ConcatTransforms( turn, w, inv );
++}
++
++static void NSR_SmoothPose( void )
++{
++	cl_entity_t *e = RI.currententity;
++	studiohdr_t *h = m_pStudioHeader;
++	static matrix3x4 raw[MAXSTUDIOBONES], light[MAXSTUDIOBONES];
++
++	if( !e || !h || !r_nsr_anim.value || h->numbones < 1 || h->numbones > MAXSTUDIOBONES || !NSR_Wanted( )) return;
++	mstudiobone_t *bones = (mstudiobone_t *)((byte *)h + h->boneindex);
++	qboolean mine = e == tr.viewent, held = !mine && e->model && e->model != RI.currentmodel && nsr_holder.ent == e;
++	nsr_pose_t *s = held ? NULL : NSR_PoseOf( e );
++	if( !held && ( !s || ( s->mod == h && !memcmp( s->out, g_studio.bonestransform[0], sizeof( s->out ))))) return; // déjà fait (halo, second passage)
++
++	int num = h->numbones;
++	float left = 0;
++	memcpy( raw, g_studio.bonestransform, num * sizeof( matrix3x4 ));
++	memcpy( light, g_studio.lighttransform, num * sizeof( matrix3x4 ));
++
++	if( !held )
++	{
++		double dt = g_studio.time - s->time;
++		qboolean fresh = s->mod != h || s->num != num || dt < 0 || dt > 0.25, jump = false;
++		for( int i = 0; i < num; i++ )
++		{
++			matrix3x4 inv, loc;
++			vec4_t q;
++			if( !NSR_Inverse( bones[i].parent < 0 ? g_studio.rotationmatrix : raw[bones[i].parent], inv )) return;
++			Matrix3x4_ConcatTransforms( loc, inv, raw[i] );
++			NSR_QuatOf( loc, q );
++			if( !fresh && NSR_Angle( q, s->tq[i] ) > 0.14f + 16.0f * dt ) jump = true;
++			Vector4Copy( q, s->tq[i] );
++			Matrix3x4_OriginFromMatrix( loc, s->tp[i] );
++		}
++		if( fresh ) s->dur = 0;
++		else if( jump )
++		{
++			for( int i = 0; i < num; i++ )
++			{
++				vec4_t c = { -s->tq[i][0], -s->tq[i][1], -s->tq[i][2], s->tq[i][3] };
++				NSR_QuatMul( s->q[i], c, s->oq[i] );
++				if( s->oq[i][3] < 0 ) Vector4Set( s->oq[i], -s->oq[i][0], -s->oq[i][1], -s->oq[i][2], -s->oq[i][3] );
++				VectorSubtract( s->p[i], s->tp[i], s->op[i] );
++			}
++			s->start = g_studio.time - Q_min( dt, 0.016 );
++			s->dur = mine ? 0.07f : 0.18f;
++		}
++		s->mod = h; s->num = num; s->time = g_studio.time; s->scene = tr.framecount;
++		if( s->dur > 0 )
++		{
++			float x = bound( 0.0f, ( g_studio.time - s->start ) / s->dur, 1.0f );
++			left = 1 - x * x * x * ( x * ( x * 6 - 15 ) + 10 );
++			if( x >= 1 ) s->dur = 0;
++		}
++	}
++
++	matrix3x4 turn;
++	qboolean sway = mine && r_nsr_sway.value > 0;
++	if( sway ) NSR_Sway( turn );
++	for( int i = 0; i < num; i++ )
++	{
++		int par = bones[i].parent, k = -1;
++		matrix3x4 inv, loc, world, fix;
++		if( held )
++		{
++			// arme tenue par un personnage : elle suit la main corrigée
++			for( int j = 0; j < nsr_holder.num && k < 0; j++ ) if( !Q_stricmp( bones[i].name, nsr_holder.names[j] )) k = j;
++			if( k >= 0 ) { Matrix3x4_Copy( g_studio.bonestransform[i], nsr_holder.bones[k] ); Matrix3x4_Copy( g_studio.lighttransform[i], nsr_holder.bones[k] ); continue; }
++			if( par < 0 ) continue;
++			if( !NSR_Inverse( raw[par], inv )) continue;
++			Matrix3x4_ConcatTransforms( loc, inv, raw[i] );
++			Matrix3x4_ConcatTransforms( g_studio.bonestransform[i], g_studio.bonestransform[par], loc );
++			Matrix3x4_Copy( g_studio.lighttransform[i], g_studio.bonestransform[i] );
++			continue;
++		}
++		if( left <= 0 ) { Vector4Copy( s->tq[i], s->q[i] ); VectorCopy( s->tp[i], s->p[i] ); if( !sway ) continue; }
++		else
++		{
++			vec4_t none = { 0, 0, 0, 1 }, d;
++			QuaternionSlerp( none, s->oq[i], left, d );
++			NSR_QuatMul( d, s->tq[i], s->q[i] );
++			VectorMA( s->tp[i], left, s->op[i], s->p[i] );
++		}
++		if( left > 0 )
++		{
++			Matrix3x4_FromOriginQuat( loc, s->q[i], s->p[i] );
++			Matrix3x4_ConcatTransforms( world, par < 0 ? g_studio.rotationmatrix : raw[par], loc ); // raw devient la pose corrigée, parent avant enfant
++			Matrix3x4_Copy( raw[i], world );
++		}
++		if( sway ) Matrix3x4_ConcatTransforms( fix, turn, raw[i] ); else Matrix3x4_Copy( fix, raw[i] );
++		Matrix3x4_Copy( g_studio.bonestransform[i], fix );
++		Matrix3x4_Copy( g_studio.lighttransform[i], fix );
++	}
++	if( held ) return;
++	Matrix3x4_Copy( s->out, g_studio.bonestransform[0] );
++	if( mine ) { R_StudioCalcAttachments( ); return; }
++	nsr_holder.ent = e; nsr_holder.num = num;
++	for( int i = 0; i < num; i++ ) { Matrix3x4_Copy( nsr_holder.bones[i], g_studio.bonestransform[i] ); Q_strncpy( nsr_holder.names[i], bones[i].name, 32 ); }
++}
++
++/*
+ ===============
+ R_StudioSetupRenderer
+ 
+@@ -2563,6 +2781,7 @@
+ {
+ 	studiohdr_t	*phdr = m_pStudioHeader;
+ 
++	NSR_SmoothPose( );
+ 	if( rendermode > kRenderTransAdd ) rendermode = 0;
+ 	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
+ 
 diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
---- a/ref/gl/gl_warp.c	2026-12-26 17:02:44.387172393 +0000
-+++ b/ref/gl/gl_warp.c	2026-12-27 00:16:57.297207348 +0000
+--- a/ref/gl/gl_warp.c	2026-12-28 18:19:30.007402988 +0000
++++ b/ref/gl/gl_warp.c	2026-12-28 18:44:30.387065483 +0000
 @@ -318,6 +318,9 @@
  	pglDisable( GL_ALPHA_TEST );
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );

@@ -109,6 +109,13 @@ Describe 'Install-NSR' {
         [IO.File]::ReadAllText((Join-Path $W.Dest 'ns_addon/sprites/mainhud.spr')) | Should -Be 'interface fine'
         Join-Path $W.Dest 'Lancer-NSR-remaster.cmd' | Should -Exist
     }
+    It 'installe la lumière calculée des cartes' {
+        $pack = Join-Path $Root 'textures'
+        New-File (Join-Path "$pack-lumiere" 'liste.txt') ''
+        New-File (Join-Path "$pack-lumiere" 'fichiers/ns/materials/lumiere/ns_eclipse.lux') 'lumiere'
+        Install $W @{ TexturesPath = $pack } 3>$null
+        [IO.File]::ReadAllText((Join-Path $W.Dest 'ns/materials/lumiere/ns_eclipse.lux')) | Should -Be 'lumiere'
+    }
     It 'ajoute un lanceur et la touche F9 quand le kit contient le nouveau rendu' {
         New-File (Join-Path $W.Xash 'ref_nsr.dll') 'rendu'
         Install $W
