@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <array>
 #include <map>
 #include <string>
 #include <thread>
@@ -319,6 +320,23 @@ int main(int argc, char **argv)
 		}
 		texels += w * h; if (++done % 4000 == 0) fprintf(stderr, " %d/%zu faces\n", done.load(), order.size());
 	});
+	// 3b) raccord : un mur découpé en plusieurs faces ne doit pas montrer ses coutures. Près d'un bord commun, on mélange
+	// la lumière (pas le rapport : la lumière d'origine peut sauter d'une face à l'autre) et sa direction ; à parts égales sur le bord.
+	{
+		const float R = 44; auto pdist = [](const Face &f, V p) { bool in = true; float best = 1e9f, side = 0; size_t n = f.poly.size(); for (size_t i = 0; i < n; i++) { V a = f.poly[i], e = f.poly[(i + 1) % n] - a; float l2 = dot(e, e); if (l2 < 1e-4f) continue; float c = dot(cross(e, p - a), f.n) / sqrtf(l2); if (fabsf(c) > .01f) { if (side == 0) side = c; else if (side * c < 0) in = false; } float t = min(max(dot(p - a, e) / l2, 0.f), 1.f); best = min(best, len(p - a - e * t)); } return in ? fabsf(dot(p - f.poly[0], f.n)) : best; };
+		// voisines : elles se touchent, et sont dans le même plan ou légèrement pliées (moins de 50 degrés)
+		vector<vector<int>> near_(nf); vector<pair<V, V>> bb(nf); map<array<int, 3>, vector<int>> grid; const float C = 128; auto cell = [&](float z) { return (int)floorf(z / C); };
+		for (int fi : order) { V a{1e9f, 1e9f, 1e9f}, b{-1e9f, -1e9f, -1e9f}; for (V q : faces[fi].poly) { a = {min(a.x, q.x), min(a.y, q.y), min(a.z, q.z)}; b = {max(b.x, q.x), max(b.y, q.y), max(b.z, q.z)}; } bb[fi] = {a, b}; for (int x = cell(a.x - 1); x <= cell(b.x + 1); x++) for (int y = cell(a.y - 1); y <= cell(b.y + 1); y++) for (int z = cell(a.z - 1); z <= cell(b.z + 1); z++) grid[{x, y, z}].push_back(fi); }
+		par(order.size(), [&](int oi) { int fi = order[oi]; const Face &f = faces[fi]; vector<int> v; V lo_ = bb[fi].first, hi_ = bb[fi].second; for (int x = cell(lo_.x); x <= cell(hi_.x); x++) for (int y = cell(lo_.y); y <= cell(hi_.y); y++) for (int z = cell(lo_.z); z <= cell(hi_.z); z++) { auto it = grid.find({x, y, z}); if (it != grid.end()) v.insert(v.end(), it->second.begin(), it->second.end()); } sort(v.begin(), v.end()); v.erase(unique(v.begin(), v.end()), v.end());
+			for (int gi : v) { const Face &h = faces[gi]; if (gi == fi || h.model != f.model || dot(h.n, f.n) < .64f) continue; V a = lo_ - bb[gi].second, b = bb[gi].first - hi_; if (max(max(a.x, a.y), max(a.z, max(b.x, max(b.y, b.z)))) > 1) continue; int touch = 0; auto test = [&](const Face &m, const Face &n) { size_t c = m.poly.size(); for (size_t i = 0; i < c; i++) for (int k = 0; k < 4; k++) if (pdist(n, m.poly[i] + (m.poly[(i + 1) % c] - m.poly[i]) * (k * .25f)) < 1) touch++; }; test(f, h); test(h, f); if (touch > 2) near_[fi].push_back(gi); } });
+		struct Val { float e; V d; }; auto val = [&](int fi, int x, int y) { const Face &f = faces[fi]; const Out &o = out[fi]; const uint8_t *q = &o.px[(y * o.w + x) * 4]; float st = 16.f / o.f, r = q[0] / 255.f; r = r * r * 3; auto dec = [](uint8_t z) { return (z - 127.5f) / 127.5f; }; return Val{r * r * (lum(orig(f, f.smin + x * st, f.tmin + y * st)) + .0012f), norm(f.ds) * dec(q[1]) + norm(f.dt) * dec(q[2]) + f.n * dec(q[3])}; };
+		vector<vector<uint8_t>> neuf(nf); par(order.size(), [&](int oi) { int fi = order[oi]; if (near_[fi].empty()) return; const Face &f = faces[fi]; const Out &o = out[fi]; auto &z = neuf[fi]; z = o.px; float st = 16.f / o.f; V sx = norm(f.ds), tx = norm(f.dt); Rng g{hash32(fi * 17 + 3)};
+			for (int y = 0; y < o.h; y++) for (int x = 0; x < o.w; x++) { V p = at(f, f.smin + x * st, f.tmin + y * st, 0); float ws = 0, e = 0; V d{0, 0, 0}; bool any = false;
+				for (int gi : near_[fi]) { const Face &h = faces[gi]; float dg = pdist(h, p); if (dg >= R) continue; float w = 1 - dg / R; w *= w; const Out &q = out[gi]; float u = (dot(p - h.org, h.S) + h.so - h.smin) * q.f / 16, v = (dot(p - h.org, h.T) + h.to - h.tmin) * q.f / 16; u = min(max(u, 0.f), q.w - 1.f); v = min(max(v, 0.f), q.h - 1.f); int X = (int)u, Y = (int)v; float a0 = u - X, b0 = v - Y; for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) { float m = (k ? a0 : 1 - a0) * (j ? b0 : 1 - b0) * w; if (m <= 0) continue; Val c = val(gi, min(X + k, q.w - 1), min(Y + j, q.h - 1)); e += c.e * m; d = d + c.d * m; ws += m; } any = true; }
+				if (!any) continue; float w = max(1 - pdist(f, p) / R, 0.f); w = w * w + 1e-4f; Val c = val(fi, x, y); e = (e + c.e * w) / (ws + w); d = (d + c.d * w) * (1 / (ws + w)); float r = sqrtf(e / (lum(orig(f, f.smin + x * st, f.tmin + y * st)) + .0012f)); r = min(max(r, .1f), 2.9f);
+				uint8_t *q = &z[(y * o.w + x) * 4]; auto enc = [](float z) { return (uint8_t)min(max(z * 127.5f + 127.5f, 0.f), 255.f); }; q[0] = (uint8_t)min(sqrtf(r / 3) * 255 + g.f(), 255.f); q[1] = enc(dot(d, sx)); q[2] = enc(dot(d, tx)); q[3] = enc(dot(d, f.n)); } });
+		long n = 0; for (int fi : order) if (!neuf[fi].empty()) { out[fi].px.swap(neuf[fi]); n++; } fprintf(stderr, "%ld morceaux raccordes\n", n);
+	}
 	// 4) rangement dans des pages de 2048, marge de 2 points
 	const int P = 2048, G = 2; struct Rec { int16_t page, x, y, f; }; vector<Rec> rec(nf, Rec{-1, 0, 0, 0}); sort(order.begin(), order.end(), [&](int x, int y) { return out[x].h != out[y].h ? out[x].h > out[y].h : x < y; });
 	vector<vector<uint8_t>> pages; int cx = P, cy = P, row = 0;
