@@ -139,3 +139,5 @@ def lourd(f):
     s.trait(-.24,[(1085,1130),(1210,1155),(1290,1155),(1398,1135)],8); s.plaque(.25,[(1210,1150),(1262,1150),(1262,1205),(1240,1215),(1210,1205)],4); s.trait(-.2,[(1125,1290),(1135,1240),(1180,1225),(1260,1225),(1280,1300),(1140,1300)],7); s.trait(-.2,[(1110,1370),(1120,1325),(1150,1318),(1390,1310)],7); s.trait(-.22,[(1035,1370),(1398,1370)],7)
     return s
 QUI={'hands':hands,'hands_arm':hands_arm,'hands_heavy1':hands_heavy1,'hands_heavy2':hands_heavy2,'marine_final':marine,'equip_jetpack':reacteur,'marine_hvarmor':lourd}
+import aliens; QUI.update({'alien_level%d'%n:(lambda f,g=g:g(Peau,f)) for n,g in((2,aliens.gorge),(3,aliens.lerk),(4,aliens.fade),(5,aliens.onos))})
+QUI.update({n:(lambda f:aliens.vue(Peau,f)) for n in aliens.VUES})

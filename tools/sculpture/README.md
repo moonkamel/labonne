@@ -50,3 +50,14 @@ arme. `ecrire_souple.py` écrit les `.nsm` à quatre os par point, avec trois ni
 
 Mesuré (`silhouette.py`, surface visible, 12 directions, pose de repos, moyenne) : mains de -0,3 à +1,3 % ; marine -0,8 % ; armure lourde -0,1 %.
 Le niveau lointain du marine descend à -1,5 %. Coût en images par seconde non mesuré sur une vraie carte graphique, rien d'essayé sous Windows.
+
+## Le gorge, le lerk, le fade, l'onos et les vues à la première personne
+
+`aliens.py` pose sur chaque peinture les tuyaux annelés, les os, les veines, les yeux, les dents et la mousse ; `corps.py` fait le reste. `MINCE` donne une
+épaisseur minimale aux membranes : sans elle, les deux faces de l'aile du lerk se croisent et l'aile paraît trouée. `TAILLE` ramène un modèle à une taille
+connue (les vues à la première personne sont dessinées à toutes les échelles).
+
+    NSR_JEU=<dossier ns installé> ./aliens.sh <dossier>
+
+Mesuré (surface visible, 12 directions, pose de repos, moyenne) : gorge -0,2 %, lerk -0,9 %, fade -1,0 %, onos -0,5 % ; vues à la première personne de -1,4 à +1,1 %.
+Écart le plus fort dans une direction : -3,8 % (fade). Au niveau le plus lointain, le lerk descend à -2,8 %.

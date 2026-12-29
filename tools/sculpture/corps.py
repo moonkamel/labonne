@@ -2,7 +2,7 @@
 import sys,os,numpy as np,time; sys.path.insert(0,'.')
 from outils import *; from lire import lire; from peaux import QUI; from scipy.spatial import cKDTree
 import bpy
-J=os.environ['NSR_JEU']; SOUPLE=int(os.environ.get('SOUPLE','0')); RETRAIT=float(os.environ.get('RETRAIT','.25')); BOMBE=float(os.environ.get('BOMBE','.5')); RENTRE=float(os.environ.get('RENTRE','.75'))
+J=os.environ['NSR_JEU']; SOUPLE=int(os.environ.get('SOUPLE','0')); RETRAIT=float(os.environ.get('RETRAIT','.25')); BOMBE=float(os.environ.get('BOMBE','.5')); MINCE=float(os.environ.get('MINCE','0')); RENTRE=float(os.environ.get('RENTRE','.75'))
 def aretes_(F):
     e=np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),1); u,i,c=np.unique(e,axis=0,return_inverse=True,return_counts=True); return u,i.ravel().reshape(3,-1).T,c
 def decoupe(F,n):
@@ -62,7 +62,7 @@ def refait(m,piece,niv,cibles,rel=1.):
     # un relief ne dépasse pas une part de l'épaisseur du membre ; il s'éteint sur les bords ouverts
     tr=cKDTree(S); ep=np.full(len(S),9.)
     assert np.isfinite(S).all(),(nom,"S")
-    for r in(.2,.4,.8,1.3,2.,3.): z,_=tr.query(S-N*r,distance_upper_bound=r*.7,workers=2); ep=np.minimum(ep,np.where(np.isfinite(z),r,9.))
+    for r in((.05,.1) if MINCE else ())+(.2,.4,.8,1.3,2.,3.): z,_=tr.query(S-N*r,distance_upper_bound=r*.7,workers=2); ep=np.minimum(ep,np.where(np.isfinite(z),r,9.))
     lim=np.where(h>0,.30,.22)*ep; h=np.tanh(h/lim)*lim; h-=np.average(h)*0
     # la surface vue de tous côtés doit rester celle de l'original : on rentre la peau de ce qu'il faut
     from silhouette import mesure
@@ -73,7 +73,13 @@ def refait(m,piece,niv,cibles,rel=1.):
     for _ in range(2):
         x2=float(np.clip(x1-y1*(x1-x0)/((y1-y0) or 1),0,RETRAIT)); x0,y0,x1=x1,y1,x2; y1=ecart(x1)
         if abs(y1)<.3 or x1==x0: break
-    Q=Q0-Ng*(x1*frein)[:,None]; ND=normales(Q,f)
+    Q=Q0-Ng*(x1*frein)[:,None]
+    if MINCE: # membranes : les deux faces, découpées autrement, ne doivent pas se croiser
+        Nm=normales(droit_,f); ar=cKDTree(np.c_[droit_,Nm]); d_,jj=ar.query(np.c_[droit_,-Nm],workers=2); mi=d_<MINCE*4; tenu=fixe&(d_<.02); tot=np.zeros(len(Q))
+        for _ in range(12):
+            t=((Q-Q[jj])*Nm).sum(1); a=np.where(mi,np.maximum(MINCE-t,0)/2,0); a=np.maximum(a,.9*(K@a)); a[tenu]=0; Q=Q+Nm*a[:,None]; tot+=a
+        print('membrane',int(mi.sum()),'points, écart moyen %.3f max %.3f'%(tot[mi].mean() if mi.any() else 0,tot.max()))
+    ND=normales(Q,f)
     # bords ouverts : un retour vers l'intérieur donne une épaisseur à la tôle ou au tissu
     e,fe2,c2=aretes_(f); s=np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]); bo=(c2==1)[np.concatenate([fe2[:,0],fe2[:,1],fe2[:,2]])]; s=s[bo]; Ub=np.concatenate([uv[:,[0,1]],uv[:,[1,2]],uv[:,[2,0]]])[bo]
     out=[]
@@ -97,9 +103,10 @@ def refait(m,piece,niv,cibles,rel=1.):
         out.append(dict(P=x,F=np.concatenate([g,g2]),UV=np.concatenate([w,u2]),N=np.concatenate([Np[g],np.repeat(fn[:,None],3,1)]),W=np.concatenate([Wp,Wp]).astype(np.float32),M=np.full(len(g)+len(g2),piece)))
     t1=time.time(); print(nom,piece,n,'pts',len(viv),'plis',perdu,'doublons ->',len(f),'->',[len(o['F']) for o in out],'retrait %.3f surface %+.2f %%'%(x1,y1),'relief',np.percentile(h,[1,50,99]).round(2),round(time.time()-t0,1),'s'); return out
 if __name__=='__main__':
-    m=ouvre(sys.argv[1]); niv=int(sys.argv[4]); cibles=[int(x) for x in sys.argv[5:]]; L=[]
-    pieces=[i for i,t in enumerate(m['pieces']) if m['peintures'][t].lower().startswith('hands')] if sys.argv[3]=='mains' else [int(x) for x in sys.argv[3].split(',')]
+    m=ouvre(sys.argv[1]); taille=float(os.environ.get('TAILLE','0')); k_e=taille/(m['P'].max(0)-m['P'].min(0)).max() if taille else 1.; m['P']=m['P']*k_e; niv=int(sys.argv[4]); cibles=[int(x) for x in sys.argv[5:]]; L=[]
+    pieces=[i for i,t in enumerate(m['pieces']) if m['peintures'][t].lower().startswith('hands')] if sys.argv[3]=='mains' else [] if sys.argv[3]=='tout' else [int(x) for x in sys.argv[3].split(',')]
+    if sys.argv[3]=='tout': pieces=list(range(len(m['pieces'])))
     tot={p:(m['mesh']==p).sum() for p in pieces}; ref=max(tot.values()) # triangles donnés au prorata de la pièce principale
     for p in pieces: L.append(refait(m,p,niv,[int(c*tot[p]/ref) for c in cibles]))
     for l in range(len(cibles)):
-        o=np.cumsum([0]+[len(x[l]['P']) for x in L]); np.savez(sys.argv[2] if l==0 else sys.argv[2][:-4]+'_%d.npz'%l,P=np.concatenate([x[l]['P'] for x in L]),F=np.concatenate([x[l]['F']+o[i] for i,x in enumerate(L)]),UV=np.concatenate([x[l]['UV'] for x in L]),N=np.concatenate([x[l]['N'] for x in L]),W=np.concatenate([x[l]['W'] for x in L]),M=np.concatenate([x[l]['M'] for x in L]))
+        o=np.cumsum([0]+[len(x[l]['P']) for x in L]); np.savez(sys.argv[2] if l==0 else sys.argv[2][:-4]+'_%d.npz'%l,P=np.concatenate([x[l]['P'] for x in L])/k_e,F=np.concatenate([x[l]['F']+o[i] for i,x in enumerate(L)]),UV=np.concatenate([x[l]['UV'] for x in L]),N=np.concatenate([x[l]['N'] for x in L]),W=np.concatenate([x[l]['W'] for x in L]),M=np.concatenate([x[l]['M'] for x in L]))
