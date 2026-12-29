@@ -36,3 +36,17 @@ rainures, vis et logements, en coordonnées de sa peinture, et la liste de ses p
 
 La silhouette reste celle d'origine : de 0 à 0,10 % d'écran caché en plus par endroits, de 0 à 0,16 % en moins ailleurs (pose de repos, 5 positions d'œil).
 Le numéro n de `<modèle>.<n>.nsm` compte les pièces de tout le modèle, tous groupes confondus.
+
+## Les mains, le marine et l'armure lourde
+
+`corps.py` travaille les volumes souples : triangles courbes qui passent par les points d'origine, puis relief lu dans la peinture par
+`peaux.py` (ongles, coutures, plis, plaques). `mains.py` sculpte les mains une seule fois, doigts ouverts, et les pose sur le squelette de chaque
+arme. `ecrire_souple.py` écrit les `.nsm` à quatre os par point, avec trois niveaux de détail pour les personnages (45 000, 14 000 et 5 000 triangles).
+
+    export NSR_JEU=<dossier ns installé>
+    ./corps.sh <dossier>
+    python3 fond.py mains.jpg mains.png                                    # peinture prolongée sur le fond noir
+    python3 peau_lisse.py mains.jpg mains_nsr.png sortie_nsr.png sortie.jpg  # peau humaine sans grain d'écailles
+
+Mesuré (`silhouette.py`, surface visible, 12 directions, pose de repos, moyenne) : mains de -0,3 à +1,3 % ; marine -0,8 % ; armure lourde -0,1 %.
+Le niveau lointain du marine descend à -1,5 %. Coût en images par seconde non mesuré sur une vraie carte graphique, rien d'essayé sous Windows.

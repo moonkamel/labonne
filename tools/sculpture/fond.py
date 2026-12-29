@@ -1,0 +1,4 @@
+# fond.py <entrée.tga> <sortie> : prolonge les couleurs sur le fond noir de la peinture des mains, visible depuis que les doigts plient en souplesse
+import sys,numpy as np; from PIL import Image; from scipy.ndimage import label,binary_dilation,distance_transform_edt,gaussian_filter
+a=np.asarray(Image.open(sys.argv[1]).convert('RGB'),np.float32); k=a.shape[1]/512; n=((a.max(2)/255)**(2/2.95) if sys.argv[1].endswith('.jpg') else a.max(2)/255)<.102; l,_n=label(n); t=np.bincount(l.ravel()); t[0]=0; fond=binary_dilation(np.isin(l,np.flatnonzero(t>400*k*k)),iterations=round(3*k))
+_,(y,x)=distance_transform_edt(fond,return_indices=True); b=a[y,x]; f=np.stack([gaussian_filter(b[...,c],2.5*k) for c in range(3)],-1); o=np.where(fond[...,None],f,a); Image.fromarray(np.uint8(o.clip(0,255))).save(sys.argv[2]); print('fond %.1f %%'%(100*fond.mean()))
