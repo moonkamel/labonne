@@ -1,6 +1,6 @@
 diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
 --- a/ref/gl/gl_fbo.c	2026-12-28 18:19:30.005408319 +0000
-+++ b/ref/gl/gl_fbo.c	2026-12-29 09:20:39.829910018 +0000
++++ b/ref/gl/gl_fbo.c	2026-12-29 13:31:49.540537358 +0000
 @@ -27,6 +27,12 @@
  	if( target->depth )
  		pglDeleteRenderbuffers( 1, &target->depth );
@@ -150,7 +150,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  		}
 diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
 --- a/ref/gl/gl_image.c	2026-12-28 18:19:30.005764838 +0000
-+++ b/ref/gl/gl_image.c	2026-12-29 09:20:39.832848434 +0000
++++ b/ref/gl/gl_image.c	2026-12-29 13:31:49.361845737 +0000
 @@ -628,6 +628,18 @@
  		// NOTE: not all the types will be compressed
  		int	bits = gpGlobals->desktopBitsPixel;
@@ -193,7 +193,7 @@ diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
  	// allocate the new one
 diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 --- a/ref/gl/gl_local.h	2026-12-28 18:19:30.005936044 +0000
-+++ b/ref/gl/gl_local.h	2026-12-29 09:20:39.833355195 +0000
++++ b/ref/gl/gl_local.h	2026-12-29 13:31:49.412546054 +0000
 @@ -181,6 +181,7 @@
  typedef enum
  {
@@ -219,7 +219,7 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  } gl_rendertargets_t;
  
  typedef struct
-@@ -816,6 +820,34 @@
+@@ -816,6 +820,35 @@
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -230,6 +230,7 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 +void NSR_BeginScene( void );
 +qboolean NSR_BeginWall( const msurface_t *surf );
 +void NSR_EndWall( void );
++qboolean NSR_DrawVolume( const msurface_t *s, qboolean light, float soffset, float toffset );
 +qboolean NSR_BeginModel( int flags, vec3_t *norms );
 +void NSR_EndModel( void );
 +typedef struct
@@ -256,8 +257,8 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  // engine shared convars
 diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 --- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_nsr.c	2026-12-29 09:20:39.833942777 +0000
-@@ -0,0 +1,1578 @@
++++ b/ref/gl/gl_nsr.c	2026-12-29 13:31:49.508542535 +0000
+@@ -0,0 +1,1659 @@
 +/*
 +gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
 +appliqués à la scène 3D avant le dessin de l'interface.
@@ -265,6 +266,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +*/
 +#include "gl_local.h"
 +#include "pm_defs.h"
++#include "gl_volume.h"
 +
 +#define NSR_LAMPS 1024	// lampes lues dans la carte
 +#define NSR_LIGHTS 24	// lampes actives par image
@@ -287,6 +289,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +static CVAR_DEFINE_AUTO( r_nsr_sculpt, "1", FCVAR_GLCONFIG, "sculpted models" );
 +static CVAR_DEFINE_AUTO( r_nsr_models, "1", FCVAR_GLCONFIG, "refined models" );
 +static CVAR_DEFINE_AUTO( r_nsr_depth, "1", FCVAR_GLCONFIG, "depth of wall and floor relief" );
++static CVAR_DEFINE_AUTO( r_nsr_volume, "1", FCVAR_GLCONFIG, "rounded edges and pipes in the maps" );
 +static CVAR_DEFINE_AUTO( r_nsr_lightmap, "1", FCVAR_GLCONFIG, "high definition baked light" );
 +static CVAR_DEFINE_AUTO( r_nsr_reflect, "1", FCVAR_GLCONFIG, "reflections of the room on every material" );
 +static CVAR_DEFINE_AUTO( r_nsr_clean, "1", FCVAR_GLCONFIG, "removes shadows painted in the textures" );
@@ -302,7 +305,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	qboolean ready, failed;
 +	GLhandleARB wall, ao, light, down, up, final;
 +	GLhandleARB skin;
-+	GLint wall_texel, wall_rel, wall_lux, wall_luxs, wall_clean, skin_texel, skin_rel;
++	GLint wall_texel, wall_rel, wall_lux, wall_luxs, wall_clean, wall_mesh, wall_fn, wall_ft, wall_fb, skin_texel, skin_rel;
 +	GLuint shadowfbo, shadowtex;
 +	qboolean wallon;
 +	buf_t bao, blight, bloom[NSR_BLOOM];
@@ -390,16 +393,16 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"air*=.0016*k.z;{float la=lum(air);air*=la/(la+.012)/(1.+la*30.);}if(G0>1.5)air*=G0>3.5?.12:.3;gl_FragColor=vec4(max(c*ao+add+ref*k.y,0.)+air,G0>1.5?0.:1.);\n"
 +"if(dbg==1)gl_FragColor.rgb=add;if(dbg==2)gl_FragColor.rgb=air;if(dbg==3)gl_FragColor.rgb=ref;if(dbg==4)gl_FragColor.rgb=vec3(ao*ao);if(dbg==5)gl_FragColor=texture2D(t3,uv)*.5+.5;if(dbg==6)gl_FragColor=vec4(sd,sd,sd,1.);if(dbg==8)gl_FragColor=vec4(vec3(solid&&raw>=.3&&texture2D(t3,uv).z>1.5?1.:0.),1.);if(dbg==7)gl_FragColor=vec4(vec3(pow(texture2D(ts,uv).r,8.)),1.);}";
 +
-+static const char vs_wall[] = "#version 120\nvarying vec2 uv;varying vec3 vp;void main(){uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;gl_FrontColor=gl_Color;gl_Position=ftransform();}";
++static const char vs_wall[] = "#version 120\nvarying vec2 uv;varying vec3 vp,wn;void main(){wn=gl_NormalMatrix*gl_Normal;uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;gl_FrontColor=gl_Color;gl_Position=ftransform();}";
 +// couleur d'origine, plus le relief et la brillance : lus dans <texture>_nsr (rel.x), sinon déduits de la texture.
 +// Les creux ont une vraie profondeur : l'image glisse dedans selon l'angle de vue ; le mur lui-même ne bouge pas.
 +static const char fs_wall[] = "#version 120\n#ifdef GL_ARB_shader_texture_lod\n#extension GL_ARB_shader_texture_lod:enable\n#define TX(t,p) texture2DGradARB(t,p,u1,u2)\n#else\n#define TX(t,p) texture2D(t,p)\n#endif\n"
-+"varying vec2 uv;varying vec3 vp;uniform sampler2D t0,t3,t5;uniform vec4 texel,rel,lux;uniform vec2 luxs;uniform float clean;\n"
++"varying vec2 uv;varying vec3 vp,wn;uniform sampler2D t0,t3,t5;uniform vec4 texel,rel,lux;uniform vec2 luxs;uniform float clean,mesh;uniform vec3 fn,ft,fb;\n"
 +"float h(vec2 p){return dot(texture2D(t0,p).rgb,vec3(.3,.59,.11));}\n"
 +"float rnd(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}\n"
 +"vec3 grain(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),d=6.*f*(1.-f);float a=rnd(i),b=rnd(i+vec2(1.,0.)),c=rnd(i+vec2(0.,1.)),e=rnd(i+1.);return vec3(d*vec2(mix(b-a,e-c,u.y),mix(c-a,e-b,u.x)),mix(mix(a,b,u.x),mix(c,e,u.x),u.y)-.5);}\n"
 +"float deep(float v){return clamp((.6-v)*2.,0.,1.);}\n"
-+"void main(){vec3 p1=dFdx(vp),p2=dFdy(vp),N=normalize(cross(p1,p2));if(dot(N,vp)>0.)N=-N;vec2 u1=dFdx(uv),u2=dFdy(uv),q=uv;\n"
++"void main(){vec3 p1=dFdx(vp),p2=dFdy(vp),N=normalize(cross(p1,p2));if(dot(N,vp)>0.)N=-N;vec3 F=N;if(mesh>0.){F=normalize(gl_NormalMatrix*fn);N=normalize(wn);}vec2 u1=dFdx(uv),u2=dFdy(uv),q=uv;\n"
 +"vec3 a=cross(p2,N),b=cross(N,p1),T=a*u1.x+b*u2.x,B=a*u1.y+b*u2.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec4 c;vec3 M;float gloss,pit=0.;\n"
 +"if(rel.x>.5){\n"
 +"float det=dot(p1,a),far=length(vp),k=clamp(1.6-far/500.,0.,1.);det=abs(det)<1e-9?1e-9:det;vec3 gu=T/det,gv=B/det,V=vp/far;\n"
@@ -416,9 +419,11 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"vec2 e=texel.xy,E=texel.xy*3.;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)))+.6*vec2(h(uv+vec2(E.x,0.))-h(uv-vec2(E.x,0.)),h(uv+vec2(0.,E.y))-h(uv-vec2(0.,E.y)));\n"
 +"M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.4);\n"
 +"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);gloss=clamp((1.-sat*1.3)*.75+.15-abs(h(uv)-.45)*.5,.05,1.);}\n"
++// arête arrondie : un peu usée, donc plus claire et plus brillante
++"if(mesh>0.){float w=smoothstep(.1,.27,1.-dot(N,F))*min(texel.z,1.);w*=.45+.55*smoothstep(-.15,.25,grain(uv/texel.xy*.045).z);c.rgb*=1.+.75*w;gloss=clamp(gloss+.25*w,.05,1.);}\n"
 +// lumière recalculée : rapport à la lumière d'origine, et direction d'où elle vient (pour le relief)
-+"if(luxs.x>0.){vec4 X=texture2D(t5,uv*lux.xy+lux.zw);vec3 d=X.gba*2.-1.;float dl=length(d);vec3 D=normalize(T)*d.x+normalize(B)*d.y*luxs.y+N*max(d.z,.05);\n"
-+"float a=dot(N,D)+.18,b=max(dot(M,D),0.)+.18;float g0=X.r*X.r*3.,l0=dot(c.rgb,vec3(.3,.59,.11)),l1=l0*g0,xs=max(l1-.42,0.);if(g0>1.)g0=max(1.,min(g0,(min(l1,.42)+xs/(1.+xs/.28))/max(l0,.001)));c.rgb*=g0*mix(1.,clamp(sqrt(b/a),.5,1.45),min(texel.z,1.)*smoothstep(.98,.75,max(c.r,max(c.g,c.b))));\n"
++"if(luxs.x>0.){vec4 X=texture2D(t5,uv*lux.xy+lux.zw);vec3 d=X.gba*2.-1.;float dl=length(d);vec3 D=(mesh>0.?normalize(gl_NormalMatrix*ft):normalize(T))*d.x+(mesh>0.?normalize(gl_NormalMatrix*fb):normalize(B))*d.y*luxs.y+F*max(d.z,.05);\n"
++"float a=dot(F,D)+.18,b=max(dot(M,D),0.)+.18;float g0=X.r*X.r*3.,l0=dot(c.rgb,vec3(.3,.59,.11)),l1=l0*g0,xs=max(l1-.42,0.);if(g0>1.)g0=max(1.,min(g0,(min(l1,.42)+xs/(1.+xs/.28))/max(l0,.001)));c.rgb*=g0*mix(1.,clamp(sqrt(b/a),.5,1.45),min(texel.z,1.)*smoothstep(.98,.75,max(c.r,max(c.g,c.b))));\n"
 +"vec3 H=normalize(D/max(dl,.01)-normalize(vp));float e=mix(12.,90.,gloss*gloss);c.rgb+=c.rgb*pow(max(dot(M,H),0.),e)*gloss*dl*dl*.8;gloss=min(gloss,1.);}\n"
 +"gl_FragData[0]=c;gl_FragData[1]=vec4(M.xy,gloss,vp.z);}";
 +
@@ -533,6 +538,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglActiveTextureARB( GL_TEXTURE0_ARB );
 +}
 +
++static void LoadVolume( void );
 +static void LoadLux( void )
 +{
 +	char name[64], path[MAX_VA_STRING];
@@ -675,7 +681,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +
 +void NSR_Register( void )
 +{
-+	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_sculpt, &r_nsr_compress, &r_nsr_depth, &r_nsr_lightmap, &r_nsr_reflect, &r_nsr_clean, &r_nsr_anim, &r_nsr_sway };
++	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_sculpt, &r_nsr_compress, &r_nsr_depth, &r_nsr_lightmap, &r_nsr_volume, &r_nsr_reflect, &r_nsr_clean, &r_nsr_anim, &r_nsr_sway };
 +	for( int i = 0; i < ARRAYSIZE( v ); i++ )
 +		gEngfuncs.Cvar_RegisterVariable( v[i] );
 +}
@@ -1135,7 +1141,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglPushAttrib( GL_ALL_ATTRIB_BITS );
 +	if( !nsr.ready )
 +	{
-+		nsr.wall = ProgramVs( vs_wall, fs_wall ); nsr.wall_texel = pglGetUniformLocationARB( nsr.wall, "texel" ); nsr.wall_rel = pglGetUniformLocationARB( nsr.wall, "rel" ); nsr.wall_lux = pglGetUniformLocationARB( nsr.wall, "lux" ); nsr.wall_luxs = pglGetUniformLocationARB( nsr.wall, "luxs" ); nsr.wall_clean = pglGetUniformLocationARB( nsr.wall, "clean" );
++		nsr.wall = ProgramVs( vs_wall, fs_wall ); nsr.wall_texel = pglGetUniformLocationARB( nsr.wall, "texel" ); nsr.wall_rel = pglGetUniformLocationARB( nsr.wall, "rel" ); nsr.wall_lux = pglGetUniformLocationARB( nsr.wall, "lux" ); nsr.wall_luxs = pglGetUniformLocationARB( nsr.wall, "luxs" ); nsr.wall_clean = pglGetUniformLocationARB( nsr.wall, "clean" ); nsr.wall_mesh = pglGetUniformLocationARB( nsr.wall, "mesh" ); nsr.wall_fn = pglGetUniformLocationARB( nsr.wall, "fn" ); nsr.wall_ft = pglGetUniformLocationARB( nsr.wall, "ft" ); nsr.wall_fb = pglGetUniformLocationARB( nsr.wall, "fb" );
 +		pglUseProgramObjectARB( nsr.wall ); pglUniform1iARB( pglGetUniformLocationARB( nsr.wall, "t5" ), 5 ); pglUseProgramObjectARB( 0 ); nsr.skin = ProgramVs( vs_skin, fs_skin ); nsr.skin_texel = pglGetUniformLocationARB( nsr.skin, "texel" ); nsr.skin_rel = pglGetUniformLocationARB( nsr.skin, "rel" ); nsr.ao = Program( fs_ao ); nsr.light = Program( fs_light );
 +		nsr.down = Program( fs_down ); nsr.up = Program( fs_up ); nsr.final = Program( fs_final );
 +		nsr.ready = true;
@@ -1155,7 +1161,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		gEngfuncs.Con_Printf( S_ERROR "ref_nsr: rendu classique conserve\n" );
 +		return false;
 +	}
-+	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); LoadLux(); }
++	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); LoadLux(); LoadVolume(); }
 +
 +	pglDisable( GL_DEPTH_TEST ); pglDepthMask( GL_FALSE ); pglDisable( GL_BLEND ); pglDisable( GL_ALPHA_TEST );
 +	pglDisable( GL_CULL_FACE ); pglDisable( GL_FOG ); pglDisable( GL_SCISSOR_TEST ); pglDisable( GL_STENCIL_TEST );
@@ -1293,6 +1299,81 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	gEngfuncs.Con_Reportf( "ref_nsr: relief de %d textures de la carte\n", found );
 +}
 +
++// ---- cartes en volume : arêtes arrondies et tuyaux ronds, calculés au chargement (gl_volume.c)
++static struct { volmesh_t *mesh; int faces; GLuint vbo, ibo; } vol;
++
++static void LoadVolume( void )
++{
++	const model_t *w = WORLDMODEL; volume_t v; int total = 0, n = 0;
++	if( vol.mesh ) { free( vol.mesh ); pglDeleteBuffersARB( 1, &vol.vbo ); pglDeleteBuffersARB( 1, &vol.ibo ); }
++	memset( &vol, 0, sizeof( vol ));
++	if( !pglGenBuffersARB || !w->numsurfaces ) return;
++	for( int i = 0; i < w->numsurfaces; i++ ) total += w->surfaces[i].numedges;
++	volface_t *f = calloc( w->numsurfaces, sizeof( *f )); float (*p)[3] = malloc( sizeof( *p ) * ( total + 1 ));
++	if( !f || !p ) { free( f ); free( p ); return; }
++	for( int i = 0; i < w->numsurfaces; i++ )
++	{
++		const msurface_t *s = &w->surfaces[i]; const glpoly2_t *q = s->polys; float sign = FBitSet( s->flags, SURF_PLANEBACK ) ? -1 : 1;
++		f[i].first = n; f[i].plane = (int)( s->plane - w->planes ) * 2 + ( sign < 0 ); for( int a = 0; a < 3; a++ ) f[i].n[a] = s->plane->normal[a] * sign;
++		f[i].skip = !q || q->numverts > s->numedges || FBitSet( s->flags, SURF_DRAWSKY|SURF_DRAWTURB|SURF_DRAWTILED|SURF_CONVEYOR|SURF_TRANSPARENT ) || s->texinfo->texture->name[0] == '{' || FBitSet( s->texinfo->flags, TEX_SPECIAL );
++		if( !f[i].skip ) for( ; f[i].num < q->numverts; f[i].num++ ) VectorCopy( q->verts[f[i].num], p[n + f[i].num] );
++		n += f[i].num;
++	}
++	for( int m = 0; m < w->numsubmodels; m++ ) for( int i = 0; i < w->submodels[m].numfaces; i++ ) { int k = w->submodels[m].firstface + i; if( k >= 0 && k < w->numsurfaces ) f[k].model = m; }
++	if( Volume_Build( f, w->numsurfaces, (const float (*)[3])p, &v ))
++	{
++		GLint old[2];
++		for( int i = 0; i < w->numsurfaces; i++ ) for( int k = 0; k < v.mesh[i].numverts; k++ )
++		{
++			const mtexinfo_t *t = w->surfaces[i].texinfo; volvert_t *o = &v.vert[v.mesh[i].firstvert + k]; const float *q = v.flat[v.mesh[i].firstvert + k];
++			o->uv[0] = ( DotProduct( q, t->vecs[0] ) + t->vecs[0][3] ) / t->texture->width; o->uv[1] = ( DotProduct( q, t->vecs[1] ) + t->vecs[1][3] ) / t->texture->height;
++		}
++		pglGetIntegerv( GL_ARRAY_BUFFER_BINDING_ARB, &old[0] ); pglGetIntegerv( GL_ELEMENT_ARRAY_BUFFER_BINDING_ARB, &old[1] );
++		pglGenBuffersARB( 1, &vol.vbo ); pglBindBufferARB( GL_ARRAY_BUFFER_ARB, vol.vbo ); pglBufferDataARB( GL_ARRAY_BUFFER_ARB, v.numverts * sizeof( volvert_t ), v.vert, GL_STATIC_DRAW_ARB );
++		pglGenBuffersARB( 1, &vol.ibo ); pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, vol.ibo ); pglBufferDataARB( GL_ELEMENT_ARRAY_BUFFER_ARB, v.numindex * sizeof( unsigned ), v.index, GL_STATIC_DRAW_ARB );
++		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, old[0] ); pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, old[1] );
++		vol.mesh = v.mesh; v.mesh = NULL; vol.faces = w->numsurfaces;
++		gEngfuncs.Con_Reportf( "ref_nsr: volume, %d aretes dont %d courbes, %d triangles\n", v.numcreases, v.numrounds, v.numindex / 3 );
++		Volume_Free( &v );
++	}
++	free( f ); free( p );
++}
++
++// dessine la face taillée ; false : dessiner la face d'origine. Même réponse à toutes les passes d'une image, la profondeur doit être la même.
++qboolean NSR_DrawVolume( const msurface_t *s, qboolean light, float soffset, float toffset )
++{
++	int i = s - WORLDMODEL->surfaces, mode = RI.currententity ? RI.currententity->curstate.rendermode : kRenderNormal;
++	if( !vol.mesh || !r_nsr_volume.value || !nsr.wallon || nsr.world != WORLDMODEL || mode != kRenderNormal || RI.fogEnabled || RI.fogCustom || i < 0 || i >= vol.faces || !vol.mesh[i].numindex ) return false;
++	float d = 0;
++	for( int a = 0; a < 3; a++ ) { float e = Q_max( Q_max( s->info->mins[a] - tr.modelorg[a], tr.modelorg[a] - s->info->maxs[a] ), 0 ); d += e * e; }
++	if( d > 1400.0f * 1400.0f ) return false;
++
++	const volmesh_t *m = &vol.mesh[i]; const byte *base = NULL; const mtexinfo_t *t = s->texinfo;
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, vol.vbo ); pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, vol.ibo );
++	pglEnableClientState( GL_VERTEX_ARRAY ); pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglVertexPointer( 3, GL_FLOAT, sizeof( volvert_t ), base ); pglTexCoordPointer( 2, GL_FLOAT, sizeof( volvert_t ), base + 12 );
++	if( light ) // de la texture à la lumière d'origine : même axe, autre échelle
++	{
++		float k = gEngfuncs.Mod_SampleSizeForFace( s ), b = BLOCK_SIZE * k;
++		pglMatrixMode( GL_TEXTURE ); pglLoadIdentity();
++		pglTranslatef(( s->light_s * k + k * 0.5f - s->info->lightmapmins[0] ) / b - soffset, ( s->light_t * k + k * 0.5f - s->info->lightmapmins[1] ) / b - toffset, 0 );
++		pglScalef( t->texture->width / b, t->texture->height / b, 1 ); pglMatrixMode( GL_MODELVIEW );
++	}
++	else
++	{
++		float g = FBitSet( s->flags, SURF_PLANEBACK ) ? -1 : 1, *n = s->plane->normal, x = DotProduct( n, t->vecs[0] ), y = DotProduct( n, t->vecs[1] );
++		pglEnableClientState( GL_NORMAL_ARRAY ); pglNormalPointer( GL_FLOAT, sizeof( volvert_t ), base + 20 );
++		pglUniform1fARB( nsr.wall_mesh, 1 ); pglUniform3fARB( nsr.wall_fn, n[0] * g, n[1] * g, n[2] * g );
++		pglUniform3fARB( nsr.wall_ft, t->vecs[0][0] - n[0] * x, t->vecs[0][1] - n[1] * x, t->vecs[0][2] - n[2] * x ); pglUniform3fARB( nsr.wall_fb, t->vecs[1][0] - n[0] * y, t->vecs[1][1] - n[1] * y, t->vecs[1][2] - n[2] * y );
++	}
++	pglDrawElements( GL_TRIANGLES, m->numindex, GL_UNSIGNED_INT, (const byte *)NULL + m->firstindex * sizeof( unsigned ));
++	if( light ) { pglMatrixMode( GL_TEXTURE ); pglLoadIdentity(); pglMatrixMode( GL_MODELVIEW ); }
++	else pglDisableClientState( GL_NORMAL_ARRAY );
++	pglDisableClientState( GL_VERTEX_ARRAY ); pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 ); pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++	return true;
++}
++
 +qboolean NSR_BeginWall( const msurface_t *surf )
 +{
 +	int mode = RI.currententity ? RI.currententity->curstate.rendermode : kRenderNormal;
@@ -1308,6 +1389,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglUniform4fARB( nsr.wall_rel, wallbound ? 1.0f : 0.0f, 2.2f * r_nsr_depth.value, 1.9f, 0 );
 +	if( wallbound ) BindRelief( wallbound );
 +	pglUniform1fARB( nsr.wall_clean, bound( 0, r_nsr_clean.value, 1 ));
++	pglUniform1fARB( nsr.wall_mesh, 0 );
 +	BindLux( surf );
 +	DrawTo( true );
 +	return true;
@@ -1838,7 +1920,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +}
 diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
 --- a/ref/gl/gl_opengl.c	2026-12-28 18:19:30.006118118 +0000
-+++ b/ref/gl/gl_opengl.c	2026-12-29 09:20:39.834399634 +0000
++++ b/ref/gl/gl_opengl.c	2026-12-29 13:31:49.359160964 +0000
 @@ -1252,6 +1252,7 @@
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
@@ -1849,7 +1931,7 @@ diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_nearest );
 diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
 --- a/ref/gl/gl_rmain.c	2026-12-28 18:19:30.006252820 +0000
-+++ b/ref/gl/gl_rmain.c	2026-12-29 09:20:39.834912691 +0000
++++ b/ref/gl/gl_rmain.c	2026-12-29 13:31:49.514064280 +0000
 @@ -913,10 +913,21 @@
  			R_DrawAliasModel( RI.currententity );
  			break;
@@ -1902,15 +1984,24 @@ diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
  	R_DrawFog ();
 diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
 --- a/ref/gl/gl_rsurf.c	2026-12-28 18:19:30.006717463 +0000
-+++ b/ref/gl/gl_rsurf.c	2026-12-29 09:20:39.835684167 +0000
-@@ -1550,7 +1550,11 @@
++++ b/ref/gl/gl_rsurf.c	2026-12-29 13:31:49.564539750 +0000
+@@ -1103,6 +1103,8 @@
+ 		return;
+ 	}
+ 
++	if( NSR_DrawVolume( surf, true, soffset, toffset )) return;
++
+ 	for( ; p != NULL; p = p->chain )
+ 	{
+ 		pglBegin( GL_POLYGON );
+@@ -1550,7 +1552,11 @@
  
  	R_RenderFullbrightForSurface( fa, t );
  	R_RenderDetailsForSurface( fa, t );
 -	DrawGLPoly( fa->polys, 0.0f, 0.0f );
 +	{
 +		qboolean nsr = NSR_BeginWall( fa );
-+		DrawGLPoly( fa->polys, 0.0f, 0.0f );
++		if( !nsr || !NSR_DrawVolume( fa, false, 0.0f, 0.0f )) DrawGLPoly( fa->polys, 0.0f, 0.0f );
 +		if( nsr ) NSR_EndWall();
 +	}
  	R_RenderDecalsForSurface( fa, cull_type );
@@ -1918,7 +2009,7 @@ diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
  }
 diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
 --- a/ref/gl/gl_sprite.c	2026-12-28 18:19:30.006846625 +0000
-+++ b/ref/gl/gl_sprite.c	2026-12-29 09:20:39.836075760 +0000
++++ b/ref/gl/gl_sprite.c	2026-12-29 13:31:49.476554878 +0000
 @@ -443,6 +443,20 @@
  		color[2] = 1.0f;
  	}
@@ -1942,7 +2033,7 @@ diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
  		colorVec lightColor = R_LightPoint( origin );
 diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
 --- a/ref/gl/gl_studio.c	2026-12-28 18:19:30.007046343 +0000
-+++ b/ref/gl/gl_studio.c	2026-12-29 09:20:39.836330732 +0000
++++ b/ref/gl/gl_studio.c	2026-12-29 13:31:49.556564440 +0000
 @@ -113,6 +113,8 @@
  	// drawelements renderer
  	vec3_t			arrayverts[MAXSTUDIOVERTS];
@@ -2279,9 +2370,447 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	if( rendermode > kRenderTransAdd ) rendermode = 0;
  	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
  
+diff -ruN a/ref/gl/gl_volume.c b/ref/gl/gl_volume.c
+--- a/ref/gl/gl_volume.c	1970-01-01 00:00:00.000000000 +0000
++++ b/ref/gl/gl_volume.c	2026-12-29 13:31:49.749554874 +0000
+@@ -0,0 +1,422 @@
++// gl_volume : arêtes arrondies et tuyaux ronds, calculés au chargement de la carte. GPL v3.
++// Tout est taillé vers l'intérieur des murs : rien ne dépasse de la surface d'origine, et les collisions (serveur) ne changent pas.
++#include <stdlib.h>
++#include <string.h>
++#include <math.h>
++#include "gl_volume.h"
++
++#define SHARP_RADIUS 3.0f	// arrondi d'une arête vive, en unités (7,5 cm)
++#define MAX_CUT 2.0f	// recul maximal d'une arête de tuyau
++#define MAX_POLY 40
++#define V3( a, b, c ) ( (vec_t3){ { a, b, c } } )
++typedef struct { float v[3]; } vec_t3;
++typedef struct { int face, group; vec_t3 a, d, m; float len; } edge_t;	// m : vers l'intérieur de la face
++typedef struct { int g[2]; vec_t3 o, d, m[2]; float t0, t1, w; int convex; } bit_t;	// bout d'arête commun à deux plans
++typedef struct { int g[2]; vec_t3 o, d, m[2]; float t0, t1, theta, rp, rn, taper; int convex; } crease_t;
++typedef struct { int num; vec_t3 p[MAX_POLY]; } poly_t;
++typedef struct { int first, num; } span_t;
++
++static vec_t3 Sub( vec_t3 a, vec_t3 b ) { return V3( a.v[0] - b.v[0], a.v[1] - b.v[1], a.v[2] - b.v[2] ); }
++static vec_t3 Mad( vec_t3 a, float k, vec_t3 b ) { return V3( a.v[0] + k * b.v[0], a.v[1] + k * b.v[1], a.v[2] + k * b.v[2] ); }
++static float Dot( vec_t3 a, vec_t3 b ) { return a.v[0] * b.v[0] + a.v[1] * b.v[1] + a.v[2] * b.v[2]; }
++static vec_t3 Unit( vec_t3 a ) { float l = sqrtf( Dot( a, a )); return l > 1e-9f ? V3( a.v[0] / l, a.v[1] / l, a.v[2] / l ) : a; }
++static vec_t3 Cross3( vec_t3 a, vec_t3 b ) { return V3( a.v[1] * b.v[2] - a.v[2] * b.v[1], a.v[2] * b.v[0] - a.v[0] * b.v[2], a.v[0] * b.v[1] - a.v[1] * b.v[0] ); }
++static float Minf( float a, float b ) { return a < b ? a : b; }
++static float Maxf( float a, float b ) { return a > b ? a : b; }
++
++typedef struct
++{
++	const volface_t *f; const vec_t3 *p; int nf;
++	int *group; vec_t3 *gn; span_t *gface; int *gfaces; int ng;	// faces d'un même plan
++	vec_t3 *lo, *hi;
++	crease_t *c; int nc;
++	span_t *gcrease; int *gcreases;
++	volume_t *out; int roomv, roomi, fail;
++} job_t;
++
++static int Grow( void **p, int *room, int need, size_t size )
++{
++	if( need <= *room ) return 1;
++	int n = *room ? *room * 2 : 4096; while( n < need ) n *= 2;
++	void *q = realloc( *p, n * size ); if( !q ) return 0;
++	*p = q; *room = n; return 1;
++}
++
++static int CmpKey( const void *a, const void *b ) { const int *x = a, *y = b; return x[0] != y[0] ? ( x[0] < y[0] ? -1 : 1 ) : x[1] != y[1] ? ( x[1] < y[1] ? -1 : 1 ) : ( x[2] > y[2] ) - ( x[2] < y[2] ); }
++
++static int Groups( job_t *j )
++{
++	int (*k)[3] = malloc( sizeof( *k ) * ( j->nf + 1 ));
++	j->group = malloc( sizeof( int ) * ( j->nf + 1 )); j->gn = malloc( sizeof( vec_t3 ) * ( j->nf + 1 )); j->gface = calloc( j->nf + 1, sizeof( span_t )); j->gfaces = malloc( sizeof( int ) * ( j->nf + 1 ));
++	j->lo = malloc( sizeof( vec_t3 ) * ( j->nf + 1 )); j->hi = malloc( sizeof( vec_t3 ) * ( j->nf + 1 ));
++	if( !k || !j->group || !j->gn || !j->gface || !j->gfaces || !j->lo || !j->hi ) { free( k ); return 0; }
++	int n = 0;
++	for( int i = 0; i < j->nf; i++ )
++	{
++		j->group[i] = -1;
++		for( int a = 0; a < 3; a++ ) { j->lo[i].v[a] = 1e9f; j->hi[i].v[a] = -1e9f; for( int v = 0; v < j->f[i].num; v++ ) { float x = j->p[j->f[i].first + v].v[a]; j->lo[i].v[a] = Minf( j->lo[i].v[a], x - 0.1f ); j->hi[i].v[a] = Maxf( j->hi[i].v[a], x + 0.1f ); } }
++		if( j->f[i].skip || j->f[i].num < 3 || j->f[i].num > MAX_POLY - 8 ) continue;
++		k[n][0] = j->f[i].model; k[n][1] = j->f[i].plane; k[n++][2] = i;
++	}
++	qsort( k, n, sizeof( *k ), CmpKey );
++	for( int i = 0; i < n; i++ )
++	{
++		if( !i || k[i][0] != k[i - 1][0] || k[i][1] != k[i - 1][1] ) { j->gface[j->ng].first = i; memcpy( &j->gn[j->ng], j->f[k[i][2]].n, 12 ); j->ng++; }
++		j->group[k[i][2]] = j->ng - 1; j->gfaces[i] = k[i][2]; j->gface[j->ng - 1].num++;
++	}
++	free( k ); return 1;
++}
++
++// distance de p aux bords de la face : positive à l'intérieur
++static float Inside( const job_t *j, int f, vec_t3 p )
++{
++	const volface_t *s = &j->f[f]; vec_t3 n; memcpy( &n, s->n, 12 );
++	for( int a = 0; a < 3; a++ ) if( p.v[a] < j->lo[f].v[a] || p.v[a] > j->hi[f].v[a] ) return -1;
++	float lo = 1e9f, hi = -1e9f;
++	for( int i = 0; i < s->num; i++ )
++	{
++		vec_t3 a = j->p[s->first + i], e = Sub( j->p[s->first + ( i + 1 ) % s->num], a ); float l = Dot( e, e ); if( l < 1e-6f ) continue;
++		float d = Dot( Cross3( n, e ), Sub( p, a )) / sqrtf( l ); lo = Minf( lo, d ); hi = Maxf( hi, d );
++	}
++	return Maxf( lo, -hi );
++}
++
++static int InGroup( const job_t *j, int g, vec_t3 p )
++{
++	for( int i = 0; i < j->gface[g].num; i++ ) if( Inside( j, j->gfaces[j->gface[g].first + i], p ) > -0.02f ) return 1;
++	return 0;
++}
++
++// largeur du plan g en partant de p dans la direction m
++static float Width( const job_t *j, int g, vec_t3 p, vec_t3 m, float most )
++{
++	float (*s)[2] = malloc( sizeof( *s ) * ( j->gface[g].num + 1 )), reach = 0.05f; int n = 0; if( !s ) return 0;
++	for( int i = 0; i < j->gface[g].num; i++ )
++	{
++		int f = j->gfaces[j->gface[g].first + i], ok = 1; const volface_t *q = &j->f[f]; float a = 0, b = most; vec_t3 nn = j->gn[g], c = V3( 0, 0, 0 );
++		for( int v = 0; v < 3; v++ ) { float e = p.v[v] + m.v[v] * most; if( Maxf( p.v[v], e ) < j->lo[f].v[v] || Minf( p.v[v], e ) > j->hi[f].v[v] ) ok = 0; }
++		if( !ok ) continue;
++		for( int v = 0; v < q->num; v++ ) c = Mad( c, 1.0f / q->num, j->p[q->first + v] );
++		for( int v = 0; v < q->num && ok; v++ )
++		{
++			vec_t3 A = j->p[q->first + v], N = Cross3( nn, Sub( j->p[q->first + ( v + 1 ) % q->num], A )); if( Dot( N, N ) < 1e-6f ) continue;
++			N = Unit( N ); if( Dot( N, Sub( c, A )) < 0 ) N = V3( -N.v[0], -N.v[1], -N.v[2] );
++			float d0 = Dot( N, Sub( p, A )) + 0.03f, k = Dot( N, m );
++			if( fabsf( k ) < 1e-5f ) { if( d0 < 0 ) ok = 0; }
++			else if( k > 0 ) a = Maxf( a, -d0 / k ); else b = Minf( b, -d0 / k );
++			if( a >= b ) ok = 0;
++		}
++		if( ok ) { s[n][0] = a; s[n++][1] = b; }
++	}
++	for( int again = 1; again; ) { again = 0; for( int i = 0; i < n; i++ ) if( s[i][0] <= reach + 0.1f && s[i][1] > reach + 1e-3f ) { reach = s[i][1]; again = 1; } }
++	free( s ); return reach;
++}
++
++#define CELL 48.0f
++static unsigned Hash( int model, int x, int y, int z ) { return ( (unsigned)model * 73856093u ) ^ ( (unsigned)x * 19349663u ) ^ ( (unsigned)y * 83492791u ) ^ ( (unsigned)z * 2654435761u ); }
++
++static int CmpBit( const void *a, const void *b )
++{
++	const bit_t *x = a, *y = b;
++	for( int i = 0; i < 2; i++ ) if( x->g[i] != y->g[i] ) return x->g[i] < y->g[i] ? -1 : 1;
++	if( x->convex != y->convex ) return x->convex - y->convex;
++	int s = ( Dot( x->m[0], y->m[0] ) < 0 ); if( s ) return x->m[0].v[0] + x->m[0].v[1] * 1.7f + x->m[0].v[2] * 2.3f < y->m[0].v[0] + y->m[0].v[1] * 1.7f + y->m[0].v[2] * 2.3f ? -1 : 1;
++	return x->t0 < y->t0 ? -1 : x->t0 > y->t0;
++}
++
++// recouvrement de deux côtés sur une même droite
++static int Overlap( const edge_t *a, const edge_t *b, float *t0, float *t1 )
++{
++	if( fabsf( Dot( a->d, b->d )) < 0.995f ) return 0;
++	const edge_t *l = a->len >= b->len ? a : b, *s = l == a ? b : a;
++	for( int i = 0; i < 2; i++ ) { vec_t3 q = Sub( Mad( s->a, i * s->len, s->d ), l->a ); q = Mad( q, -Dot( q, l->d ), l->d ); if( Dot( q, q ) > 0.12f * 0.12f ) return 0; }
++	float u = Dot( Sub( b->a, a->a ), a->d ), v = u + Dot( b->d, a->d ) * b->len;
++	*t0 = Maxf( 0, Minf( u, v )); *t1 = Minf( a->len, Maxf( u, v ));
++	return *t1 - *t0 > 0.2f;
++}
++
++static int Creases( job_t *j )
++{
++	int keep, ne = 0, nl = 0, rooml = 0, nb = 0, roomb = 0, ok = 0; edge_t *e; int (*link)[2] = NULL, *head = NULL, *near = NULL, nn, roomn = 0; bit_t *b = NULL; unsigned size = 1;
++	for( int i = 0; i < j->nf; i++ ) if( j->group[i] >= 0 ) ne += j->f[i].num;
++	e = malloc( sizeof( edge_t ) * ( ne + 1 )); if( !e ) return 0;
++	ne = 0;
++	for( int i = 0; i < j->nf; i++ ) if( j->group[i] >= 0 )
++	{
++		const volface_t *s = &j->f[i]; vec_t3 c = V3( 0, 0, 0 ); for( int v = 0; v < s->num; v++ ) c = Mad( c, 1.0f / s->num, j->p[s->first + v] );
++		for( int v = 0; v < s->num; v++ )
++		{
++			edge_t *q = &e[ne]; vec_t3 d = Sub( j->p[s->first + ( v + 1 ) % s->num], j->p[s->first + v] );
++			q->a = j->p[s->first + v]; q->len = sqrtf( Dot( d, d )); if( q->len < 0.2f ) continue;
++			q->d = Unit( d ); q->face = i; q->group = j->group[i];
++			q->m = Unit( Cross3( j->gn[q->group], q->d )); if( Dot( q->m, Sub( c, q->a )) < 0 ) q->m = V3( -q->m.v[0], -q->m.v[1], -q->m.v[2] );
++			ne++;
++		}
++	}
++	while( size < (unsigned)ne * 2 ) size *= 2;
++	head = malloc( sizeof( int ) * size ); if( !head ) goto end; memset( head, -1, sizeof( int ) * size );
++	for( int pass = 0; pass < 2; pass++ ) for( int i = 0; i < ne; i++ )
++	{
++		// range chaque côté dans les cases qu'il traverse, puis cherche ses voisins
++		int steps = 1 + (int)( e[i].len / 16.0f ), last[3] = { 1 << 30, 0, 0 }, md = j->f[e[i].face].model; nn = 0;
++		for( int s = 0; s <= steps; s++ )
++		{
++			vec_t3 q = Mad( e[i].a, e[i].len * s / steps, e[i].d ); int c[3];
++			for( int a = 0; a < 3; a++ ) c[a] = (int)floorf( q.v[a] / CELL );
++			if( !pass )
++			{
++				if( !memcmp( c, last, sizeof( c ))) continue;
++				memcpy( last, c, sizeof( c )); unsigned h = Hash( md, c[0], c[1], c[2] ) & ( size - 1 );
++				if( !Grow( (void **)&link, &rooml, nl + 1, sizeof( *link ))) goto end;
++				link[nl][0] = i; link[nl][1] = head[h]; head[h] = nl++;
++				continue;
++			}
++			// un voisin peut être juste de l'autre côté du bord d'une case
++			int r[3][2]; for( int a = 0; a < 3; a++ ) { r[a][0] = (int)floorf(( q.v[a] - 0.3f ) / CELL ); r[a][1] = (int)floorf(( q.v[a] + 0.3f ) / CELL ); }
++			for( int x = r[0][0]; x <= r[0][1]; x++ ) for( int y = r[1][0]; y <= r[1][1]; y++ ) for( int z = r[2][0]; z <= r[2][1]; z++ )
++				for( int l = head[Hash( md, x, y, z ) & ( size - 1 )]; l >= 0; l = link[l][1] )
++				{
++					int o = link[l][0], seen = 0; float t0, t1;
++					if( o == i || e[o].group == e[i].group || j->f[e[o].face].model != md || !Overlap( &e[i], &e[o], &t0, &t1 )) continue;
++					for( int k = 0; k < nn; k++ ) if( near[k] == o ) { seen = 1; break; }
++					if( seen ) continue;
++					if( !Grow( (void **)&near, &roomn, nn + 1, sizeof( int ))) goto end;
++					near[nn++] = o;
++				}
++		}
++		for( int k = 0; pass && k < nn; k++ )
++		{
++			const edge_t *A = &e[i], *B = &e[near[k]]; float t0, t1, u0, u1; int clash = 0;
++			if( A->group > B->group || !Overlap( A, B, &t0, &t1 )) continue;
++			// trois plans ou plus sur la même arête : on n'y touche pas
++			for( int q = 0; q < nn; q++ ) if( e[near[q]].group != B->group && Overlap( A, &e[near[q]], &u0, &u1 ) && Minf( t1, u1 ) - Maxf( t0, u0 ) > 0.2f ) clash = 1;
++			if( clash ) continue;
++			vec_t3 nA = j->gn[A->group], nB = j->gn[B->group], d = Cross3( nA, nB ); if( Dot( d, d ) < 0.0003f ) continue;
++			if( !Grow( (void **)&b, &roomb, nb + 1, sizeof( bit_t ))) goto end;
++			bit_t *q = &b[nb++]; q->g[0] = A->group; q->g[1] = B->group; q->d = Unit( d ); q->m[0] = A->m; q->m[1] = B->m; q->convex = Dot( nB, A->m ) < 0;
++			float a = Dot( Mad( A->a, t0, A->d ), q->d ), c = Dot( Mad( A->a, t1, A->d ), q->d ); q->t0 = Minf( a, c ); q->t1 = Maxf( a, c );
++			q->o = Mad( A->a, -Dot( A->a, q->d ), q->d );
++		}
++	}
++	if( nb ) qsort( b, nb, sizeof( bit_t ), CmpBit );
++	j->c = malloc( sizeof( crease_t ) * ( nb + 1 )); if( !j->c ) goto end;
++	for( int i = 0; i < nb; i++ )
++	{
++		crease_t *c = j->nc ? &j->c[j->nc - 1] : NULL;
++		if( c && c->g[0] == b[i].g[0] && c->g[1] == b[i].g[1] && c->convex == b[i].convex && Dot( c->m[0], b[i].m[0] ) > 0 && b[i].t0 <= c->t1 + 0.15f ) { c->t1 = Maxf( c->t1, b[i].t1 ); continue; }
++		c = &j->c[j->nc++]; memcpy( c->g, b[i].g, sizeof( c->g )); c->o = b[i].o; c->d = b[i].d; memcpy( c->m, b[i].m, sizeof( c->m )); c->t0 = b[i].t0; c->t1 = b[i].t1; c->convex = b[i].convex;
++	}
++	keep = 0;
++	for( int i = 0; i < j->nc; i++ )
++	{
++		crease_t c = j->c[i]; vec_t3 nA = j->gn[c.g[0]], nB = j->gn[c.g[1]]; float w = 80, len = c.t1 - c.t0;
++		c.theta = acosf( Maxf( -1, Minf( 1, Dot( nA, nB )))); int round = c.theta < 0.88f; // moins de 50 degrés : un morceau de courbe
++		if( c.theta < 0.05f || c.theta > 2.8f || ( !c.convex && !round ) || len < 1 ) continue;
++		int s = 3 + (int)Minf( 9, len / 48 );
++		for( int k = 0; k < s; k++ ) for( int a = 0; a < 2; a++ ) w = Minf( w, Width( j, c.g[a], Mad( c.o, c.t0 + len * ( 0.15f + 0.7f * k / ( s - 1 )), c.d ), c.m[a], 80 ));
++		c.rn = round ? Minf( 40, w * 0.5f ) : Minf( SHARP_RADIUS, w * 0.25f );
++		float cut = tanf( c.theta * 0.25f ); c.rp = c.convex ? Minf( c.rn, MAX_CUT / cut ) : 0;
++		if( nA.v[2] > 0.7f && nB.v[2] > 0.7f ) c.rp = 0; // sols : on marche dessus, la forme reste
++		if( c.rn < 0.2f ) continue;
++		c.taper = Minf( Maxf( 4 * c.rp * cut, 0.5f ), len * 0.45f );
++		if( c.rp > 0 ) { if( round ) j->out->numrounds++; j->out->numcreases++; }
++		j->c[keep++] = c;
++	}
++	j->nc = keep;
++	j->gcrease = calloc( j->ng + 1, sizeof( span_t )); j->gcreases = malloc( sizeof( int ) * ( j->nc * 2 + 1 )); if( !j->gcrease || !j->gcreases ) goto end;
++	for( int i = 0; i < j->nc; i++ ) for( int a = 0; a < 2; a++ ) j->gcrease[j->c[i].g[a]].num++;
++	for( int i = 1; i < j->ng; i++ ) j->gcrease[i].first = j->gcrease[i - 1].first + j->gcrease[i - 1].num;
++	for( int i = 0; i < j->ng; i++ ) j->gcrease[i].num = 0;
++	for( int i = 0; i < j->nc; i++ ) for( int a = 0; a < 2; a++ ) { span_t *q = &j->gcrease[j->c[i].g[a]]; j->gcreases[q->first + q->num++] = i; }
++	ok = 1;
++end:	free( e ); free( link ); free( head ); free( near ); free( b ); return ok;
++}
++
++static int Stops( const crease_t *c, float *s )
++{
++	int n = 0, k = c->theta < 0.88f ? 3 : 4;
++	if( c->rp > 0 ) for( int i = 1; i <= k; i++ ) s[n++] = c->rp * i / k;
++	if( c->rn > c->rp * 1.05f + 0.01f ) { if( !n ) s[n++] = c->rn * 0.5f; s[n++] = c->rn; }
++	return n;
++}
++
++// recul (et normale) à la distance d de l'arête, pour le côté a, sans atténuation
++static void Profile( const job_t *j, const crease_t *c, int a, float d, vec_t3 *move, vec_t3 *nor )
++{
++	vec_t3 n = j->gn[c->g[a]], m = c->m[a]; float s = c->convex ? -1 : 1, f = c->theta * 0.5f * Maxf( 0, 1 - d / c->rn );
++	*nor = Sub( Mad( Mad( V3( 0, 0, 0 ), cosf( f ), n ), s * sinf( f ), m ), n ); *move = V3( 0, 0, 0 );
++	if( c->rp <= 0 || d >= c->rp ) return;
++	// arc de cercle tangent aux deux plans ; droit entre deux paliers, pour que les faces voisines se touchent
++	float lo, hi; int k = c->theta < 0.88f ? 3 : 4, i = (int)( d / c->rp * k ); lo = c->rp * i / k; hi = c->rp * ( i + 1 ) / k;
++	float R = c->rp / tanf( c->theta * 0.5f ), u = ( d - lo ) / ( hi - lo ), x[2], y[2];
++	for( int q = 0; q < 2; q++ ) { float dd = q ? hi : lo, g = c->theta * 0.5f * ( 1 - dd / c->rp ); x[q] = c->rp - R * sinf( g ) - dd; y[q] = R * cosf( g ) - R; }
++	*move = Mad( Mad( V3( 0, 0, 0 ), x[0] + ( x[1] - x[0] ) * u, m ), y[0] + ( y[1] - y[0] ) * u, n );
++}
++
++static float Taper( const crease_t *c, float t )
++{
++	float s = Minf( t - c->t0, c->t1 - t ) / c->taper; if( s <= 0 ) return 0; if( s >= 1 ) return 1;
++	return s < 0.5f ? s * 1.5f : 0.75f + ( s - 0.5f ) * 0.5f;
++}
++
++static void Place( const job_t *j, int g, vec_t3 p, vec_t3 *move, vec_t3 *nor )
++{
++	const span_t *s = &j->gcrease[g]; vec_t3 mv, nn; int own = -1; float best = 0.03f;
++	*move = *nor = V3( 0, 0, 0 );
++	for( int i = 0; i < s->num; i++ ) // sur une arête : c'est elle seule qui décide, pour que les deux faces tombent au même endroit
++	{
++		const crease_t *c = &j->c[j->gcreases[s->first + i]]; int a = c->g[1] == g; float d = fabsf( Dot( Sub( p, c->o ), c->m[a] )), t = Dot( p, c->d );
++		if( c->rp > 0 && d < best && t > c->t0 - 0.05f && t < c->t1 + 0.05f ) { best = d; own = i; }
++	}
++	for( int i = 0; i < s->num; i++ )
++	{
++		const crease_t *c = &j->c[j->gcreases[s->first + i]]; int a = c->g[1] == g; float d = Dot( Sub( p, c->o ), c->m[a] ), t = Dot( p, c->d );
++		if(( own >= 0 && i != own ) || d < -0.1f || d >= c->rn || t < c->t0 - 0.05f || t > c->t1 + 0.05f ) continue;
++		float k = c->rp > 0 ? Taper( c, t ) : 1; Profile( j, c, a, Maxf( d, 0 ), &mv, &nn );
++		*move = Mad( *move, k, mv ); *nor = Mad( *nor, k, nn );
++	}
++	if( own < 0 && Dot( *move, *move ) > 1e-8f ) // bord du plan qui n'est pas une arête arrondie : il ne bouge pas
++	{
++		vec_t3 n = j->gn[g], u = Unit( Cross3( n, fabsf( n.v[2] ) < 0.8f ? V3( 0, 0, 1 ) : V3( 1, 0, 0 ))), v = Cross3( n, u );
++		for( int i = 0; i < 8; i++ ) if( !InGroup( j, g, Mad( Mad( p, 0.07f * cosf( i * 0.7854f ), u ), 0.07f * sinf( i * 0.7854f ), v ))) { *move = V3( 0, 0, 0 ); break; }
++	}
++}
++
++static void Split( const poly_t *q, vec_t3 n, float d, poly_t *front, poly_t *back )
++{
++	front->num = back->num = 0;
++	for( int i = 0; i < q->num; i++ )
++	{
++		vec_t3 a = q->p[i], b = q->p[( i + 1 ) % q->num]; float x = Dot( a, n ) - d, y = Dot( b, n ) - d;
++		if( x >= -0.01f && front->num < MAX_POLY ) front->p[front->num++] = a;
++		if( x <= 0.01f && back->num < MAX_POLY ) back->p[back->num++] = a;
++		if(( x > 0.01f && y < -0.01f ) || ( x < -0.01f && y > 0.01f ))
++		{
++			vec_t3 m = Mad( a, x / ( x - y ), Sub( b, a )); if( front->num < MAX_POLY ) front->p[front->num++] = m; if( back->num < MAX_POLY ) back->p[back->num++] = m;
++		}
++	}
++	if( front->num < 3 ) front->num = 0;
++	if( back->num < 3 ) back->num = 0;
++}
++
++static void Emit( job_t *j, int f, const poly_t *q )
++{
++	volume_t *o = j->out; volmesh_t *m = &o->mesh[f]; int id[MAX_POLY], n = 0; float room = 0;
++	for( int i = 0; i < q->num; i++ )
++	{
++		int k = m->firstvert; vec_t3 p = q->p[i];
++		for( ; k < o->numverts; k++ ) { vec_t3 r; memcpy( &r, o->flat[k], 12 ); r = Sub( r, p ); if( Dot( r, r ) < 0.0004f ) break; }
++		if( k == o->numverts )
++		{
++			if( k + 1 > j->roomv ) { int a = j->roomv, b = j->roomv; if( !Grow( (void **)&o->vert, &a, k + 1, sizeof( volvert_t )) || !Grow( (void **)&o->flat, &b, k + 1, 12 )) { j->fail = 1; return; } j->roomv = a; }
++			vec_t3 mv, nn; Place( j, j->group[f], p, &mv, &nn ); room = sqrtf( Dot( mv, mv )); o->maxmove = Maxf( o->maxmove, room );
++			nn = Unit( Mad( nn, 1, j->gn[j->group[f]] )); mv = Mad( p, 1, mv );
++			memcpy( o->flat[k], &p, 12 ); memcpy( o->vert[k].p, &mv, 12 ); memcpy( o->vert[k].n, &nn, 12 ); o->vert[k].uv[0] = o->vert[k].uv[1] = 0; o->numverts++;
++		}
++		if( !n || ( id[n - 1] != k && id[0] != k )) id[n++] = k;
++	}
++	if( n < 3 ) return;
++	if( !Grow( (void **)&o->index, &j->roomi, o->numindex + n * 3, sizeof( unsigned ))) { j->fail = 1; return; }
++	for( int i = 2; i < n; i++ ) { o->index[o->numindex++] = id[0]; o->index[o->numindex++] = id[i - 1]; o->index[o->numindex++] = id[i]; }
++}
++
++static void Carve( job_t *j, int f, const poly_t *q, const int *list, int num )
++{
++	poly_t in, a, b; float s[8];
++	if( j->fail || !q->num ) return;
++	if( !num ) { Emit( j, f, q ); return; }
++	const crease_t *c = &j->c[list[0]]; int side = c->g[1] == j->group[f], n = Stops( c, s ); float base = Dot( c->o, c->m[side] );
++	// tout ce qui est hors de la bande de l'arête reste d'un seul morceau
++	Split( q, c->m[side], base + s[n - 1], &a, &in ); Carve( j, f, &a, list + 1, num - 1 );
++	Split( &in, c->d, c->t1, &a, &b ); Carve( j, f, &a, list + 1, num - 1 ); in = b;
++	Split( &in, c->d, c->t0, &a, &b ); Carve( j, f, &b, list + 1, num - 1 ); in = a;
++	for( int i = n - 1; i >= 0 && in.num; i-- )
++	{
++		poly_t row = in; if( i ) { Split( &in, c->m[side], base + s[i - 1], &row, &b ); in = b; }
++		const float t[4] = { c->t1 - c->taper * 0.5f, c->t1 - c->taper, c->t0 + c->taper, c->t0 + c->taper * 0.5f };
++		for( int k = 0; k < 4 && c->rp > 0 && row.num; k++ ) { Split( &row, c->d, t[k], &a, &b ); Carve( j, f, &a, list + 1, num - 1 ); row = b; }
++		Carve( j, f, &row, list + 1, num - 1 );
++	}
++}
++
++// couture : un même point d'origine partagé par plusieurs faces doit rester un seul point ; sinon il revient à sa place, comme les facettes retournées
++typedef struct { vec_t3 p; int model, vert, next; } seam_t;
++
++static int Mend( job_t *j )
++{
++	volume_t *o = j->out; int n = 0, room = o->numverts + 1, ok = 0; unsigned size = 1; seam_t *s; int *head = NULL; char *flat = NULL;
++	for( int f = 0; f < j->nf; f++ ) room += j->f[f].num;
++	while( size < (unsigned)room ) size *= 2;
++	s = malloc( sizeof( seam_t ) * room ); head = malloc( sizeof( int ) * size ); flat = calloc( o->numverts + 1, 1 ); if( !s || !head || !flat ) goto end;
++	memset( head, -1, sizeof( int ) * size );
++	for( int f = 0; f < j->nf; f++ )
++	{
++		const volmesh_t *m = &o->mesh[f]; if( j->f[f].skip ) continue;
++		for( int i = 0; i < ( m->numindex ? m->numverts : j->f[f].num ); i++ )
++		{
++			seam_t *q = &s[n]; q->model = j->f[f].model; q->vert = m->numindex ? m->firstvert + i : -1; if( m->numindex ) memcpy( &q->p, o->flat[q->vert], 12 ); else q->p = j->p[j->f[f].first + i];
++			unsigned h = Hash( q->model, (int)floorf( q->p.v[0] ), (int)floorf( q->p.v[1] ), (int)floorf( q->p.v[2] )) & ( size - 1 ); q->next = head[h]; head[h] = n++;
++		}
++	}
++	for( int pass = 0; pass < 4; pass++ )
++	{
++		int moved = 0;
++		for( int f = 0; f < j->nf; f++ ) for( int e = 0; e < o->mesh[f].numindex; e += 3 )
++		{
++			const unsigned *t = &o->index[o->mesh[f].firstindex + e]; vec_t3 a[3], b[3]; for( int k = 0; k < 3; k++ ) { memcpy( &a[k], o->flat[t[k]], 12 ); memcpy( &b[k], o->vert[t[k]].p, 12 ); }
++			vec_t3 u = Cross3( Sub( a[1], a[0] ), Sub( a[2], a[0] )), w = Cross3( Sub( b[1], b[0] ), Sub( b[2], b[0] ));
++			if( Dot( u, w ) < 0 && Dot( w, w ) > 1e-6f ) for( int k = 0; k < 3; k++ ) if( !flat[t[k]] ) { flat[t[k]] = 1; moved = 1; }
++		}
++		for( int i = 0; i < n; i++ )
++		{
++			vec_t3 a; int bad = 0; if( s[i].vert < 0 || flat[s[i].vert] ) continue;
++			memcpy( &a, o->vert[s[i].vert].p, 12 ); vec_t3 mine = Sub( a, s[i].p ); if( Dot( mine, mine ) < 1e-6f ) continue;
++			int c[3][2]; for( int k = 0; k < 3; k++ ) { c[k][0] = (int)floorf( s[i].p.v[k] - 0.03f ); c[k][1] = (int)floorf( s[i].p.v[k] + 0.03f ); }
++			for( int x = c[0][0]; x <= c[0][1] && !bad; x++ ) for( int y = c[1][0]; y <= c[1][1] && !bad; y++ ) for( int z = c[2][0]; z <= c[2][1] && !bad; z++ )
++				for( int q = head[Hash( s[i].model, x, y, z ) & ( size - 1 )]; q >= 0; q = s[q].next )
++				{
++					vec_t3 d = Sub( s[q].p, s[i].p ), b = s[q].p; if( s[q].model != s[i].model || Dot( d, d ) > 0.03f * 0.03f ) continue;
++					if( s[q].vert >= 0 && !flat[s[q].vert] ) memcpy( &b, o->vert[s[q].vert].p, 12 );
++					b = Sub( b, a ); if( Dot( b, b ) > 0.05f * 0.05f ) { bad = 1; break; }
++				}
++			if( bad ) flat[s[i].vert] = moved = 1;
++		}
++		for( int i = 0; i < o->numverts; i++ ) if( flat[i] ) memcpy( o->vert[i].p, o->flat[i], 12 );
++		if( !moved ) break;
++	}
++	ok = 1;
++end:	free( s ); free( head ); free( flat ); return ok;
++}
++
++int Volume_Build( const volface_t *faces, int numfaces, const float (*pts)[3], volume_t *out )
++{
++	job_t j; memset( &j, 0, sizeof( j )); memset( out, 0, sizeof( *out )); j.f = faces; j.nf = numfaces; j.p = (const vec_t3 *)pts; j.out = out;
++	int *list = NULL, ok = 0;
++	out->mesh = calloc( numfaces + 1, sizeof( volmesh_t ));
++	if( !out->mesh || !Groups( &j ) || !Creases( &j )) goto end;
++	list = malloc( sizeof( int ) * ( j.nc + 1 )); if( !list ) goto end;
++	for( int f = 0; f < numfaces && !j.fail; f++ )
++	{
++		int g = j.group[f], n = 0; if( g < 0 ) continue;
++		for( int i = 0; i < j.gcrease[g].num; i++ )
++		{
++			const crease_t *c = &j.c[j.gcreases[j.gcrease[g].first + i]]; int a = c->g[1] == g; float d0 = 1e9f, t0 = 1e9f, t1 = -1e9f;
++			for( int v = 0; v < faces[f].num; v++ ) { vec_t3 p = j.p[faces[f].first + v]; float d = Dot( Sub( p, c->o ), c->m[a] ), t = Dot( p, c->d ); d0 = Minf( d0, d ); t0 = Minf( t0, t ); t1 = Maxf( t1, t ); }
++			float d1 = -1e9f; for( int v = 0; v < faces[f].num; v++ ) d1 = Maxf( d1, Dot( Sub( j.p[faces[f].first + v], c->o ), c->m[a] ));
++			if( d0 < c->rn - 0.02f && d1 > 0.02f && t1 > c->t0 + 0.02f && t0 < c->t1 - 0.02f && n < 24 ) list[n++] = j.gcreases[j.gcrease[g].first + i];
++		}
++		if( !n ) continue;
++		poly_t q; q.num = faces[f].num; memcpy( q.p, &j.p[faces[f].first], sizeof( vec_t3 ) * q.num );
++		volmesh_t *m = &out->mesh[f]; m->firstvert = out->numverts; m->firstindex = out->numindex;
++		Carve( &j, f, &q, list, n ); m->numverts = out->numverts - m->firstvert; m->numindex = out->numindex - m->firstindex;
++	}
++	ok = !j.fail && Mend( &j );
++end:	free( list ); free( j.group ); free( j.gn ); free( j.gface ); free( j.gfaces ); free( j.lo ); free( j.hi ); free( j.c ); free( j.gcrease ); free( j.gcreases );
++	if( !ok ) Volume_Free( out );
++	return ok;
++}
++
++void Volume_Free( volume_t *v )
++{
++	free( v->mesh ); free( v->vert ); free( v->flat ); free( v->index ); memset( v, 0, sizeof( *v ));
++}
+diff -ruN a/ref/gl/gl_volume.h b/ref/gl/gl_volume.h
+--- a/ref/gl/gl_volume.h	1970-01-01 00:00:00.000000000 +0000
++++ b/ref/gl/gl_volume.h	2026-12-29 13:31:49.749577367 +0000
+@@ -0,0 +1,8 @@
++// gl_volume : taille la géométrie visible d'une carte (arêtes arrondies, tuyaux ronds) à partir de ses faces d'origine. GPL v3.
++#pragma once
++typedef struct { int first, num, plane, model, skip; float n[3]; } volface_t; // plane : même numéro = même plan et même côté
++typedef struct { float p[3], uv[2], n[3]; } volvert_t; // uv est rempli par l'appelant, à partir de flat
++typedef struct { int firstvert, numverts, firstindex, numindex; } volmesh_t; // numindex 0 : face laissée telle quelle
++typedef struct { volmesh_t *mesh; volvert_t *vert; float (*flat)[3]; unsigned *index; int numverts, numindex, numcreases, numrounds; float maxmove; } volume_t;
++int Volume_Build( const volface_t *faces, int numfaces, const float (*pts)[3], volume_t *out );
++void Volume_Free( volume_t *v );
 diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
 --- a/ref/gl/gl_warp.c	2026-12-28 18:19:30.007402988 +0000
-+++ b/ref/gl/gl_warp.c	2026-12-29 09:20:39.837160805 +0000
++++ b/ref/gl/gl_warp.c	2026-12-29 13:31:49.420553848 +0000
 @@ -318,6 +318,9 @@
  	pglDisable( GL_ALPHA_TEST );
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );

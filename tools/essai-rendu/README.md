@@ -80,6 +80,19 @@ Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les 
 - `r_nsr_sway` : l'arme en main suit le regard avec un léger retard ; le viseur ne bouge pas.
 - Personnages vus de près (moins de 230 unités) : grain de peau ou d'armure. Les brillances plus fines qu'un pixel sont étalées, sinon elles scintillent.
 
+## Cartes en volume
+
+`gl_volume.c` (dans `ref_nsr.patch`) taille la géométrie visible au chargement de la carte, à partir de ses faces : aucune donnée à livrer, et
+n'importe quelle carte en profite. Les arêtes vives sont arrondies (rayon de 3 unités, 7,5 cm) ; les faces qui se suivent à moins de 50 degrés
+(tuyaux, colonnes, murs courbes) deviennent une vraie courbe. Les creux et les sols gardent leur forme : seul leur éclairage est adouci.
+La taille se fait vers l'intérieur des murs, donc rien ne dépasse ; collisions et tirs, calculés par le serveur, ne changent pas.
+`r_nsr_volume 0` pour comparer. Au-delà de 1400 unités, la face d'origine est dessinée.
+
+Mesuré sur les 29 cartes : rien ne dépasse des murs ; une arête recule d'environ 1 unité (3 cm), 2,8 au plus ; 205 raccords sur 4,2 millions ont un
+écart, de 0,2 unité au plus ; 0,3 à 1,8 million de triangles, 61 Mo et 2,7 s de calcul au plus par carte. Non mesuré : le coût sur une vraie carte graphique.
+
+`volume.c` contrôle le résultat hors du jeu : `gcc -O2 -I<ref/gl> -o essai volume.c <ref/gl>/gl_volume.c -lm && ./essai <carte.bsp…>`.
+
 ## Règle : rien ne change ce qu'un joueur peut voir
 
 Sang, particules et spores gardent la surface et l'opacité de l'original ; seules leurs couleurs changent. Les spores sont à 75 % de leur
