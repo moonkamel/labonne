@@ -2,11 +2,11 @@
 import bpy,sys,os,numpy as np; from mathutils import Vector; from PIL import Image
 J=os.environ['NSR_JEU']+'/'; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lire import lire
-out,vues=sys.argv[1:3]; size=int(sys.argv[3]) if len(sys.argv)>3 else 700; mats=[int(x) for x in sys.argv[4].split(',')] if len(sys.argv)>4 else [2,3,4]
-npz=sys.argv[5] if len(sys.argv)>5 and sys.argv[5]!='-' else None; mode=sys.argv[6] if len(sys.argv)>6 else 'tex'
-T=['hands','hands_arm','lmg_black1','lmg_black2','lmg_green','body','hands_black']
-if npz: d=np.load(npz); P,F,UV,M=d['P'],d['F'],d['UV'],d['M']; N=d['N'] if 'N' in d else None
-else: m=lire(J+'models/v_mg.mdl'); P,F,UV,M=m['P'],m['tri'],m['uv'],m['mat']; N=m['N'][m['tn']]
+out,vues=sys.argv[1:3]; size=int(sys.argv[3]) if len(sys.argv)>3 else 700
+npz=sys.argv[4] if len(sys.argv)>4 and sys.argv[4]!='-' else None; mode=sys.argv[5] if len(sys.argv)>5 else 'tex'
+nom=os.path.basename(os.environ['ARME']); m=lire(J+'models/%s.mdl'%nom); T=[m['peintures'][t][:-4] for t in m['pieces']]; ar=[i for i,t in enumerate(T) if not t.lower().startswith('hands')]; mats=ar
+if npz: d=np.load(npz); P,F,UV,M=d['P'],d['F'],d['UV'],d['M']; N=d['N']
+else: P,F,UV,M=m['P'],m['tri'],m['uv'],m['mesh']; N=m['N'][m['tn']]
 k=np.isin(M,mats); F,UV,M=F[k],UV[k],M[k]; N=N[k] if N is not None else None
 bpy.ops.wm.read_factory_settings(use_empty=True); s=bpy.context.scene; me=bpy.data.meshes.new('m'); me.from_pydata(P.tolist(),[],F[:,::-1].tolist() if not npz else F.tolist())
 X=(UV[:,::-1] if not npz else UV).reshape(-1,2).copy(); X[:,1]=1-X[:,1]; u=me.uv_layers.new(); u.data.foreach_set('uv',X.ravel().astype('f')); me.polygons.foreach_set('material_index',M.astype('i'))
@@ -16,8 +16,8 @@ o=bpy.data.objects.new('m',me); s.collection.objects.link(o); C=[(.5,.4,.4),(.4,
 for i,t in enumerate(T):
     a=bpy.data.materials.new(t); a.use_nodes=True; b=a.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.45
     if mode=='tex':
-        n=a.node_tree.nodes.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(J+'materials/models/v_mg/%s.tga'%t); a.node_tree.links.new(n.outputs[0],b.inputs['Base Color'])
-    else: b.inputs['Base Color'].default_value=(*(C[i] if mode=='mat' else (.5,.5,.5)),1)
+        n=a.node_tree.nodes.new('ShaderNodeTexImage'); n.image=bpy.data.images.load(J+'materials/models/%s/%s.tga'%(nom,t)); a.node_tree.links.new(n.outputs[0],b.inputs['Base Color'])
+    else: b.inputs['Base Color'].default_value=(*(C[i%7] if mode=='mat' else (.5,.5,.5)),1)
     me.materials.append(a)
 w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.5,.55,.65,1); w.node_tree.nodes['Background'].inputs[1].default_value=.7
 def sun(d,e,c):
@@ -28,8 +28,9 @@ s.render.engine='CYCLES'; s.cycles.samples=16; s.cycles.use_denoising=False; s.v
 Q=P[np.unique(F)]; ctr=(Q.min(0)+Q.max(0))/2; sc=(Q.max(0)-Q.min(0)).max()*1.05
 V={'canon':(0,-1,.0),'crosse':(0,1,0),'flancg':(-1,0,0),'flancd':(1,0,0),'haut':(0,.01,1),'bas':(0,.01,-1),'34':(.45,1,.5),'34g':(-.6,1,.6),'34d':(.8,.4,.35)}
 Z={'zlun':((.5,1,.7),(-4.2,-8.6,-2.6),9),'zav':((.8,.5,.35),(-4,-19,-4.4),10),'zcha':((.6,.7,.8),(-2,-12,-4.5),9),'zg':((-.8,.7,.4),(-4.5,-9,-4.5),11),'zfps':((.35,1,.55),(-3.4,-10,-4),13)}
-L=vues.split(','); im=[]
+L=vues.split(';'); im=[]
 for i,v in enumerate(L):
+    if ':' in v: _z=v.split(':'); Z[v]=(eval(_z[0]),eval(_z[1]),float(_z[2]))
     cam.clip_start=.1
     if v in Z: d_,c_,e_=Z[v]; cam.type='ORTHO'; cam.ortho_scale=e_; D=Vector(d_).normalized(); c.location=Vector(c_)+D*100
     elif v=='oeil': cam.type='PERSP'; cam.angle=1.57; c.location=(0,0,0); D=Vector((-1,0,0))

@@ -138,4 +138,4 @@ print('découpé',len(RP),'tris',round(time.time()-t0,1),'s')
 A=np.linalg.norm(nf,axis=1); nu=nf/A[:,None]; _,iv=np.unique(np.c_[RP.reshape(-1,3).round(3),np.repeat(RO,3)],axis=0,return_inverse=True); iv=iv.ravel(); order=np.argsort(iv,kind='stable'); dep=np.searchsorted(iv[order],np.arange(iv.max()+2)); NC=np.empty((len(RP)*3,3))
 for i in range(iv.max()+1):
     s=order[dep[i]:dep[i+1]]; q=s//3; c_=nu[q]@nu[q].T>.788; v=c_@(nu[q]*A[q,None]); NC[s]=v/np.maximum(np.linalg.norm(v,axis=1),1e-12)[:,None]
-np.savez(sys.argv[2],P=RP.reshape(-1,3)+ecart,F=np.arange(len(RP)*3).reshape(-1,3),UV=RU/1024,N=NC.reshape(-1,3,3),M=RM,O=RO); print('fini',{int(t):int((RM==t).sum()) for t in np.unique(RM)},round(time.time()-t0,1),'s')
+np.savez(sys.argv[2],P=RP.reshape(-1,3)+ecart,F=np.arange(len(RP)*3).reshape(-1,3),UV=RU/1024,N=NC.reshape(-1,3,3),M=np.array([m['pieces'].index(t) for t in RM]),O=np.repeat(RO[:,None],3,1)); print('fini',{int(t):int((RM==t).sum()) for t in np.unique(RM)},round(time.time()-t0,1),'s')

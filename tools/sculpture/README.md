@@ -22,11 +22,17 @@ Mesuré : surface visible de 0,99 à 1,02 fois l'original (`taille.py`, 12 direc
 et canon refaits en pièces rondes et creuses (52 500 triangles). `ecrire.py` range chaque pièce dans `<modèle>.<n>.nsm`, n étant son rang dans le
 modèle ; une pièce sans fichier (les mains) reste dessinée par le modèle affiné. `v_mg_hv` (armure lourde) porte la même arme, décalée.
 
-    for x in v_mg v_mg_hv; do    # numpy, scipy, bpy, shapely, Pillow
-      python3 lmg.py $NSR_JEU/models/$x.mdl $x.npz && python3 ecrire.py $NSR_JEU/models/$x.mdl $x.npz $NSR_JEU/materials/models
-      python3 cache.py $NSR_JEU/models/$x.mdl $x.npz    # part d'écran cachée, comparée à l'original
-    done
-    python3 voir.py apercu.png zfps,34 900 2,3,4 v_mg.npz tex
+    ./armes.sh <dossier>    # les neuf armes, numpy, scipy, bpy, shapely, Pillow
+    ARME=v_mg python3 voir.py apercu.png 'zfps;34' 900 <dossier>/mg.npz tex
 
 Mesuré : l'arme cache 0,03 à 0,04 % d'écran en plus par endroits et 0,06 à 0,12 % en moins ailleurs (pose de repos, 5 positions d'œil) ;
 1,3 ms de processeur par image sur la machine d'essai. Non mesuré sous Windows. Pas refaites : arme au sol et arme vue sur les autres joueurs.
+
+## Les huit autres armes du marine
+
+Couteau, pistolet, fusil à pompe, mitrailleuse lourde, lance-grenades, grenade, mine, soudeur, et leur version armure lourde. `arme.py`
+réunit les outils ; chaque arme (`kn.py`, `hg.py`, `sg.py`, `hmg.py`, `gg.py`, `gr.py`, `mine.py`, `welder.py`) ne décrit que ses détails :
+rainures, vis et logements, en coordonnées de sa peinture, et la liste de ses pièces rondes. De 6 000 à 59 000 triangles.
+
+La silhouette reste celle d'origine : de 0 à 0,10 % d'écran caché en plus par endroits, de 0 à 0,16 % en moins ailleurs (pose de repos, 5 positions d'œil).
+Le numéro n de `<modèle>.<n>.nsm` compte les pièces de tout le modèle, tous groupes confondus.
