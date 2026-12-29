@@ -22,7 +22,7 @@ def lire(p):
             for j in range(c-2):
                 t=(0,j+1,j+2) if fan else ((j,j+1,j+2) if j%2==0 else (j+1,j,j+2))
                 tri.append([L[a][0] for a in t]); tn.append([L[a][1] for a in t]); uv.append([(L[a][2]/w,L[a][3]/h) for a in t]); mat.append(tex)
-    return dict(T=T,noms=N,parent=Pa,P=P,os=B,N=NW,tri=np.array(tri),tn=np.array(tn),uv=np.array(uv),mat=np.array(mat))
+    return dict(T=T,noms=N,parent=Pa,P=P,os=B,N=NW,tri=np.array(tri),tn=np.array(tn),uv=np.array(uv),mat=np.array(mat),peintures=[b[H(12)+80*i:][:64].split(b'\0')[0].decode('latin1') for i in range(H(11))],pieces=[struct.unpack_from('<h',b,H(16)+2*I(mi+20*k+8))[0] for k in range(nm)])
 if __name__=='__main__':
     import sys; m=lire(sys.argv[1]); print(len(m['P']),'pts',len(m['tri']),'tris',m['P'].min(0),m['P'].max(0)); print(list(enumerate(zip(m['noms'],m['parent']))))
     for i in range(len(m['noms'])):

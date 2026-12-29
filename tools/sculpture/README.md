@@ -15,3 +15,18 @@ Selection : il n'est pas dans ce dépôt.
 
 Mesuré : surface visible de 0,99 à 1,02 fois l'original (`taille.py`, 12 directions, pose de repos, niveaux moyen et lointain) ;
 1,6 ms de processeur par skulk à moins de 170 unités, 0,65 ms jusqu'à 420, sur la machine d'essai. Non mesuré sous Windows.
+
+## Mitrailleuse du marine (vue première personne)
+
+`lmg.py` part de l'arme d'origine (751 triangles) : arêtes arrondies, vis, rainures et logements découpés en creux d'après la peinture, lunette
+et canon refaits en pièces rondes et creuses (52 500 triangles). `ecrire.py` range chaque pièce dans `<modèle>.<n>.nsm`, n étant son rang dans le
+modèle ; une pièce sans fichier (les mains) reste dessinée par le modèle affiné. `v_mg_hv` (armure lourde) porte la même arme, décalée.
+
+    for x in v_mg v_mg_hv; do    # numpy, scipy, bpy, shapely, Pillow
+      python3 lmg.py $NSR_JEU/models/$x.mdl $x.npz && python3 ecrire.py $NSR_JEU/models/$x.mdl $x.npz $NSR_JEU/materials/models
+      python3 cache.py $NSR_JEU/models/$x.mdl $x.npz    # part d'écran cachée, comparée à l'original
+    done
+    python3 voir.py apercu.png zfps,34 900 2,3,4 v_mg.npz tex
+
+Mesuré : l'arme cache 0,03 à 0,04 % d'écran en plus par endroits et 0,06 à 0,12 % en moins ailleurs (pose de repos, 5 positions d'œil) ;
+1,3 ms de processeur par image sur la machine d'essai. Non mesuré sous Windows. Pas refaites : arme au sol et arme vue sur les autres joueurs.

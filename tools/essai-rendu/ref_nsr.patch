@@ -1,6 +1,6 @@
 diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
 --- a/ref/gl/gl_fbo.c	2026-12-28 18:19:30.005408319 +0000
-+++ b/ref/gl/gl_fbo.c	2026-12-28 22:13:24.340533334 +0000
++++ b/ref/gl/gl_fbo.c	2026-12-29 08:45:41.891287670 +0000
 @@ -27,6 +27,12 @@
  	if( target->depth )
  		pglDeleteRenderbuffers( 1, &target->depth );
@@ -150,7 +150,7 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  		}
 diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
 --- a/ref/gl/gl_image.c	2026-12-28 18:19:30.005764838 +0000
-+++ b/ref/gl/gl_image.c	2026-12-28 22:13:24.341458658 +0000
++++ b/ref/gl/gl_image.c	2026-12-29 08:45:41.892026017 +0000
 @@ -628,6 +628,18 @@
  		// NOTE: not all the types will be compressed
  		int	bits = gpGlobals->desktopBitsPixel;
@@ -193,7 +193,7 @@ diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
  	// allocate the new one
 diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 --- a/ref/gl/gl_local.h	2026-12-28 18:19:30.005936044 +0000
-+++ b/ref/gl/gl_local.h	2026-12-28 22:13:24.341818212 +0000
++++ b/ref/gl/gl_local.h	2026-12-29 08:45:41.892396157 +0000
 @@ -181,6 +181,7 @@
  typedef enum
  {
@@ -242,7 +242,7 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
 +	uint base, numverts, numelems;
 +} nsr_mesh_t;
 +qboolean NSR_DrawRefined( const nsr_mesh_t *m );
-+qboolean NSR_DrawSculpted( const nsr_mesh_t *m, const matrix3x4 *bones, int numbones, int submodels );
++qboolean NSR_DrawSculpted( const nsr_mesh_t *m, const matrix3x4 *bones, int numbones, int piece );
 +void R_StudioShadePoints( const vec3_t *pos, const vec3_t *normal, int count, GLubyte (*out)[4] );
 +void NSR_CastShadow( int flags, vec3_t *verts, const unsigned short *elems, uint count );
 +qboolean NSR_Wanted( void );
@@ -256,8 +256,8 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  // engine shared convars
 diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 --- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_nsr.c	2026-12-28 22:13:24.342451157 +0000
-@@ -0,0 +1,1576 @@
++++ b/ref/gl/gl_nsr.c	2026-12-29 08:45:41.892600072 +0000
+@@ -0,0 +1,1578 @@
 +/*
 +gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
 +appliqués à la scène 3D avant le dessin de l'interface.
@@ -372,8 +372,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"if(skin){float nv=max(dot(M,V),0.);amb/=1.+lum(amb)*2.;add+=(amb*.7+c*.8)*pow(1.-nv,3.6)*1.5*(.35+gloss)*(.6+.4*dot(M,up))*k.y;c*=mix(1.,.62+.36*nv,k.y);float lb=lum(c),cap=lb*(wet?3.5:7.)+(wet?.02:.03);if(wet)add=mix(add,lum(add)*c/(lb+.001),.75);add*=cap/(cap+lum(add));float la=lum(add);c*=max(1.-(wet?.85:.65)*la/(la+lb+.001)-.1,.2);float cs=lb*3.+.05;add+=spc*cs/(cs+lum(spc));}\n"
 +"if(wall&&hd<.5){float lit=(relM+relA)/(relN+relA)+.35*dot(M-N,normalize(up+V*.6));c*=mix(1.,clamp(lit,.45,1.4),min(k.w,1.)*smoothstep(.97,.7,max(base.r,max(base.g,base.b))));}\n"
 +"if(wall){float room=max(.5-l,.05),q=lum(add);add*=room/(room+max(q-.05,0.)*1.3);if(hd<.5)c/=1.+max(l-.45,0.)*.5;}\n"
-+"if(rf>0.&&pg.w>0.){mat3 W=mat3(vr[0],vr[1],vr[2]);vec3 Pw=W*P+eye,Nw=W*N,Mw=W*M,Rw=W*reflect(-V,normalize(mix(N,M,skin?.45:.22))),a1,a2,a3;room(Pw,Nw,Rw,gloss,a1,a2,a3);float nv=max(dot(M,V),0.),fr=pow(1.-nv,5.),lc=lum(c);\n"
-+"if(skin){float ma=lum(a3),dr=(dot(a2,vec3(.33))+.002)/(ma+.002);c*=mix(1.,clamp(dr*1.12,.9,1.9),min(rf,1.));c*=mix(vec3(1.),a2/(lum(a2)+.004),.22*rf);lc=lum(c);vec3 z=max(a1-a3*1.3,0.)*mix(vec3(1.),c/(lc+.002),wet?.35:.55)*(wet?.5+fr:1.6*gloss+fr)*3.*rf;float lz=lum(z),cz=lc*4.+.03;add+=z*cz/(cz+lz);}\n"
++"if(rf>0.&&pg.w>0.){mat3 W=mat3(vr[0],vr[1],vr[2]);vec3 Pw=W*P+eye,Nw=W*N,Mw=W*M,Rw=W*reflect(-V,normalize(mix(N,M,raw<.3?.7:skin?.45:.22))),a1,a2,a3;room(Pw,Nw,Rw,raw<.3?min(gloss,.4):gloss,a1,a2,a3);float nv=max(dot(M,V),0.),fr=pow(1.-nv,5.),lc=lum(c);\n"
++"if(skin){float ma=lum(a3),dr=(dot(a2,vec3(.33))+.002)/(ma+.002);c*=mix(1.,clamp(dr*1.12,.9,1.9),min(rf,1.));c*=mix(vec3(1.),a2/(lum(a2)+.004),.22*rf);lc=lum(c);vec3 z=max(a1-a3*1.3,0.)*mix(vec3(1.),c/(lc+.002),wet?.35:.55)*(wet?.5+fr:1.6*gloss+fr)*(raw<.3?4.5:3.)*rf;float lz=lum(z),cz=lc*4.+(raw<.3?.05:.03);add+=z*cz/(cz+lz);}\n"
 +"else if(wall){vec3 tint=mix(vec3(1.),c/(lc+.002),.6),z=min(a1,vec3(2.))*(tint*gloss*gloss*.4+fr*gloss*.6+.02)*3.*rf*ao*smoothstep(.03,.22,l);float cz=(lc*1.3+.035)/(1.+lc*2.5);add+=z*cz/(cz+lum(z));}}\n"
 +"dark=occ/tot*(skin?.3:.45);\n"
 +"if(!skin&&raw>=.3){float s=shad(0,P+up*1.5)*k2*max(dot(N,up),0.);dark=1.-(1.-dark)*(1.-s*.58);}c*=1.-dark;sd=1.-dark;\n"
@@ -1581,20 +1581,22 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	}
 +}
 +
-+// ---- modèles sculptés : <modèle>.nsm (tools/sculpture), dessiné à la place du maillage d'origine avec le même squelette.
++// ---- modèles sculptés : <modèle>.nsm, ou <modèle>.<n>.nsm pour la pièce n d'un modèle en plusieurs pièces (tools/sculpture), dessiné à la place du maillage d'origine avec le même squelette.
 +// Le .mdl reste d'origine : animations, zones de tir et contrôle des fichiers du serveur ne changent pas.
 +typedef struct { float p[3], uv[2], n[3]; byte b[4], w[4]; } sculptv_t;
-+typedef struct { char name[64]; byte *file; int points, tris, bones, lods, num[4], idx[4]; const matrix3x4 *inv; const sculptv_t *v[4]; const uint *e[4]; } sculpt_t;
-+static sculpt_t sculpts[32];
++typedef struct { char name[64]; int piece; byte *file; int points, tris, bones, lods, num[4], idx[4]; const matrix3x4 *inv; const sculptv_t *v[4]; const uint *e[4]; } sculpt_t;
++static sculpt_t sculpts[512];
 +static int numsculpts;
 +
-+static sculpt_t *Sculpt( const char *name )
++static sculpt_t *Sculpt( const char *name, int piece )
 +{
-+	for( int i = 0; i < numsculpts; i++ ) if( !Q_strcmp( sculpts[i].name, name )) return &sculpts[i];
++	for( int i = 0; i < numsculpts; i++ ) if( sculpts[i].piece == piece && !Q_strcmp( sculpts[i].name, name )) return &sculpts[i];
 +	if( numsculpts == ARRAYSIZE( sculpts )) return NULL;
 +	sculpt_t *s = &sculpts[numsculpts++]; char path[128]; fs_offset_t size = 0;
-+	memset( s, 0, sizeof( *s )); Q_strncpy( s->name, name, sizeof( s->name ));
-+	Q_snprintf( path, sizeof( path ), "materials/%s", name ); COM_StripExtension( path ); Q_strncat( path, ".nsm", sizeof( path ));
++	memset( s, 0, sizeof( *s )); Q_strncpy( s->name, name, sizeof( s->name )); s->piece = piece;
++	Q_snprintf( path, sizeof( path ), "materials/%s", name ); COM_StripExtension( path );
++	char fin[16]; Q_strncpy( fin, ".nsm", sizeof( fin )); if( piece >= 0 ) Q_snprintf( fin, sizeof( fin ), ".%d.nsm", piece );
++	Q_strncat( path, fin, sizeof( path ));
 +	if( !gEngfuncs.fsapi->FileExists( path, false )) return s;
 +	byte *f = gEngfuncs.fsapi->LoadFile( path, &size, false ); if( !f ) return s;
 +	const int *h = (const int *)f; size_t at = 24, len = size; qboolean ok = len > 24 && !memcmp( f, "NSM1", 4 ) && h[3] > 0 && h[3] <= MAXSTUDIOBONES && h[4] > 0 && h[4] <= 4;
@@ -1613,15 +1615,15 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	return s;
 +}
 +
-+qboolean NSR_DrawSculpted( const nsr_mesh_t *m, const matrix3x4 *bones, int numbones, int submeshes )
++qboolean NSR_DrawSculpted( const nsr_mesh_t *m, const matrix3x4 *bones, int numbones, int piece )
 +{
 +	static vec3_t *pos, *nor; static GLubyte (*col)[4]; static int room;
 +	const cl_entity_t *e = RI.currententity;
-+	if( !r_nsr_models.value || !r_nsr_sculpt.value || !e || e == tr.viewent || !RI.currentmodel || submeshes != 1 ) return false;
-+	sculpt_t *s = Sculpt( RI.currentmodel->name );
++	if( !r_nsr_models.value || !r_nsr_sculpt.value || !e || !RI.currentmodel ) return false;
++	sculpt_t *s = Sculpt( RI.currentmodel->name, piece );
 +	if( !s || !s->points || s->bones != numbones || (int)m->numelems != s->tris * 3 ) return false;
 +
-+	float dist = VectorDistance( RI.rvp.vieworigin, e->origin );
++	float dist = e == tr.viewent ? 0 : VectorDistance( RI.rvp.vieworigin, e->origin );
 +	int l = dist < 170 ? 0 : dist < 420 ? 1 : 2, n;
 +	if( dist > 1100 ) return false;
 +	l = Q_min( l, s->lods - 1 ); n = s->num[l];
@@ -1836,7 +1838,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +}
 diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
 --- a/ref/gl/gl_opengl.c	2026-12-28 18:19:30.006118118 +0000
-+++ b/ref/gl/gl_opengl.c	2026-12-28 22:13:24.342939938 +0000
++++ b/ref/gl/gl_opengl.c	2026-12-29 08:45:41.892964212 +0000
 @@ -1252,6 +1252,7 @@
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
@@ -1847,7 +1849,7 @@ diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_nearest );
 diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
 --- a/ref/gl/gl_rmain.c	2026-12-28 18:19:30.006252820 +0000
-+++ b/ref/gl/gl_rmain.c	2026-12-28 22:13:24.343193366 +0000
++++ b/ref/gl/gl_rmain.c	2026-12-29 08:45:41.893337305 +0000
 @@ -913,10 +913,21 @@
  			R_DrawAliasModel( RI.currententity );
  			break;
@@ -1900,7 +1902,7 @@ diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
  	R_DrawFog ();
 diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
 --- a/ref/gl/gl_rsurf.c	2026-12-28 18:19:30.006717463 +0000
-+++ b/ref/gl/gl_rsurf.c	2026-12-28 22:13:24.343524602 +0000
++++ b/ref/gl/gl_rsurf.c	2026-12-29 08:45:41.893775082 +0000
 @@ -1550,7 +1550,11 @@
  
  	R_RenderFullbrightForSurface( fa, t );
@@ -1916,7 +1918,7 @@ diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
  }
 diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
 --- a/ref/gl/gl_sprite.c	2026-12-28 18:19:30.006846625 +0000
-+++ b/ref/gl/gl_sprite.c	2026-12-28 22:13:24.343818370 +0000
++++ b/ref/gl/gl_sprite.c	2026-12-29 08:45:41.893980612 +0000
 @@ -443,6 +443,20 @@
  		color[2] = 1.0f;
  	}
@@ -1940,7 +1942,7 @@ diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
  		colorVec lightColor = R_LightPoint( origin );
 diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
 --- a/ref/gl/gl_studio.c	2026-12-28 18:19:30.007046343 +0000
-+++ b/ref/gl/gl_studio.c	2026-12-28 22:13:24.343989573 +0000
++++ b/ref/gl/gl_studio.c	2026-12-29 08:45:41.894209232 +0000
 @@ -113,6 +113,8 @@
  	// drawelements renderer
  	vec3_t			arrayverts[MAXSTUDIOVERTS];
@@ -2016,7 +2018,7 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  {
  	if( g_studio.numelems == startelems )
  		return;
-@@ -1910,7 +1948,13 @@
+@@ -1910,7 +1948,19 @@
  		pglColorPointer( 4, GL_UNSIGNED_BYTE, 0, g_studio.arraycolor );
  	}
  
@@ -2024,13 +2026,19 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
 +	NSR_CastShadow( g_nFaceFlags | g_nForceFaceFlags, g_studio.arrayverts, &g_studio.arrayelems[startelems], g_studio.numelems - startelems );
 +	nsr_mesh_t mesh = { key, g_studio.verts, &g_studio.arrayverts[startverts], &g_studio.arraynorms[startverts], &g_studio.arraycoord[startverts], &g_studio.arraycolor[startverts],
 +		&g_studio.arrayidx[startverts], &g_studio.arrayelems[startelems], startverts, g_studio.numverts - startverts, g_studio.numelems - startelems };
-+	if( !nsr || ( !NSR_DrawSculpted( &mesh, (const matrix3x4 *)g_studio.bonestransform, m_pStudioHeader->numbones, m_pSubModel->nummesh ) && !NSR_DrawRefined( &mesh )))
++	int piece = -1; // rang de la pièce dans un modèle qui en a plusieurs
++	if( m_pSubModel->nummesh > 1 )
++	{
++		const mstudiomesh_t *pm = (const mstudiomesh_t *)((const byte *)m_pStudioHeader + m_pSubModel->meshindex );
++		for( piece = m_pSubModel->nummesh - 1; piece > 0 && (const short *)((const byte *)m_pStudioHeader + pm[piece].triindex ) != key; piece-- );
++	}
++	if( !nsr || ( !NSR_DrawSculpted( &mesh, (const matrix3x4 *)g_studio.bonestransform, m_pStudioHeader->numbones, piece ) && !NSR_DrawRefined( &mesh )))
  	GL_DrawRangeElements( GL_TRIANGLES, startverts, g_studio.numverts - 1, g_studio.numelems - startelems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[startelems] );
 +	if( nsr ) NSR_EndModel();
  	pglDisableClientState( GL_VERTEX_ARRAY );
  	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
  	if( !( g_nForceFaceFlags & STUDIO_NF_CHROME ) )
-@@ -1941,7 +1985,7 @@
+@@ -1941,7 +1991,7 @@
  		else
  			R_StudioBuildArrayNormalMesh( ptricmds, pstudionorms, s, t );
  
@@ -2039,7 +2047,7 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	}
  	else
  	{
-@@ -2012,6 +2056,12 @@
+@@ -2012,6 +2062,12 @@
  
  		for( int i = 0; i < numverts; i++ )
  			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
@@ -2052,7 +2060,7 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  	}
  
  	// generate shared normals for properly scaling glowing shell
-@@ -2554,6 +2604,206 @@
+@@ -2554,6 +2610,206 @@
  }
  
  /*
@@ -2259,7 +2267,7 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  ===============
  R_StudioSetupRenderer
  
-@@ -2563,6 +2813,7 @@
+@@ -2563,6 +2819,7 @@
  {
  	studiohdr_t	*phdr = m_pStudioHeader;
  
@@ -2269,7 +2277,7 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  
 diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
 --- a/ref/gl/gl_warp.c	2026-12-28 18:19:30.007402988 +0000
-+++ b/ref/gl/gl_warp.c	2026-12-28 22:13:24.344333584 +0000
++++ b/ref/gl/gl_warp.c	2026-12-29 08:45:41.894654316 +0000
 @@ -318,6 +318,9 @@
  	pglDisable( GL_ALPHA_TEST );
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
