@@ -141,3 +141,4 @@ def lourd(f):
 QUI={'hands':hands,'hands_arm':hands_arm,'hands_heavy1':hands_heavy1,'hands_heavy2':hands_heavy2,'marine_final':marine,'equip_jetpack':reacteur,'marine_hvarmor':lourd}
 import aliens; QUI.update({'alien_level%d'%n:(lambda f,g=g:g(Peau,f)) for n,g in((2,aliens.gorge),(3,aliens.lerk),(4,aliens.fade),(5,aliens.onos))})
 QUI.update({n:(lambda f:aliens.vue(Peau,f)) for n in aliens.VUES})
+QUI.update({n:(lambda f:aliens.projectile(Peau,f)) for n in aliens.PROJECTILES})

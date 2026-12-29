@@ -257,8 +257,8 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  // engine shared convars
 diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 --- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_nsr.c	2026-12-29 13:31:49.508542535 +0000
-@@ -0,0 +1,1659 @@
++++ b/ref/gl/gl_nsr.c	2026-12-29 15:29:24.680412695 +0000
+@@ -0,0 +1,1661 @@
 +/*
 +gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
 +appliqués à la scène 3D avant le dessin de l'interface.
@@ -440,9 +440,11 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"vec2 e=texel.xy;vec2 g=vec2(h(uv+vec2(e.x,0.))-h(uv-vec2(e.x,0.)),h(uv+vec2(0.,e.y))-h(uv-vec2(0.,e.y)));vec3 M=normalize(N-(T*g.x+B*g.y)*m*texel.z*2.);\n"
 +"float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.05);float gloss=mix(clamp((1.-sat*1.4)*.7+.2,.1,.9),.7+.25*h(uv),texel.w);\n"
 +"if(rel>0.){vec4 R=texture2D(t3,uv);g=R.ag*2.-1.;M=normalize(N-(T*g.x+B*g.y)*m*texel.z*rel);gloss=R.r;}\n"
++// émail et corne des aliens : clairs et peu colorés, lisses et brillants, sans grain de peau
++"float iv=texel.w*smoothstep(.46,.30,sat)*smoothstep(.48,.70,mx);gloss=mix(gloss,max(gloss,.94),iv*.85);\n"
 +"vec3 u=normalize(mat3(gl_ModelViewMatrix)*vec3(0.,0.,1.)+vec3(0.,0.,.7));float s=clamp(dot(M-N,u)*(rel>0.?.85:.5)+.5,0.,1.);if(rel>0.)c.rgb*=.72+.56*texture2D(t3,uv).b;\n"
 +"float near=smoothstep(230.,70.,-vp.z)*texel.z*step(.99,gl_Color.a);if(near>0.){vec2 G=uv/texel.xy*.5*1.;float w=max(length(fwidth(G)),1e-4),n0=clamp(1.5-w*1.2,0.,1.),n1=clamp(1.5-w*3.,0.,1.);\n"
-+"if(n0>0.){vec3 d;if(texel.w>.5)d=cells(G*.45+noise(G*.2).xy*.5)*n0+noise(G*1.9)*.5*n1;else d=noise(G*.9)*n0*.7+noise(G*vec2(2.4,2.1))*.6*n1;\n"
++"if(n0>0.){vec3 d;if(texel.w>.5)d=cells(G*.45+noise(G*.2).xy*.5)*n0*(1.-iv)+noise(G*1.9)*.5*n1*(1.-.7*iv);else d=noise(G*.9)*n0*.7+noise(G*vec2(2.4,2.1))*.6*n1;\n"
 +"float A=near*(texel.w>.5?.24:.12);M=normalize(M-(T*d.x+B*d.y)*m*A);c.rgb*=1.+d.z*A*.9;gloss=clamp(gloss+d.z*A*.6,.05,1.);}}\n"
 +"vec3 v1=dFdx(M),v2=dFdy(M);gloss*=inversesqrt(1.+min(dot(v1,v1)+dot(v2,v2),1.)*14.);\n"
 +"gl_FragData[0]=vec4(c.rgb*gl_Color.rgb,c.a<.5?c.a:.55+.45*s);gl_FragData[1]=vec4(M.xy,gloss+(texel.w>.5?4.:2.),vp.z);}";

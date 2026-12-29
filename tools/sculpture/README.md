@@ -59,5 +59,12 @@ connue (les vues à la première personne sont dessinées à toutes les échelle
 
     NSR_JEU=<dossier ns installé> ./aliens.sh <dossier>
 
-Mesuré (surface visible, 12 directions, pose de repos, moyenne) : gorge -0,2 %, lerk -0,9 %, fade -1,0 %, onos -0,5 % ; vues à la première personne de -1,4 à +1,1 %.
+Mesuré (surface visible, 12 directions, pose de repos, moyenne) : gorge -0,2 %, lerk -0,9 %, fade -1,0 %, onos -0,5 % ; vues à la première personne de -1,7 à +0,5 % ;
+projectiles de -2,3 à -1,1 %.
+
+`pointes.py` reprend les 12 dents et 4 griffes du skulk, les 6 dents et 2 épines du lerk, les 4 griffes du fade, les 6 griffes et cornes de l'onos, l'épine et le parasite. Il Une dent mince ou ouverte derrière garde sa forme : l'arrondi est limité au quart de sa largeur et se réduit tant qu'un côté traverse l'autre.
+
+`ecrire_souple.py` vérifie que la somme des poids fait 255 : un modèle à un seul os (projectiles) sortait quatre fois trop grand, donc invisible en jeu, sans que Blender le montre. La coque transparente de la bile garde ses pans d'origine : le moteur dessine les surfaces additives sans sculpture.
+trouve chaque pointe sur l'ivoire, suit son axe courbe et remplace la pyramide à trois, quatre ou cinq pans par une section ovale. Vers le bout, relief, retrait et retour de bord
+s'éteignent : sans cela, la surface se retournait là où l'épaisseur s'annule. Une facette que l'original peint en sombre le reste.
 Écart le plus fort dans une direction : -3,8 % (fade). Au niveau le plus lointain, le lerk descend à -2,8 %.

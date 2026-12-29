@@ -1,5 +1,5 @@
 # aliens.py : relief des peintures du gorge, du lerk, du fade et de l'onos (repère : peinture ramenée à 1100 points de côté)
-import numpy as np; from outils import Trait,pas
+import os; import numpy as np; from scipy.ndimage import binary_closing,binary_erosion,binary_fill_holes; from outils import Trait,pas
 class Bete:
     """outils communs, posés sur une Peau de 2048 points"""
     def __init__(s,P,f,ech): s.P=P(f,1100,2048); s.e=ech; A=s.P.A; mx=A.max(2); s.sat=(mx-A.min(2))/np.maximum(mx,.05); s.L=s.P.L; g=s.P.flou; s.mousse=pas(g(np.float32((A[...,1]>A[...,0]*.93)&(A[...,1]>A[...,2]*1.45)&(s.sat>.35)),5),.30,.65); s.det=g(s.L,1.1)-g(s.L,3.6)
@@ -55,6 +55,14 @@ def onos(P,f):
     return b.P
 
 def vue(P,f):
-    """gueule, griffes et cornes vues à la première personne : relief lu dans la peinture, ivoire presque lisse et strié en long"""
-    b=Bete(P,f,.8); ivoire=pas(b.P.flou(np.float32((b.L>.40)&(b.sat<.42)),5),.35,.7)*(1-b.mousse); b.peau(((44,.42),(22,.36),(10,.24),(4.5,.13),(2.2,.06)),.4,1-.8*ivoire); b.P.H+=.22*b.e*ivoire; return b.P
+    """gueule, griffes et cornes vues à la première personne : relief lu dans la peinture ; l'émail est lisse et strié en long, la gencive fait un bourrelet autour"""
+    b=Bete(P,f,.8); P=b.P; A=P.A; bleu=(A[...,2]>A[...,0]*1.03)&(b.L>.12) if 'level50' in f else np.zeros(b.L.shape,bool); g=P.flou; plein=np.float32(b.L>.07)
+    ivoire=pas(g(np.float32(((b.L>.40)&(b.sat<.42))|bleu)*plein,5)/np.maximum(g(plein,5),.08),.35,.7)*(1-b.mousse); large=pas(g(ivoire,9),.25,.6); b.peau(((44,.42),(22,.36),(10,.24),(4.5,.13),(2.2,.06)),.4,1-.85*ivoire)
+    bord=np.clip(4*ivoire*(1-ivoire),0,1); levre=g(pas(g(ivoire,14),.06,.35)*(1-ivoire)*(1-b.mousse),4); P.H+=b.e*(.16*ivoire+.30*levre-.22*g(bord,2)); P.ivoire=np.float32(large); e=binary_closing(np.pad(((b.L>.44)&(b.sat<.46)&(b.mousse<.5))|bleu,24),iterations=14)[24:-24,24:-24]; P.email=np.float32(binary_erosion(binary_fill_holes(e),iterations=4,border_value=1)); return P
+def projectile(P,f):
+    """épine, parasite : une seule pointe d'ivoire ; bombe de bile, acide : boules de chair"""
+    epine=os.path.basename(f).lower().startswith('spike'); b=Bete(P,f,.8); P=b.P; b.peau(((44,.40),(22,.34),(10,.22),(4.5,.10)),.3,.35 if epine else 1)
+    if epine: P.ivoire=np.ones_like(P.H); P.email=np.ones_like(P.H)
+    return P
+PROJECTILES=('spike','fx_acidrocket','bile1','bile2')
 VUES=('view_lev1bite1','view_leap2','view_lev1bite2','v_lev2spit','view_lev3_01','view_lev3_02','view_lev4cannon','view_l4claws','view_level502','view_level501')

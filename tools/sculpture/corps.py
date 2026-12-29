@@ -58,6 +58,10 @@ def refait(m,piece,niv,cibles,rel=1.):
     for _ in range(16*4**(niv-2)): gonfle=np.where(fixe[:,None],gonfle,.5*gonfle+.5*(K@gonfle))
     S=S-N*gonfle*RENTRE; N=normales(S,f)
     nom=m['peintures'][m['pieces'][piece]][:-4]; dos=os.path.dirname(os.path.relpath(m['fichier'],J)); base=os.path.basename(m['fichier'])[:-4]; peau=QUI[nom.lower()]('%s/materials/%s/%s/%s.tga'%(J,dos,base,nom)); H=peau.flou(peau.H,.8)*rel
+    calme=np.zeros(len(S)) # vers le bout d'une dent, l'épaisseur s'annule : ni relief, ni retrait, ni retour de bord
+    if getattr(peau,'ivoire',None) is not None:
+        from pointes import pointes,peinture
+        q=np.maximum(np.bincount(f.ravel(),minlength=len(S)),1); iv=np.bincount(f.ravel(),lit_h(peau.ivoire,uv).ravel(),len(S))/q; S,_z,calme,info=pointes(S,f,X,F,iv); N=normales(S,f); uv,nb_=peinture(uv,_z[f],peau.email,qui0); print(nom,len(info),'pointes, coins de peinture ramenés',nb_,'(longueur, rayon, déplacement, part)',[tuple(float(y) for y in np.round(x,2)) for x in info])
     hu=lit_h(H,uv); q=np.bincount(f.ravel(),minlength=len(S)); h=np.bincount(f.ravel(),hu.ravel(),len(S))/np.maximum(q,1)
     # un relief ne dépasse pas une part de l'épaisseur du membre ; il s'éteint sur les bords ouverts
     tr=cKDTree(S); ep=np.full(len(S),9.)
@@ -68,8 +72,8 @@ def refait(m,piece,niv,cibles,rel=1.):
     from silhouette import mesure
     Ng=N.copy()
     for _ in range(6*4**(niv-2)): Ng=K@Ng; Ng/=np.maximum(np.linalg.norm(Ng,axis=1),1e-6)[:,None]
-    h-=np.average(h,weights=np.minimum(ep,2))
-    Ng/=np.maximum(np.linalg.norm(Ng,axis=1),1e-6)[:,None]; frein=np.minimum(1,ep/1.2); Q0=S+N*h[:,None]; x0,x1=0.,min(.06,RETRAIT); ecart=lambda x:mesure(X,F,Q0-Ng*(x*frein)[:,None],f,450,2)[:,0].mean(); y0,y1=ecart(x0),ecart(x1)
+    h-=np.average(h,weights=np.minimum(ep,2)); h*=1-calme
+    Ng/=np.maximum(np.linalg.norm(Ng,axis=1),1e-6)[:,None]; frein=np.minimum(1,ep/1.2)*(1-calme); Q0=S+N*h[:,None]; x0,x1=0.,min(.06,RETRAIT); ecart=lambda x:mesure(X,F,Q0-Ng*(x*frein)[:,None],f,450,2)[:,0].mean(); y0,y1=ecart(x0),ecart(x1)
     for _ in range(2):
         x2=float(np.clip(x1-y1*(x1-x0)/((y1-y0) or 1),0,RETRAIT)); x0,y0,x1=x1,y1,x2; y1=ecart(x1)
         if abs(y1)<.3 or x1==x0: break
@@ -77,9 +81,11 @@ def refait(m,piece,niv,cibles,rel=1.):
     if MINCE: # membranes : les deux faces, découpées autrement, ne doivent pas se croiser
         Nm=normales(droit_,f); ar=cKDTree(np.c_[droit_,Nm]); d_,jj=ar.query(np.c_[droit_,-Nm],workers=2); mi=d_<MINCE*4; tenu=fixe&(d_<.02); tot=np.zeros(len(Q))
         for _ in range(12):
-            t=((Q-Q[jj])*Nm).sum(1); a=np.where(mi,np.maximum(MINCE-t,0)/2,0); a=np.maximum(a,.9*(K@a)); a[tenu]=0; Q=Q+Nm*a[:,None]; tot+=a
+            t=((Q-Q[jj])*Nm).sum(1); a=np.where(mi,np.maximum(MINCE-t,0)/2,0); a=np.maximum(a,.9*(K@a)); a[tenu]=0; a*=1-np.minimum(1,calme*1.5); Q=Q+Nm*a[:,None]; tot+=a
         print('membrane',int(mi.sum()),'points, écart moyen %.3f max %.3f'%(tot[mi].mean() if mi.any() else 0,tot.max()))
     ND=normales(Q,f)
+    if calme.any():
+        fk=f[calme[f].min(1)>.5]; n0=np.cross(droit_[fk[:,1]]-droit_[fk[:,0]],droit_[fk[:,2]]-droit_[fk[:,0]]); n1=np.cross(Q[fk[:,1]]-Q[fk[:,0]],Q[fk[:,2]]-Q[fk[:,0]]); print(nom,'pointes : facettes retournées %.2f %%'%(100*np.linalg.norm(n0,axis=1)[(n0*n1).sum(1)<0].sum()/np.linalg.norm(n0,axis=1).sum()))
     # bords ouverts : un retour vers l'intérieur donne une épaisseur à la tôle ou au tissu
     e,fe2,c2=aretes_(f); s=np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]); bo=(c2==1)[np.concatenate([fe2[:,0],fe2[:,1],fe2[:,2]])]; s=s[bo]; Ub=np.concatenate([uv[:,[0,1]],uv[:,[1,2]],uv[:,[2,0]]])[bo]
     out=[]
@@ -97,7 +103,7 @@ def refait(m,piece,niv,cibles,rel=1.):
         w=wv.reshape(-1,3,2); r=np.full(len(p),-1); r[gr[::-1]]=z[::-1]; Np=ND[r]; Wp=W[r]
         # retour des bords
         a=np.sort(np.concatenate([g[:,[0,1]],g[:,[1,2]],g[:,[2,0]]]),1); _,inv,cc=np.unique(a,axis=0,return_inverse=True,return_counts=True); bb=(cc==1)[inv.ravel()]; t=np.concatenate([g[:,[0,1]],g[:,[1,2]],g[:,[2,0]]])[bb]; tu=np.concatenate([w[:,[0,1]],w[:,[1,2]],w[:,[2,0]]])[bb]
-        ex=(.55 if nom.lower()=='hands' else .16) if len(t) else 0; nb=len(p); P2=p-Np*ex; g2=np.concatenate([np.stack([t[:,1],t[:,0],t[:,0]+nb],1),np.stack([t[:,1],t[:,0]+nb,t[:,1]+nb],1)]); u2=np.concatenate([np.stack([tu[:,1],tu[:,0],tu[:,0]],1),np.stack([tu[:,1],tu[:,0],tu[:,1]],1)])
+        ex=(.55 if nom.lower()=='hands' else .16) if len(t) else 0; nb=len(p); P2=p-Np*ex*(1-np.minimum(1,calme[r]*1.5))[:,None]; g2=np.concatenate([np.stack([t[:,1],t[:,0],t[:,0]+nb],1),np.stack([t[:,1],t[:,0]+nb,t[:,1]+nb],1)]); u2=np.concatenate([np.stack([tu[:,1],tu[:,0],tu[:,0]],1),np.stack([tu[:,1],tu[:,0],tu[:,1]],1)])
         x=np.concatenate([p,P2])
         fn=np.cross(x[g2[:,1]]-x[g2[:,0]],x[g2[:,2]]-x[g2[:,0]]); fn/=np.maximum(np.linalg.norm(fn,axis=1),1e-9)[:,None]
         out.append(dict(P=x,F=np.concatenate([g,g2]),UV=np.concatenate([w,u2]),N=np.concatenate([Np[g],np.repeat(fn[:,None],3,1)]),W=np.concatenate([Wp,Wp]).astype(np.float32),M=np.full(len(g)+len(g2),piece)))
