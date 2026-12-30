@@ -2,7 +2,7 @@
 // Recalcule la lumière d'une carte par lancer de rayons, bien plus finement que l'original.
 // Le résultat est un RAPPORT à la lumière d'origine : la luminosité moyenne de chaque coin de pièce (~2 m)
 // ne change pas ; à l'intérieur, les ombres et les flaques de lumière sont celles que donnent vraiment les lampes. La carte elle-même n'est pas modifiée.
-// fort > 0 (mode ambiance) : les lampes l'emportent sur la lumière diffuse et une salle peut s'éloigner de sa luminosité d'origine ;
+// fort > 0 (mode ambiance) : les lampes l'emportent sur la lumière diffuse et une salle peut un peu s'éloigner de sa luminosité d'origine ;
 // un endroit déjà sombre ne devient jamais plus sombre, pour que personne ne puisse s'y cacher mieux qu'avant.
 #include <embree4/rtcore.h>
 #include <algorithm>
@@ -297,7 +297,7 @@ int main(int argc, char **argv)
 
 	// 3) calcul fin, face par face
 	struct Out { int w = 0, h = 0, f = 0; vector<uint8_t> px; }; vector<Out> out(nf); atomic<long> texels{0}; atomic<int> done{0};
-	float moy = 1; if (fort > 0) { double m = 0, n = 0; for (int i = 0; i < ns; i++) if (Y[i] >= 0) { double e = 0; for (int j = 0; j < groups; j++) e += kind_[j] * D[i][j]; m += log((Y[i] + .0008) / (e + .0008)); n++; } moy = exp(m / max(n, 1.)); fprintf(stderr, "mode ambiance %.2f, niveau general %.2f\n", fort, moy); }
+	float moy = 1; if (fort > 0) { double m = 0, n = 0; for (int i = 0; i < ns; i++) if (Y[i] >= 0) { m += log(Y[i] + .004); n++; } moy = exp(m / max(n, 1.)); fprintf(stderr, "mode ambiance %.2f, lumiere moyenne %.3f\n", fort, moy); }
 	vector<int> order; for (int i = 0; i < nf; i++) if (faces[i].bake) order.push_back(i); sort(order.begin(), order.end(), [&](int x, int y) { return faces[x].lw * faces[x].lh > faces[y].lw * faces[y].lh; });
 	par(order.size(), [&](int oi) {
 		int fi = order[oi]; const Face &f = faces[fi]; Out &o = out[fi]; Rng g{hash32(fi * 31 + 7)};
@@ -315,10 +315,10 @@ int main(int argc, char **argv)
 		o.px.resize(w * h * 4);
 		for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
 		{
-			const Acc &d = dir[y * w + x], &i = ind[y * w + x]; float e = lum(d.e) * (1 + .5f * fort) + lum(i.e) * (1 - .45f * fort), u = x / (float)F, v = y / (float)F; int X = min((int)u, max(f.lw - 2, 0)), Y0 = min((int)v, max(f.lh - 2, 0)); float a0 = u - X, b0 = v - Y0, L = 0, base = 0;
+			const Acc &d = dir[y * w + x], &i = ind[y * w + x]; float e = lum(d.e) * (1 + .2f * fort) + lum(i.e) * (1 - .45f * fort), u = x / (float)F, v = y / (float)F; int X = min((int)u, max(f.lw - 2, 0)), Y0 = min((int)v, max(f.lh - 2, 0)); float a0 = u - X, b0 = v - Y0, L = 0, base = 0;
 			for (int j = 0; j < 2; j++) for (int k = 0; k < 2; k++) { int q = min(Y0 + j, f.lh - 1) * f.lw + min(X + k, f.lw - 1); float z = (k ? a0 : 1 - a0) * (j ? b0 : 1 - b0); L += lowd[q] * z; base += kbase[q] * z; }
-			L *= min(max(powf(moy / max(L, 1e-4f), .65f * fort), .4f), 2.2f);
-			V o0 = orig(f, f.smin + x * step, f.tmin + y * step); float push = powf(min(max(e * L / (lum(o0) * .5f + base * .5f + .002f), .3f - .15f * fort), 2.5f + 1.5f * fort), .4f + .3f * fort); // contraste local un peu creusé
+			if (fort > 0) L *= min(max(powf((base + .004f) / (moy * 1.3f), .35f * fort), .55f), 1.05f); // les salles claires et sombres s'écartent
+			V o0 = orig(f, f.smin + x * step, f.tmin + y * step); float push = powf(min(max(e * L / (lum(o0) * .5f + base * .5f + .002f), .3f - .15f * fort), 2.5f), .4f + .5f * fort); if (fort > 0 && push > 1) push = powf(push, .45f); // l'ombre se creuse, le clair ne brûle pas // contraste local un peu creusé
 			float r = sqrtf((e * L * push + .0012f) / (lum(o0) + .0012f)); r = min(max(r, .1f), 2.9f); if (fort > 0) r = max(r, max(.4f, sqrtf(min(lum(o0), .014f) / max(lum(o0), 1e-5f)))); { float hot = min(max((lum(o0) - .3f) / .5f, 0.f), 1.f); r += (max(r, .85f) - r) * hot; } { float spot = min(max(lum(o0) / (base + .004f) - 1.25f, 0.f), 1.f); r += (max(r, .97f) - r) * spot; } /* tache de lumière voulue par l'auteur de la carte : jamais aplatie */ /* au ras d'une lampe très forte : on garde le halo d'origine */ V D0 = d.dir + i.dir; float m = max(e, 1e-6f); D0 = D0 * (1 / m); // direction moyenne ; sa longueur dit si la lumière vient d'un seul côté
 			uint8_t *q = &o.px[(y * w + x) * 4]; auto enc = [](float z) { return (uint8_t)min(max(z * 127.5f + 127.5f, 0.f), 255.f); }; q[0] = (uint8_t)min(sqrtf(r / 3) * 255 + g.f(), 255.f); q[1] = enc(dot(D0, sx)); q[2] = enc(dot(D0, tx)); q[3] = enc(dot(D0, f.n));
 		}

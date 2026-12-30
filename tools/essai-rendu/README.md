@@ -75,6 +75,8 @@ Dans les reliefs, les pentes sont en alpha et en vert, les deux composantes les 
   Une carte découpe ses murs en morceaux : leurs bords communs sont raccordés (murs plats ou pliés de moins de 50 degrés).
   Lumière, reflets et halos sont plafonnés, pour ne pas éblouir ni voiler les zones sombres.
 - `r_nsr_reflect` : la salle se reflète dans les métaux et éclaire les personnages du bon côté (sondes rangées dans le même fichier).
+- `r_nsr_mood` (0 par défaut, essai) : lumière plus contrastée, reflets plus forts, brume légère. Lit `materials/lumiere2/<carte>.lux`, produit par
+  `cuire <carte.bsp> <sortie.lux> 48 1 -- <wads>` ; sans ce fichier, rien ne change. Les personnages gardent leur clarté : seul le décor prend le contraste.
 - `r_nsr_anim` : quand une animation en remplace une autre, la pose rejoint la nouvelle en 0,18 s (0,07 s pour l'arme en main) au lieu de sauter.
   Durées des animations et zones de tir inchangées : le modèle affiché est donc en retard de quelques centièmes de seconde sur elles à ce moment.
 - `r_nsr_sway` : l'arme en main suit le regard avec un léger retard ; le viseur ne bouge pas.
