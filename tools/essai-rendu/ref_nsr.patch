@@ -1,6 +1,6 @@
 diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
---- a/ref/gl/gl_fbo.c	2026-12-28 18:19:30.005408319 +0000
-+++ b/ref/gl/gl_fbo.c	2026-12-29 13:31:49.540537358 +0000
+--- a/ref/gl/gl_fbo.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_fbo.c	2026-12-30 02:03:11.929745441 +0000
 @@ -27,6 +27,12 @@
  	if( target->depth )
  		pglDeleteRenderbuffers( 1, &target->depth );
@@ -149,8 +149,8 @@ diff -ruN a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
  			GL_BlitTarget( &tr.targets.scene, screen->fbo, 0, 0, screen->width, screen->height, filter );
  		}
 diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
---- a/ref/gl/gl_image.c	2026-12-28 18:19:30.005764838 +0000
-+++ b/ref/gl/gl_image.c	2026-12-29 13:31:49.361845737 +0000
+--- a/ref/gl/gl_image.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_image.c	2026-12-30 02:03:11.931215941 +0000
 @@ -628,6 +628,18 @@
  		// NOTE: not all the types will be compressed
  		int	bits = gpGlobals->desktopBitsPixel;
@@ -192,8 +192,8 @@ diff -ruN a/ref/gl/gl_image.c b/ref/gl/gl_image.c
  
  	// allocate the new one
 diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
---- a/ref/gl/gl_local.h	2026-12-28 18:19:30.005936044 +0000
-+++ b/ref/gl/gl_local.h	2026-12-29 13:31:49.412546054 +0000
+--- a/ref/gl/gl_local.h	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_local.h	2026-12-30 02:03:11.929786293 +0000
 @@ -181,6 +181,7 @@
  typedef enum
  {
@@ -257,8 +257,8 @@ diff -ruN a/ref/gl/gl_local.h b/ref/gl/gl_local.h
  // engine shared convars
 diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 --- a/ref/gl/gl_nsr.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_nsr.c	2026-12-29 15:29:24.680412695 +0000
-@@ -0,0 +1,1661 @@
++++ b/ref/gl/gl_nsr.c	2026-12-30 02:03:11.931260187 +0000
+@@ -0,0 +1,1689 @@
 +/*
 +gl_nsr.c - rendu remaster : lumières, ombres de contact, faisceaux et lueurs,
 +appliqués à la scène 3D avant le dessin de l'interface.
@@ -292,6 +292,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +static CVAR_DEFINE_AUTO( r_nsr_volume, "1", FCVAR_GLCONFIG, "rounded edges and pipes in the maps" );
 +static CVAR_DEFINE_AUTO( r_nsr_lightmap, "1", FCVAR_GLCONFIG, "high definition baked light" );
 +static CVAR_DEFINE_AUTO( r_nsr_reflect, "1", FCVAR_GLCONFIG, "reflections of the room on every material" );
++static CVAR_DEFINE_AUTO( r_nsr_mood, "0", FCVAR_GLCONFIG, "stronger lighting mood: baked shadows, haze and reflections" );
 +static CVAR_DEFINE_AUTO( r_nsr_clean, "1", FCVAR_GLCONFIG, "removes shadows painted in the textures" );
 +CVAR_DEFINE_AUTO( r_nsr_anim, "1", FCVAR_GLCONFIG, "smooth transitions between animations" );
 +CVAR_DEFINE_AUTO( r_nsr_sway, "1", FCVAR_GLCONFIG, "weapon follows the view with a slight delay" );
@@ -332,15 +333,25 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	"return normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));}\n" \
 +	"float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}\n"
 +
-+static const char fs_ao[] = COMMON
-+"void main(){vec3 P=pos(uv);if(texture2D(t1,uv).r>=.99999){gl_FragColor=vec4(1.);return;}\n"
++// lumière moyenne des sondes, partagée par la brume et les reflets
++#define PROBES "vec2 oct(vec3 d){d/=abs(d.x)+abs(d.y)+abs(d.z);vec2 q=d.xy;if(d.z<0.)q=(1.-abs(d.yx))*vec2(d.x>=0.?1.:-1.,d.y>=0.?1.:-1.);return q*.5+.5;}\n" \
++	"vec3 soft(float id,vec3 d){vec2 c=vec2(mod(id,204.),floor(id/204.))*10.+1.+oct(d)*8.;c.y+=pa.y;vec3 v=texture2D(tp,c/vec2(2048.,pa.z)).rgb;return v*v*4.;}\n"
++
++// r : ombres de contact ; gba : lumière diffusée par la brume (mode ambiance)
++static const char fs_ao[] = COMMON "uniform sampler2D ti,tp;uniform float mood;uniform vec3 vr[3],eye;uniform vec4 pg,pd,pa;\n" PROBES
++"vec4 cell(vec3 c){if(c.x<0.||c.y<0.||c.z<0.||c.x>=pd.x||c.y>=pd.y||c.z>=pd.z)return vec4(0.);return texture2D(ti,(vec2(c.x+mod(c.z,pd.w)*pd.x,c.y+floor(c.z/pd.w)*pd.y)+.5)/vec2(pd.w*pd.x,pa.w));}\n"
++"vec3 haze(vec3 P){if(mood<=0.||pg.w<=0.)return vec3(0.);mat3 W=mat3(vr[0],vr[1],vr[2]);float l=min(length(P),1600.),dt=l/6.,j=ign(gl_FragCoord.xy+17.);vec3 D=W*normalize(P),h=vec3(0.);\n"
++"for(int n=0;n<6;n++){float t=(float(n)+j)*dt;vec3 g=(eye+D*t-pg.xyz)/pg.w,b=floor(g),f=g-b,e=vec3(0.);float ws=0.;\n"
++"for(int i=0;i<8;i++){vec3 o=vec3(mod(float(i),2.),mod(floor(float(i)*.5),2.),floor(float(i)*.25)),m=mix(1.-f,f,o);float id=floor(cell(b+o).r*65535.+.5)-1.,w=m.x*m.y*m.z;if(id<0.||w<.02)continue;e+=soft(id,D)*w;ws+=w;}\n"
++"if(ws>0.){e/=ws;float q=dot(e,vec3(.3,.59,.11));e*=2.2*q/(q+.12);}if(ws>0.)h+=e*exp(-t*.0003*mood)*dt;}return h*.0003*mood;}\n"
++"void main(){vec3 P=pos(uv);vec3 hz=sqrt(haze(P)*2.);if(texture2D(t1,uv).r>=.99999){gl_FragColor=vec4(1.,hz);return;}\n"
 +"vec3 N=nor(uv,P);float r=36.,a=ign(gl_FragCoord.xy)*6.2832,o=0.;vec2 s=clamp(r*proj.xy/-P.z*.5,vec2(0.),vec2(.18));\n"
 +"for(int i=0;i<14;i++){float k=(float(i)+.5)/14.;float t=a+float(i)*2.39996;vec3 v=pos(uv+vec2(cos(t),sin(t))*s*sqrt(k))-P;float d=length(v)+.001;\n"
 +"o+=max(dot(v/d,N)-.16-.02*sqrt(-P.z)/d,0.)*clamp(1.-d*d/(r*r),0.,1.);}\n"
-+"gl_FragColor=vec4(clamp(1.-o/14.*4.,.25,1.));}";
++"gl_FragColor=vec4(clamp(1.-o/14.*4.,.25,1.),hz);}";
 +
 +static const char fs_light[] = COMMON
-+"uniform vec4 lp[24],lc[24],ld[24];uniform int num,dbg;uniform vec3 up;uniform vec4 sm[16];uniform float si[24],sf[4];uniform sampler2D ts,ti,tp;uniform vec4 k;uniform float k2,hd,rf;uniform vec3 vr[3],eye;uniform vec4 pg,pd,pa;\n" // k : ombres, reflets, air, relief ; k2 : ombres portées
++"uniform vec4 lp[24],lc[24],ld[24];uniform int num,dbg;uniform vec3 up;uniform vec4 sm[16];uniform float si[24],sf[4];uniform sampler2D ts,ti,tp;uniform vec4 k;uniform float k2,hd,rf,mood;uniform vec3 vr[3],eye;uniform vec4 pg,pd,pa;\n" // k : ombres, reflets, air, relief ; k2 : ombres portées
 +"float shad(int m,vec3 p){vec4 q=vec4(p,1.);vec4 h=vec4(dot(sm[m*4],q),dot(sm[m*4+1],q),dot(sm[m*4+2],q),dot(sm[m*4+3],q));if(h.w<=0.)return 0.;h.xyz=h.xyz/h.w*.5+.5;\n"
 +"if(h.x<.01||h.y<.01||h.x>.99||h.y>.99||h.z>1.||h.z<0.)return 0.;vec2 o=vec2(m==1||m==3?.5:0.,m>1?.5:0.);float a=ign(gl_FragCoord.xy)*6.2832,s=0.,w=m==0?7.:2.6;\n"
 +"for(int i=0;i<10;i++){float t=a+float(i)*2.39996,r=sqrt((float(i)+.5)/10.)*w/1024.;float z=texture2D(ts,clamp(h.xy+vec2(cos(t),sin(t))*r,.002,.998)*.5+o).r;s+=m==0?(z<h.z?max(1.-(h.z-z)*6.,0.):0.):(z<h.z?1.:0.);}return s/10.*sf[m];}\n"
@@ -357,18 +368,18 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"vec3 lin(vec3 c){return c*c;}float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}\n"
 +"float cone(int i,vec3 v){float d=dot(v,ld[i].xyz);return ld[i].w>0.?smoothstep(ld[i].w,min(1.,ld[i].w+.25),d):ld[i].w<0.?max(d+.15,0.)/1.15:1.;}\n"
 +"void main(){vec3 base=min(texture2D(t0,uv).rgb,1.8),c=lin(base);float raw=texture2D(t1,uv).r;vec3 P=pos(uv),V=normalize(-P),add=vec3(0.),air=vec3(0.),ref=vec3(0.);float ao=1.;\n"
-+"vec3 spc=vec3(0.);bool solid=raw<.99999;float sd=0.,G0=0.;float j0=ign(gl_FragCoord.xy);\n"
++"vec3 spc=vec3(0.);bool solid=raw<.99999;vec3 hz=texture2D(t2,uv).gba;float sd=0.,G0=0.;float j0=ign(gl_FragCoord.xy);\n"
 +"if(solid){vec3 N=nor(uv,P),M=N;vec4 G=texture2D(t3,uv);if(abs(G.w-P.z)<1.+abs(P.z)*.02)G0=G.z;bool wall=raw>=.3&&abs(G.w-P.z)<1.+abs(P.z)*.02;float gloss=.45,dark=0.,tot=.012,occ=0.;vec3 amb=vec3(0.);bool wet=false,skin=abs(G.w-P.z)<1.+abs(P.z)*.02&&G.z>1.5;\n"
 +"if(skin){M=vec3(G.xy,sqrt(max(1.-dot(G.xy,G.xy),0.)));N=normalize(mix(N,M,.7));wet=G.z>3.5;gloss=G.z-(wet?4.:2.);wall=false;c*=clamp(1.+((texture2D(t0,uv).a-.55)/.45-.5)*4.*k.w,.4,2.);}\n"
 +"if(wall){M=vec3(G.xy,sqrt(max(1.-dot(G.xy,G.xy),0.)));gloss=G.z;}\n"
-+"float relM=0.,relN=0.,relA=.02;float s=0.,w=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=uv+vec2(float(x),float(y))*px*2.;float g=max(0.,1.-abs(dep(q)-dep(uv))*600.)+.001;s+=texture2D(t2,q).r*g;w+=g;}\n"
++"float relM=0.,relN=0.,relA=.02;float s=0.,w=0.;hz=vec3(0.);for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 q=uv+vec2(float(x),float(y))*px*2.;float g=max(0.,1.-abs(dep(q)-dep(uv))*600.)+.001;vec4 z=texture2D(t2,q);s+=z.r*g;hz+=z.gba*g;w+=g;}hz/=w;\n"
 +"ao=mix(1.,s/w,wall?k.x*(1.-.55*hd):k.x);float l=lum(base),shin=mix(skin?28.:10.,skin?90.:120.,gloss*gloss);\n"
 +"for(int i=0;i<24;i++){if(i>=num)break;vec3 L=lp[i].xyz-P;float d2=dot(L,L),r=lp[i].w;if(d2>r*r)continue;L*=inversesqrt(d2);\n"
 +"float at=1.-d2/(r*r);at*=at/(1.+d2/(r*r)*8.)*cone(i,-L)*smoothstep(0.,90.,sqrt(d2)+12.);if(raw<.3&&lc[i].a>1.5)at*=.12;if(at*max(lc[i].r,max(lc[i].g,lc[i].b))<.004)continue;\n"
 +"float sh=1.,st=min(sqrt(d2),70.)/8.;\n"
 +"for(int n=0;n<8;n++){vec3 Q=P+N*.8+L*st*(float(n)+j0+.3);if(Q.z>-2.)break;vec2 q=Q.xy*proj.xy/-Q.z*.5+.5;float z=pos(q).z-Q.z;if(z>.6&&z<14.){sh=skin?.5:.2;break;}}\n"
 +"float part=at*lum(lc[i].rgb)*max(dot(N,L),0.);tot+=part;amb+=lc[i].rgb*at;if(wall){float q=at*lum(lc[i].rgb);relM+=q*max(dot(M,L),0.);relN+=q*max(dot(N,L),0.);relA+=q*.22;}\n"
-+"if(si[i]>.5&&part>0.){float s=shad(int(si[i]+.5),P+N*1.2+L*(skin?4.:1.5))*k2;sh*=1.-s*.6;occ+=part*s;}\n"
++"if(si[i]>.5&&part>0.){float s=shad(int(si[i]+.5),P+N*1.2+L*(skin?4.:1.5))*k2;sh*=1.-s*(skin?.6:.6+.25*mood);occ+=part*s;}\n"
 +"float nl=max(dot(M,L),0.),gl=max(dot(N,L),0.);vec3 H=normalize(L+V);float f=.06+.94*pow(1.-max(dot(H,V),0.),5.);\n"
 +"float sp=min(pow(max(dot(M,H),0.),shin)*(shin+8.)/25.*f*nl,wall?1.6:4.);\n"
 +"add+=lc[i].rgb/(1.+l*1.5)*at*sh*k.y*(c*(nl*2.8+(nl-gl)*2.6*k.w)*(skin?.12:1.-.75*hd)+(skin?0.:sp*(.12+l)*gloss*4.*lc[i].a));if(skin)spc+=lc[i].rgb*at*sh*k.y*sp*gloss*gloss*(wet?26.:12.)*lc[i].a;}\n"
@@ -377,21 +388,21 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"if(wall){float room=max(.5-l,.05),q=lum(add);add*=room/(room+max(q-.05,0.)*1.3);if(hd<.5)c/=1.+max(l-.45,0.)*.5;}\n"
 +"if(rf>0.&&pg.w>0.){mat3 W=mat3(vr[0],vr[1],vr[2]);vec3 Pw=W*P+eye,Nw=W*N,Mw=W*M,Rw=W*reflect(-V,normalize(mix(N,M,raw<.3?.7:skin?.45:.22))),a1,a2,a3;room(Pw,Nw,Rw,raw<.3?min(gloss,.4):gloss,a1,a2,a3);float nv=max(dot(M,V),0.),fr=pow(1.-nv,5.),lc=lum(c);\n"
 +"if(skin){float ma=lum(a3),dr=(dot(a2,vec3(.33))+.002)/(ma+.002);c*=mix(1.,clamp(dr*1.12,.9,1.9),min(rf,1.));c*=mix(vec3(1.),a2/(lum(a2)+.004),.22*rf);lc=lum(c);vec3 z=max(a1-a3*1.3,0.)*mix(vec3(1.),c/(lc+.002),wet?.35:.55)*(wet?.5+fr:1.6*gloss+fr)*(raw<.3?4.5:3.)*rf;float lz=lum(z),cz=lc*4.+(raw<.3?.05:.03);add+=z*cz/(cz+lz);}\n"
-+"else if(wall){vec3 tint=mix(vec3(1.),c/(lc+.002),.6),z=min(a1,vec3(2.))*(tint*gloss*gloss*.4+fr*gloss*.6+.02)*3.*rf*ao*smoothstep(.03,.22,l);float cz=(lc*1.3+.035)/(1.+lc*2.5);add+=z*cz/(cz+lum(z));}}\n"
++"else if(wall){vec3 tint=mix(vec3(1.),c/(lc+.002),.6),z=min(a1,vec3(2.))*(tint*gloss*gloss*.4+fr*gloss*.6+.02)*(3.+2.*mood)*rf*ao*smoothstep(.03,.22,l);float cz=(lc*1.3+.035)/(1.+lc*2.5);add+=z*cz/(cz+lum(z));}}\n"
 +"dark=occ/tot*(skin?.3:.45);\n"
-+"if(!skin&&raw>=.3){float s=shad(0,P+up*1.5)*k2*max(dot(N,up),0.);dark=1.-(1.-dark)*(1.-s*.58);}c*=1.-dark;sd=1.-dark;\n"
++"if(!skin&&raw>=.3){float s=shad(0,P+up*1.5)*k2*max(dot(N,up),0.);dark=1.-(1.-dark)*(1.-s*(.58+.2*mood));}c*=1.-dark;sd=1.-dark;\n"
 +// reflets de la scène sur les murs et sols lisses
-+"if(wall&&gloss>.3&&dot(N,up)>.6){vec3 R=reflect(-V,normalize(mix(N,M,.35)));float fr=.05+.95*pow(1.-max(dot(N,V),0.),4.);float st=8.;float z0=1.+abs(P.z)*.01;vec3 Q=P+N*z0*2.;\n"
++"if(wall&&gloss>.3&&dot(N,up)>.6){vec3 R=reflect(-V,normalize(mix(N,M,.35)));float fr=mix(.05+.95*pow(1.-max(dot(N,V),0.),4.),.14+.86*pow(1.-max(dot(N,V),0.),3.),mood);float st=8.;float z0=1.+abs(P.z)*.01;vec3 Q=P+N*z0*2.;\n"
 +"for(int n=0;n<18;n++){Q+=R*st*(n==0?j0+.2:1.);st*=1.22;if(Q.z>-2.)break;vec2 q=Q.xy*proj.xy/-Q.z*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)break;float z=pos(q).z-Q.z;\n"
-+"if(z>z0&&z<st*1.6+4.){if(dot(pos(q)-P,N)<z0*3.)break;vec2 e=min(q,1.-q)*8.;ref=lin(texture2D(t0,q).rgb)*fr*gloss*clamp(min(e.x,e.y),0.,1.)*(.35+l)*1.6;break;}}}\n"
++"if(z>z0&&z<st*1.6+4.){if(dot(pos(q)-P,N)<z0*3.)break;vec2 e=min(q,1.-q)*8.;ref=lin(texture2D(t0,q).rgb)*fr*gloss*clamp(min(e.x,e.y),0.,1.)*(.35+l)*(1.6+.6*mood);break;}}}\n"
 +"}\n"
 +"vec3 R=-V;float far=solid?length(P):4000.;\n"
 +"for(int i=0;i<24;i++){if(i>=num)break;float b=dot(lp[i].xyz,R),h2=max(dot(lp[i].xyz,lp[i].xyz)-b*b,0.),r=lp[i].w*.75;if(h2>r*r)continue;\n"
 +"float e=sqrt(r*r-h2),t0_=max(b-e,0.),t1_=min(b+e,far);if(t1_<=t0_)continue;float st=(t1_-t0_)/8.,g=0.,j=ign(gl_FragCoord.xy+float(i)*7.);\n"
 +"for(int n=0;n<8;n++){vec3 q=R*(t0_+st*(float(n)+j))-lp[i].xyz;float d2=dot(q,q),a=max(1.-d2/(r*r),0.);a*=a/(1.+d2/1600.);a*=cone(i,q*inversesqrt(d2+.01));g+=a;}g*=lc[i].a>1.5?.3:ld[i].w>0.?1.3:ld[i].w<0.?.55:1.;\n"
 +"air+=lc[i].rgb*g*st;}\n"
-+"air*=.0016*k.z;{float la=lum(air);air*=la/(la+.012)/(1.+la*30.);}if(G0>1.5)air*=G0>3.5?.12:.3;gl_FragColor=vec4(max(c*ao+add+ref*k.y,0.)+air,G0>1.5?0.:1.);\n"
-+"if(dbg==1)gl_FragColor.rgb=add;if(dbg==2)gl_FragColor.rgb=air;if(dbg==3)gl_FragColor.rgb=ref;if(dbg==4)gl_FragColor.rgb=vec3(ao*ao);if(dbg==5)gl_FragColor=texture2D(t3,uv)*.5+.5;if(dbg==6)gl_FragColor=vec4(sd,sd,sd,1.);if(dbg==8)gl_FragColor=vec4(vec3(solid&&raw>=.3&&texture2D(t3,uv).z>1.5?1.:0.),1.);if(dbg==7)gl_FragColor=vec4(vec3(pow(texture2D(ts,uv).r,8.)),1.);}";
++"air*=.0016*k.z*(1.+.3*mood);{float la=lum(air);air*=la/(la+.012)/(1.+la*(30.-8.*mood));}if(G0>1.5)air*=G0>3.5?.12:.3;if(mood>0.)c*=exp(-far*.0003*mood);vec3 o=max(c*ao+add+ref*k.y,0.);if(G0>1.5&&mood>0.){float y=lum(o)+.0001;o*=mix(1.,clamp(pow(.6*y,.667)/y,1.,2.),smoothstep(0.,.01,y)*mood);}gl_FragColor=vec4(o+air+hz*hz*.5*mood,G0>1.5?0.:1.);\n"
++"if(dbg==1)gl_FragColor.rgb=add;if(dbg==2)gl_FragColor.rgb=air;if(dbg==10)gl_FragColor.rgb=hz*hz*.5;if(dbg==3)gl_FragColor.rgb=ref;if(dbg==4)gl_FragColor.rgb=vec3(ao*ao);if(dbg==5)gl_FragColor=texture2D(t3,uv)*.5+.5;if(dbg==6)gl_FragColor=vec4(sd,sd,sd,1.);if(dbg==8)gl_FragColor=vec4(vec3(solid&&raw>=.3&&texture2D(t3,uv).z>1.5?1.:0.),1.);if(dbg==7)gl_FragColor=vec4(vec3(pow(texture2D(ts,uv).r,8.)),1.);}";
 +
 +static const char vs_wall[] = "#version 120\nvarying vec2 uv;varying vec3 vp,wn;void main(){wn=gl_NormalMatrix*gl_Normal;uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;gl_FrontColor=gl_Color;gl_Position=ftransform();}";
 +// couleur d'origine, plus le relief et la brillance : lus dans <texture>_nsr (rel.x), sinon déduits de la texture.
@@ -423,8 +434,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"if(mesh>0.){float w=smoothstep(.1,.27,1.-dot(N,F))*min(texel.z,1.);w*=.45+.55*smoothstep(-.15,.25,grain(uv/texel.xy*.045).z);c.rgb*=1.+.75*w;gloss=clamp(gloss+.25*w,.05,1.);}\n"
 +// lumière recalculée : rapport à la lumière d'origine, et direction d'où elle vient (pour le relief)
 +"if(luxs.x>0.){vec4 X=texture2D(t5,uv*lux.xy+lux.zw);vec3 d=X.gba*2.-1.;float dl=length(d);vec3 D=(mesh>0.?normalize(gl_NormalMatrix*ft):normalize(T))*d.x+(mesh>0.?normalize(gl_NormalMatrix*fb):normalize(B))*d.y*luxs.y+F*max(d.z,.05);\n"
-+"float a=dot(F,D)+.18,b=max(dot(M,D),0.)+.18;float g0=X.r*X.r*3.,l0=dot(c.rgb,vec3(.3,.59,.11)),l1=l0*g0,xs=max(l1-.42,0.);if(g0>1.)g0=max(1.,min(g0,(min(l1,.42)+xs/(1.+xs/.28))/max(l0,.001)));c.rgb*=g0*mix(1.,clamp(sqrt(b/a),.5,1.45),min(texel.z,1.)*smoothstep(.98,.75,max(c.r,max(c.g,c.b))));\n"
-+"vec3 H=normalize(D/max(dl,.01)-normalize(vp));float e=mix(12.,90.,gloss*gloss);c.rgb+=c.rgb*pow(max(dot(M,H),0.),e)*gloss*dl*dl*.8;gloss=min(gloss,1.);}\n"
++"float a=dot(F,D)+.18,b=max(dot(M,D),0.)+.18;float g0=X.r*X.r*3.,l0=dot(c.rgb,vec3(.3,.59,.11)),l1=l0*g0,xs=max(l1-.42,0.);if(g0>1.)g0=max(1.,min(g0,(min(l1,.42)+xs/(1.+xs/(.28+.05*(luxs.x-1.))))/max(l0,.001)));c.rgb*=g0*mix(1.,clamp(sqrt(b/a),.5,1.45),min(texel.z,1.)*smoothstep(.98,.75,max(c.r,max(c.g,c.b))));\n"
++"vec3 H=normalize(D/max(dl,.01)-normalize(vp));float e=mix(12.,90.,gloss*gloss);c.rgb+=c.rgb*pow(max(dot(M,H),0.),e)*gloss*dl*dl*(.8+.9*(luxs.x-1.));gloss=min(gloss,1.);}\n"
 +"gl_FragData[0]=c;gl_FragData[1]=vec4(M.xy,gloss,vp.z);}";
 +
 +static const char vs_skin[] = "#version 120\nvarying vec2 uv;varying vec3 vp,vn;void main(){uv=gl_MultiTexCoord0.xy;vp=(gl_ModelViewMatrix*gl_Vertex).xyz;vn=mat3(gl_ModelViewMatrix)*gl_Normal;gl_FrontColor=gl_Color;gl_BackColor=gl_Color;gl_Position=ftransform();}";
@@ -463,13 +474,14 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +"c=c/max(1.-max(c.r,max(c.g,c.b)),.01);vec3 bl=texture2D(t1,uv).rgb*k.x*.8;float lb=dot(bl,vec3(.3,.59,.11));c+=bl*.3/(.3+lb)*lb/(lb+.12);\n"
 +"float y=dot(c,vec3(.3,.59,.11));c=max(mix(vec3(y),c,W<.5?1.:1.14),0.);\n"
 +"y=dot(c,vec3(.3,.59,.11));c*=mix(1.,(y+.0022)/(y+.0032),W<.5?0.:1.);\n"
-+"vec3 x=max(c-.55,0.);c=min(c,.55)+x/(1.+x/.45);\n"	// épaule douce : les sombres ne changent pas
++"if(k.y>0.){y=dot(c,vec3(.3,.59,.11));c*=mix(1.,max(clamp(pow((y+.008)/.36,.5),.5,1.),1.-.5*smoothstep(0.,.018,y)),k.y);}\n"
++"float t=mix(.55,.3,k.y);vec3 x=max(c-t,0.);c=min(c,t)+x/(1.+x/mix(.45,.5,k.y));\n"	// épaule douce : les sombres ne changent pas
 +"c=sqrt(c);c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(c,1.);}";
 +
 +// lumière haute définition calculée à l'avance (tools/lumiere/cuire.cpp) : materials/lumiere/<carte>.lux
 +typedef struct { short page, x, y, f; } luxrec_t;
 +#define LUX_PAGES 16
-+static struct { int pages, size, rows, faces; GLuint tex[LUX_PAGES]; luxrec_t *rec; int bound; GLuint grid, probes; int cols, gridh, softy, atlash, dim[3]; float org[4]; } lux;
++static struct { int pages, size, rows, faces; GLuint tex[LUX_PAGES]; luxrec_t *rec; int bound; GLuint grid, probes; int cols, gridh, softy, atlash, dim[3]; float org[4]; qboolean mood; } lux;
 +#define Libere( p ) do { if( p ) free( p ); } while( 0 )
 +
 +static void Filter( GLenum f )
@@ -541,6 +553,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +}
 +
 +static void LoadVolume( void );
++static float Mood( void ) { return lux.mood ? bound( 0, r_nsr_mood.value, 1 ) : 0; }
++
 +static void LoadLux( void )
 +{
 +	char name[64], path[MAX_VA_STRING];
@@ -553,7 +567,14 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	Libere( lux.rec ); memset( &lux, 0, sizeof( lux ));
 +	COM_FileBase( WORLDMODEL->name, name, sizeof( name ));
 +	Q_snprintf( path, sizeof( path ), "materials/lumiere/%s.lux", name );
-+	byte *b = gEngfuncs.fsapi->LoadFile( path, &len, false );
++	byte *b = NULL;
++	if( r_nsr_mood.value > 0 )
++	{
++		char mood[MAX_VA_STRING];
++		Q_snprintf( mood, sizeof( mood ), "materials/lumiere2/%s.lux", name );
++		if(( b = gEngfuncs.fsapi->LoadFile( mood, &len, false ))) { lux.mood = true; Q_strncpy( path, mood, sizeof( path )); }
++	}
++	if( !b ) b = gEngfuncs.fsapi->LoadFile( path, &len, false );
 +	if( !b ) return;
 +	memcpy( h, b, Q_min( len, (fs_offset_t)sizeof( h )));
 +	// le fichier doit venir exactement de cette carte
@@ -609,7 +630,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	float k = r->f / 16.0f, W = lux.size, H = r->page == lux.pages - 1 ? lux.rows : lux.size;
 +	const mtexinfo_t *t = s->texinfo;
 +	pglUniform4fARB( nsr.wall_lux, t->texture->width * k / W, t->texture->height * k / H, ( r->x + 0.5f - s->info->lightmapmins[0] * k ) / W, ( r->y + 0.5f - s->info->lightmapmins[1] * k ) / H );
-+	pglUniform2fARB( nsr.wall_luxs, 1, 1 );
++	pglUniform2fARB( nsr.wall_luxs, 1 + Mood(), 1 );
 +	if( lux.bound != r->page + 1 )
 +	{
 +		pglActiveTextureARB( GL_TEXTURE0_ARB + 5 );
@@ -683,7 +704,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +
 +void NSR_Register( void )
 +{
-+	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_sculpt, &r_nsr_compress, &r_nsr_depth, &r_nsr_lightmap, &r_nsr_volume, &r_nsr_reflect, &r_nsr_clean, &r_nsr_anim, &r_nsr_sway };
++	convar_t *v[] = { &r_nsr, &r_nsr_ao, &r_nsr_bloom, &r_nsr_lights, &r_nsr_air, &r_nsr_relief, &r_nsr_debug, &r_nsr_shadows, &r_nsr_models, &r_nsr_sculpt, &r_nsr_compress, &r_nsr_depth, &r_nsr_lightmap, &r_nsr_volume, &r_nsr_reflect, &r_nsr_mood, &r_nsr_clean, &r_nsr_anim, &r_nsr_sway };
 +	for( int i = 0; i < ARRAYSIZE( v ); i++ )
 +		gEngfuncs.Cvar_RegisterVariable( v[i] );
 +}
@@ -1136,6 +1157,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	float lp[NSR_LIGHTS][4] = {{ 0 }}, lc[NSR_LIGHTS][4] = {{ 0 }}, ld[NSR_LIGHTS][4] = {{ 0 }};
 +	buf_t screen = { screenfbo, 0, sw, sh };
 +	GLhandleARB p;
++	static qboolean lastmood;
 +
 +	if( !NSR_Wanted() || !depthtex || !WORLDMODEL ) return false;
 +
@@ -1164,13 +1186,18 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +		return false;
 +	}
 +	if( nsr.world != WORLDMODEL || Q_strcmp( nsr.worldname, WORLDMODEL->name )) { ReadLamps(); ReadGlowSurfaces(); LoadLux(); LoadVolume(); }
++	else if( ( r_nsr_mood.value > 0 ) != lastmood ) LoadLux();
++	lastmood = r_nsr_mood.value > 0;
 +
 +	pglDisable( GL_DEPTH_TEST ); pglDepthMask( GL_FALSE ); pglDisable( GL_BLEND ); pglDisable( GL_ALPHA_TEST );
 +	pglDisable( GL_CULL_FACE ); pglDisable( GL_FOG ); pglDisable( GL_SCISSOR_TEST ); pglDisable( GL_STENCIL_TEST );
 +	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE ); pglPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
 +
 +	Tex( 0, colortex ); Tex( 1, depthtex );
-+	Pass( nsr.ao, &nsr.bao, 1.0f / w, 1.0f / h ); Tri();
++	Pass( nsr.ao, &nsr.bao, 1.0f / w, 1.0f / h );
++	pglUniform1fARB( pglGetUniformLocationARB( nsr.ao, "mood" ), Mood() );
++	SetProbes( nsr.ao );
++	Tri();
 +
 +	int n = GatherLights( lp, lc, ld );
 +	DrawShadowMaps( n );
@@ -1188,6 +1215,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglUniform1fvARB( pglGetUniformLocationARB( p, "si" ), NSR_LIGHTS, nsr.sidx );
 +	pglUniform1fvARB( pglGetUniformLocationARB( p, "sf" ), NSR_MAPS, nsr.sforce );
 +	SetProbes( p );
++	pglUniform1fARB( pglGetUniformLocationARB( p, "mood" ), Mood() );
 +	pglUniform1fARB( pglGetUniformLocationARB( p, "hd" ), lux.pages && r_nsr_lightmap.value ? 1.0f : 0.0f );
 +	pglUniform1fARB( pglGetUniformLocationARB( p, "k2" ), bound( 0, r_nsr_shadows.value, 1 ));
 +	pglUniform3fARB( pglGetUniformLocationARB( p, "up" ), RI.worldviewMatrix[0][2], RI.worldviewMatrix[1][2], RI.worldviewMatrix[2][2] );
@@ -1222,7 +1250,7 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	pglDisable( GL_BLEND );
 +
 +	Pass( nsr.final, &screen, 1.0f / w, 1.0f / h );
-+	pglUniform4fARB( pglGetUniformLocationARB( nsr.final, "k" ), r_nsr_debug.value && r_nsr_debug.value != 9 ? 0 : r_nsr_bloom.value, 0, 0, 0 );
++	pglUniform4fARB( pglGetUniformLocationARB( nsr.final, "k" ), r_nsr_debug.value && r_nsr_debug.value != 9 ? 0 : r_nsr_bloom.value * ( 1 + 0.35f * Mood() ), r_nsr_debug.value && r_nsr_debug.value != 9 ? 0 : Mood(), 0, 0 );
 +	Tex( 0, nsr.blight.tex ); Tex( 1, nsr.bloom[0].tex ); Tri();
 +#ifdef __linux__
 +	if( r_nsr_debug.value == 9 ) Measure( colortex, w, h );
@@ -1921,8 +1949,8 @@ diff -ruN a/ref/gl/gl_nsr.c b/ref/gl/gl_nsr.c
 +	nsr.caster[c].radius = VectorDistance( nsr.caster[c].mins, nsr.caster[c].maxs ) * 0.5f;
 +}
 diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
---- a/ref/gl/gl_opengl.c	2026-12-28 18:19:30.006118118 +0000
-+++ b/ref/gl/gl_opengl.c	2026-12-29 13:31:49.359160964 +0000
+--- a/ref/gl/gl_opengl.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_opengl.c	2026-12-30 02:03:11.929810076 +0000
 @@ -1252,6 +1252,7 @@
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
@@ -1932,8 +1960,8 @@ diff -ruN a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
  	gEngfuncs.Cvar_RegisterVariable( &gl_extensions );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_nearest );
 diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
---- a/ref/gl/gl_rmain.c	2026-12-28 18:19:30.006252820 +0000
-+++ b/ref/gl/gl_rmain.c	2026-12-29 13:31:49.514064280 +0000
+--- a/ref/gl/gl_rmain.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_rmain.c	2026-12-30 02:03:11.929836658 +0000
 @@ -913,10 +913,21 @@
  			R_DrawAliasModel( RI.currententity );
  			break;
@@ -1985,8 +2013,8 @@ diff -ruN a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
  	R_MarkLeaves();
  	R_DrawFog ();
 diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
---- a/ref/gl/gl_rsurf.c	2026-12-28 18:19:30.006717463 +0000
-+++ b/ref/gl/gl_rsurf.c	2026-12-29 13:31:49.564539750 +0000
+--- a/ref/gl/gl_rsurf.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_rsurf.c	2026-12-30 02:03:11.929871520 +0000
 @@ -1103,6 +1103,8 @@
  		return;
  	}
@@ -2010,8 +2038,8 @@ diff -ruN a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
  	R_RenderLightmapForSurface( fa );
  }
 diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
---- a/ref/gl/gl_sprite.c	2026-12-28 18:19:30.006846625 +0000
-+++ b/ref/gl/gl_sprite.c	2026-12-29 13:31:49.476554878 +0000
+--- a/ref/gl/gl_sprite.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_sprite.c	2026-12-30 02:03:11.929924117 +0000
 @@ -443,6 +443,20 @@
  		color[2] = 1.0f;
  	}
@@ -2034,8 +2062,8 @@ diff -ruN a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
  	{
  		colorVec lightColor = R_LightPoint( origin );
 diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
---- a/ref/gl/gl_studio.c	2026-12-28 18:19:30.007046343 +0000
-+++ b/ref/gl/gl_studio.c	2026-12-29 13:31:49.556564440 +0000
+--- a/ref/gl/gl_studio.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_studio.c	2026-12-30 02:03:11.931318581 +0000
 @@ -113,6 +113,8 @@
  	// drawelements renderer
  	vec3_t			arrayverts[MAXSTUDIOVERTS];
@@ -2374,7 +2402,7 @@ diff -ruN a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
  
 diff -ruN a/ref/gl/gl_volume.c b/ref/gl/gl_volume.c
 --- a/ref/gl/gl_volume.c	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_volume.c	2026-12-29 13:31:49.749554874 +0000
++++ b/ref/gl/gl_volume.c	2026-12-30 02:03:11.931374270 +0000
 @@ -0,0 +1,422 @@
 +// gl_volume : arêtes arrondies et tuyaux ronds, calculés au chargement de la carte. GPL v3.
 +// Tout est taillé vers l'intérieur des murs : rien ne dépasse de la surface d'origine, et les collisions (serveur) ne changent pas.
@@ -2800,7 +2828,7 @@ diff -ruN a/ref/gl/gl_volume.c b/ref/gl/gl_volume.c
 +}
 diff -ruN a/ref/gl/gl_volume.h b/ref/gl/gl_volume.h
 --- a/ref/gl/gl_volume.h	1970-01-01 00:00:00.000000000 +0000
-+++ b/ref/gl/gl_volume.h	2026-12-29 13:31:49.749577367 +0000
++++ b/ref/gl/gl_volume.h	2026-12-30 02:03:11.931365860 +0000
 @@ -0,0 +1,8 @@
 +// gl_volume : taille la géométrie visible d'une carte (arêtes arrondies, tuyaux ronds) à partir de ses faces d'origine. GPL v3.
 +#pragma once
@@ -2811,8 +2839,8 @@ diff -ruN a/ref/gl/gl_volume.h b/ref/gl/gl_volume.h
 +int Volume_Build( const volface_t *faces, int numfaces, const float (*pts)[3], volume_t *out );
 +void Volume_Free( volume_t *v );
 diff -ruN a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
---- a/ref/gl/gl_warp.c	2026-12-28 18:19:30.007402988 +0000
-+++ b/ref/gl/gl_warp.c	2026-12-29 13:31:49.420553848 +0000
+--- a/ref/gl/gl_warp.c	2026-12-26 02:35:31.000000000 +0000
++++ b/ref/gl/gl_warp.c	2026-12-30 02:03:11.929994081 +0000
 @@ -318,6 +318,9 @@
  	pglDisable( GL_ALPHA_TEST );
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
